@@ -441,9 +441,6 @@ describe('Tenant isolation', () => {
   });
 
   it('serves conference settings from a database built only by migrations', async () => {
-    await platform.prisma.$executeRaw`
-      INSERT INTO conference_settings (id, "conferenceId", "updatedAt")
-      VALUES (${randomUUID()}, ${a.conferenceId}, now())`;
     await platform
       .call('get', `/conferences/${a.conferenceId}/settings`, asAdminOfA())
       .expect(200);

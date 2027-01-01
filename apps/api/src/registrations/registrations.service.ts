@@ -4,13 +4,23 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import {
+  hasFreeSeat,
+  nextBusinessNumber,
+  type ConferenceSetting,
+  type ConferenceStatus,
+  type Prisma,
+} from '@operant-event/database';
 import { PrismaService } from '../common/prisma/prisma.service';
-import { formatSequenceNumber } from '../common/utils/sequence-number.util';
-import { isUniqueConstraintViolation } from '../common/utils/prisma-errors.util';
 import { resolveEffectivePricingWindow } from './pricing.util';
 
 const NON_ACTIVE_STATUSES = ['CANCELLED', 'REFUNDED'] as const;
-const MAX_NUMBER_ATTEMPTS = 5;
+const REGISTRABLE_STATUSES: ConferenceStatus[] = [
+  'OPEN',
+  'REVIEW',
+  'REGISTRATION',
+  'ONGOING',
+];
 
 @Injectable()
 export class RegistrationsService {
@@ -23,7 +33,10 @@ export class RegistrationsService {
   ) {
     const category = await this.prisma.registrationCategory.findFirst({
       where: { id: categoryId, conferenceId },
-      include: { types: true },
+      include: {
+        types: true,
+        conference: { include: { organization: true, settings: true } },
+      },
     });
 
     if (!category) {
@@ -32,21 +45,18 @@ export class RegistrationsService {
 
     // Reuse an existing active registration for this user and category.
     // This prevents a new REG number every time Register is clicked.
-    const existingRegistration = await this.prisma.registration.findFirst({
-      where: {
-        conferenceId,
-        userId,
-        status: { notIn: [...NON_ACTIVE_STATUSES] },
-        registrationType: {
-          is: { categoryId },
-        },
-      },
-      orderBy: { registeredAt: 'desc' },
-    });
+    const existingRegistration = await this.findActive(
+      this.prisma,
+      conferenceId,
+      userId,
+      categoryId,
+    );
 
     if (existingRegistration) {
       return existingRegistration;
     }
+
+    this.assertRegistrationOpen(category.conference);
 
     const effective = resolveEffectivePricingWindow(
       category.types.map((type) => ({
@@ -74,77 +84,91 @@ export class RegistrationsService {
       );
     }
 
-    for (let attempt = 0; attempt < MAX_NUMBER_ATTEMPTS; attempt++) {
-      try {
-        return await this.prisma.$transaction(async (tx) => {
-          // Recheck inside the transaction in case another request
-          // created the registration after the first lookup.
-          const existing = await tx.registration.findFirst({
-            where: {
-              conferenceId,
-              userId,
-              status: { notIn: [...NON_ACTIVE_STATUSES] },
-              registrationType: {
-                is: { categoryId },
-              },
-            },
-            orderBy: { registeredAt: 'desc' },
-          });
+    return this.prisma.$transaction(
+      async (tx) => {
+        const free = await hasFreeSeat(tx, registrationType.id);
 
-          if (existing) {
-            return existing;
-          }
-
-          if (registrationType.capacity !== null) {
-            const activeCount = await tx.registration.count({
-              where: {
-                registrationTypeId: registrationType.id,
-                status: { notIn: [...NON_ACTIVE_STATUSES] },
-              },
-            });
-
-            if (activeCount >= registrationType.capacity) {
-              throw new ConflictException(
-                'This registration category is at capacity.',
-              );
-            }
-          }
-
-          const existingCount = await tx.registration.count({
-            where: { conferenceId },
-          });
-
-          const sequence = existingCount + attempt + 1;
-          const registrationNumber = formatSequenceNumber(
-            'REG',
-            sequence,
-          );
-
-          return tx.registration.create({
-            data: {
-              conferenceId,
-              registrationNumber,
-              userId,
-              registrationTypeId: registrationType.id,
-              status: 'PENDING',
-              totalAmount: registrationType.price,
-              currency: registrationType.currency,
-            },
-          });
-        });
-      } catch (error) {
-        if (isUniqueConstraintViolation(error)) {
-          // Retry registration-number conflicts in a fresh transaction.
-          continue;
+        // Recheck now that the lock is held: a double click sends two
+        // requests, and the first one may have just finished.
+        const existing = await this.findActive(
+          tx,
+          conferenceId,
+          userId,
+          categoryId,
+        );
+        if (existing) {
+          return existing;
         }
 
-        throw error;
-      }
-    }
+        if (!free) {
+          throw new ConflictException(
+            'This registration category is at capacity.',
+          );
+        }
 
-    throw new ConflictException(
-      'Could not assign a unique registration number; please retry.',
+        return tx.registration.create({
+          data: {
+            conferenceId,
+            registrationNumber: await nextBusinessNumber(
+              tx,
+              'REG',
+              conferenceId,
+            ),
+            userId,
+            registrationTypeId: registrationType.id,
+            status: 'PENDING',
+            totalAmount: registrationType.price,
+            currency: registrationType.currency,
+          },
+        });
+      },
+      // Registrations for one category queue up behind each other.
+      { maxWait: 10_000, timeout: 10_000 },
     );
+  }
+
+  private findActive(
+    client: Pick<Prisma.TransactionClient, 'registration'>,
+    conferenceId: string,
+    userId: string,
+    categoryId: string,
+  ) {
+    return client.registration.findFirst({
+      where: {
+        conferenceId,
+        userId,
+        status: { notIn: [...NON_ACTIVE_STATUSES] },
+        registrationType: { is: { categoryId } },
+      },
+      orderBy: { registeredAt: 'desc' },
+    });
+  }
+
+  private assertRegistrationOpen(conference: {
+    status: ConferenceStatus;
+    organization: { status: string };
+    settings: Pick<
+      ConferenceSetting,
+      'registrationEnabled' | 'registrationStartDate' | 'registrationEndDate'
+    > | null;
+  }): void {
+    const { settings } = conference;
+    if (
+      conference.organization.status !== 'ACTIVE' ||
+      !REGISTRABLE_STATUSES.includes(conference.status) ||
+      !settings?.registrationEnabled
+    ) {
+      throw new BadRequestException(
+        'Registration is not open for this conference.',
+      );
+    }
+    const now = new Date();
+    if (settings.registrationStartDate && now < settings.registrationStartDate) {
+      throw new BadRequestException('Registration has not opened yet.');
+    }
+    if (settings.registrationEndDate && now > settings.registrationEndDate) {
+      throw new BadRequestException('Registration has closed.');
+    }
   }
 
   async findOwned(userId: string, registrationId: string) {

@@ -6,16 +6,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { OrderStatus } from '@operant-event/database';
+import { nextBusinessNumber, type OrderStatus } from '@operant-event/database';
 import { PrismaService } from '../common/prisma/prisma.service';
-import { formatSequenceNumber } from '../common/utils/sequence-number.util';
 import { isUniqueConstraintViolation } from '../common/utils/prisma-errors.util';
 import {
   PAYMENT_PROVIDERS,
   type PaymentProvider,
 } from '../payments/providers/payment-provider.interface';
-
-const MAX_NUMBER_ATTEMPTS = 5;
 
 export interface CreateOrderResult {
   order: { id: string; orderNumber: string; currency: string };
@@ -81,7 +78,7 @@ export class OrdersService {
     const tax = 0;
     const total = subtotal + tax - discount;
 
-    const order = await this.createOrderWithRetry(
+    const order = await this.createNumberedOrder(
       registration.conferenceId,
       registrationId,
       {
@@ -256,7 +253,7 @@ export class OrdersService {
     });
   }
 
-  private async createOrderWithRetry(
+  private async createNumberedOrder(
     conferenceId: string,
     registrationId: string,
     priced: {
@@ -268,20 +265,13 @@ export class OrdersService {
       registrationTypeId: string;
     },
   ) {
-    let sequence =
-      (await this.prisma.order.count({
-        where: { conferenceId },
-      })) + 1;
-
-    for (let attempt = 0; attempt < MAX_NUMBER_ATTEMPTS; attempt++) {
-      const orderNumber = formatSequenceNumber('ORD', sequence);
-
-      try {
-        return await this.prisma.order.create({
+    try {
+      return await this.prisma.$transaction(async (tx) =>
+        tx.order.create({
           data: {
             conferenceId,
             registrationId,
-            orderNumber,
+            orderNumber: await nextBusinessNumber(tx, 'ORD', conferenceId),
             subtotal: priced.subtotal,
             discount: priced.discount,
             tax: priced.tax,
@@ -301,19 +291,15 @@ export class OrdersService {
               ],
             },
           },
-        });
-      } catch (error) {
-        if (isUniqueConstraintViolation(error)) {
-          sequence += 1;
-          continue;
-        }
-
-        throw error;
+        }),
+      );
+    } catch (error) {
+      if (isUniqueConstraintViolation(error)) {
+        throw new ConflictException(
+          'An order already exists for this registration.',
+        );
       }
+      throw error;
     }
-
-    throw new ConflictException(
-      'Could not assign a unique order number; please retry.',
-    );
   }
 }

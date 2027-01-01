@@ -6,12 +6,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import type { Certificate } from '@operant-event/database';
+import { nextBusinessNumber, type Certificate } from '@operant-event/database';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { FilesService } from '../files/files.service';
 import { CertificateEligibilityService } from './certificate-eligibility.service';
-import { formatSequenceNumber } from '../common/utils/sequence-number.util';
-import { isUniqueConstraintViolation } from '../common/utils/prisma-errors.util';
 import { generateQrCode } from '../common/utils/qr-code.util';
 import { NOTIFICATION_EVENTS } from '../notifications/notification.events';
 import { renderCertificatePdf } from '../common/pdf/pdf-renderer.util';
@@ -25,7 +23,6 @@ const CERTIFICATE_TYPES = [
   'WORKSHOP',
 ];
 
-const MAX_NUMBER_ATTEMPTS = 5;
 
 @Injectable()
 export class CertificatesService {
@@ -170,7 +167,7 @@ async downloadOwnedCertificate(userId: string, certificateId: string) {
         }
 
         created.push(
-          await this.createCertificateWithRetry(
+          await this.createNumberedCertificate(
             conferenceId,
             registration.id,
             certificateType,
@@ -602,49 +599,22 @@ async submitConferenceFeedback(
     };
   }
 
-  private async createCertificateWithRetry(
+  private createNumberedCertificate(
     conferenceId: string,
     registrationId: string,
     certificateType: string,
   ) {
-    let sequence =
-      (await this.prisma.certificate.count({
-        where: { conferenceId },
-      })) + 1;
-
-    for (
-      let attempt = 0;
-      attempt < MAX_NUMBER_ATTEMPTS;
-      attempt++
-    ) {
-      const certificateNumber = formatSequenceNumber(
-        'CERT',
-        sequence,
-      );
-
-      try {
-        return await this.prisma.certificate.create({
-          data: {
-            conferenceId,
-            registrationId,
-            certificateType,
-            certificateNumber,
-            verificationCode: generateQrCode(),
-            status: 'ELIGIBLE',
-          },
-        });
-      } catch (error) {
-        if (isUniqueConstraintViolation(error)) {
-          sequence += 1;
-          continue;
-        }
-
-        throw error;
-      }
-    }
-
-    throw new ConflictException(
-      'Could not assign a unique certificate number; please retry.',
+    return this.prisma.$transaction(async (tx) =>
+      tx.certificate.create({
+        data: {
+          conferenceId,
+          registrationId,
+          certificateType,
+          certificateNumber: await nextBusinessNumber(tx, 'CERT', conferenceId),
+          verificationCode: generateQrCode(),
+          status: 'ELIGIBLE',
+        },
+      }),
     );
   }
 

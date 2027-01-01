@@ -40,6 +40,10 @@ conferenceFeedback: {
       create: jest.fn(),
       update: jest.fn(),
     },
+    numberSequence: { upsert: jest.fn().mockResolvedValue({ lastValue: 1 }) },
+    $transaction: jest.fn((callback: (transaction: unknown) => unknown) =>
+      callback(base),
+    ),
   };
   const baseRecord = base as unknown as Record<
     string,
@@ -165,45 +169,6 @@ describe('CertificatesService.generateForConference', () => {
         status: 'ELIGIBLE',
       }),
     });
-  });
-
-  it('retries with a fresh certificate number when the first candidate collides', async () => {
-    const create = jest
-      .fn()
-      .mockRejectedValueOnce({ code: 'P2002' })
-      .mockResolvedValueOnce({
-        id: 'cert-1',
-        certificateNumber: 'CERT-000002',
-      });
-    const isEligible = jest
-      .fn()
-      .mockImplementation((certificateType: string) =>
-        Promise.resolve(certificateType === 'PARTICIPATION'),
-      );
-    const prisma = fakePrisma({
-      conference: { findFirst: jest.fn().mockResolvedValue({ id: 'conf-1' }) },
-      registration: {
-        findMany: jest.fn().mockResolvedValue([{ id: 'reg-1' }]),
-      },
-      certificate: {
-        findUnique: jest.fn().mockResolvedValue(null),
-        findFirst: jest.fn(),
-        count: jest.fn().mockResolvedValue(0),
-        create,
-        update: jest.fn(),
-      },
-    });
-    const service = new CertificatesService(
-      prisma,
-      fakeEligibility(isEligible),
-      fakeEventEmitter(),
-      fakeFilesService(),
-    );
-
-    const created = await service.generateForConference('org-1', 'conf-1');
-
-    expect(create).toHaveBeenCalledTimes(2);
-    expect(created).toHaveLength(1);
   });
 });
 

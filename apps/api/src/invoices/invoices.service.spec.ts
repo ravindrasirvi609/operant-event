@@ -10,8 +10,11 @@ function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
       findUnique: jest.fn().mockResolvedValue(null),
       create: jest.fn(),
       update: jest.fn(),
-      count: jest.fn().mockResolvedValue(0),
     },
+    numberSequence: { upsert: jest.fn().mockResolvedValue({ lastValue: 1 }) },
+    $transaction: jest.fn((callback: (transaction: unknown) => unknown) =>
+      callback(base),
+    ),
   };
   const baseRecord = base as unknown as Record<
     string,
@@ -143,6 +146,7 @@ describe('InvoicesService.generateForOrder', () => {
 
     expect(create).toHaveBeenCalledWith({
       data: {
+        organizationId: 'org-1',
         invoiceNumber: 'INV-000001',
         orderId: 'order-1',
         subtotal: 2000,
@@ -169,38 +173,6 @@ describe('InvoicesService.generateForOrder', () => {
       invoiceNumber: 'INV-000001',
       documentFileId: 'file-1',
     });
-  });
-
-  it('retries with the next invoice number when the first candidate collides', async () => {
-    const create = jest
-      .fn()
-      .mockRejectedValueOnce({ code: 'P2002' })
-      .mockResolvedValueOnce({
-        id: 'invoice-1',
-        invoiceNumber: 'INV-000002',
-        subtotal: 2000,
-        discount: 0,
-        tax: 0,
-        total: 2000,
-        issuedAt: new Date('2027-06-01T00:00:00Z'),
-      });
-    const prisma = fakePrisma({
-      order: { findUnique: jest.fn().mockResolvedValue(paidOrder) },
-      invoice: {
-        findUnique: jest.fn().mockResolvedValue(null),
-        create,
-        update: jest.fn().mockResolvedValue({ id: 'invoice-1' }),
-        count: jest.fn().mockResolvedValue(0),
-      },
-    });
-
-    await new InvoicesService(prisma, fakeFilesService()).generateForOrder(
-      'order-1',
-    );
-
-    expect(create).toHaveBeenCalledTimes(2);
-    expect(create.mock.calls[0][0].data.invoiceNumber).toBe('INV-000001');
-    expect(create.mock.calls[1][0].data.invoiceNumber).toBe('INV-000002');
   });
 });
 

@@ -12,7 +12,12 @@ function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
     create: jest.fn(),
     findFirst: jest.fn(),
   };
-  const base = { registrationCategory: { findFirst: jest.fn() }, registration };
+  const base = {
+    registrationCategory: { findFirst: jest.fn() },
+    registration,
+    numberSequence: { upsert: jest.fn().mockResolvedValue({ lastValue: 1 }) },
+    $queryRaw: jest.fn().mockResolvedValue([{ capacity: 2 }]),
+  };
   const baseRecord = base as unknown as Record<
     string,
     Record<string, jest.Mock>
@@ -20,14 +25,19 @@ function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
   for (const [model, methods] of Object.entries(overrides)) {
     Object.assign(baseRecord[model], methods);
   }
-  const tx = { registration: base.registration };
   return {
     ...base,
-    $transaction: jest.fn((callback: (transaction: typeof tx) => unknown) =>
-      callback(tx),
+    $transaction: jest.fn((callback: (transaction: unknown) => unknown) =>
+      callback(base),
     ),
   } as unknown as PrismaService;
 }
+
+const openConference = {
+  status: 'OPEN',
+  organization: { status: 'ACTIVE' },
+  settings: { registrationEnabled: true },
+};
 
 const earlyBirdType = {
   id: 'type-early',
@@ -58,7 +68,11 @@ describe('RegistrationsService.register', () => {
       registrationCategory: {
         findFirst: jest
           .fn()
-          .mockResolvedValue({ id: 'cat-1', types: [expiredType] }),
+          .mockResolvedValue({
+            id: 'cat-1',
+            types: [expiredType],
+            conference: openConference,
+          }),
       },
     });
 
@@ -72,7 +86,11 @@ describe('RegistrationsService.register', () => {
       registrationCategory: {
         findFirst: jest
           .fn()
-          .mockResolvedValue({ id: 'cat-1', types: [earlyBirdType] }),
+          .mockResolvedValue({
+            id: 'cat-1',
+            types: [earlyBirdType],
+            conference: openConference,
+          }),
       },
       registration: {
         count: jest.fn().mockResolvedValue(2),
@@ -93,7 +111,11 @@ describe('RegistrationsService.register', () => {
       registrationCategory: {
         findFirst: jest
           .fn()
-          .mockResolvedValue({ id: 'cat-1', types: [earlyBirdType] }),
+          .mockResolvedValue({
+            id: 'cat-1',
+            types: [earlyBirdType],
+            conference: openConference,
+          }),
       },
       registration: { count: jest.fn().mockResolvedValue(0), create },
     });
@@ -115,30 +137,5 @@ describe('RegistrationsService.register', () => {
         currency: 'INR',
       },
     });
-  });
-
-  it('retries with the next registration number when the first candidate collides', async () => {
-    const create = jest
-      .fn()
-      .mockRejectedValueOnce({ code: 'P2002' })
-      .mockResolvedValueOnce({ id: 'reg-1', registrationNumber: 'REG-000002' });
-    const prisma = fakePrisma({
-      registrationCategory: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({ id: 'cat-1', types: [earlyBirdType] }),
-      },
-      registration: { count: jest.fn().mockResolvedValue(0), create },
-    });
-
-    await new RegistrationsService(prisma).register(
-      'conf-1',
-      'user-1',
-      'cat-1',
-    );
-
-    expect(create).toHaveBeenCalledTimes(2);
-    expect(create.mock.calls[0][0].data.registrationNumber).toBe('REG-000001');
-    expect(create.mock.calls[1][0].data.registrationNumber).toBe('REG-000002');
   });
 });

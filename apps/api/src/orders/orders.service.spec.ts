@@ -15,10 +15,13 @@ function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
       findFirst: jest.fn(),
       findMany: jest.fn(),
       create: jest.fn(),
-      count: jest.fn().mockResolvedValue(0),
     },
     conferenceSetting: { findUnique: jest.fn() },
     payment: { create: jest.fn() },
+    numberSequence: { upsert: jest.fn().mockResolvedValue({ lastValue: 1 }) },
+    $transaction: jest.fn((callback: (transaction: unknown) => unknown) =>
+      callback(base),
+    ),
   };
   const baseRecord = base as unknown as Record<
     string,

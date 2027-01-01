@@ -29,6 +29,7 @@ export interface Tenant {
   sessionId: string;
   speakerId: string;
   reviewerId: string;
+  categoryId: string;
   registrationTypeId: string;
   owner: Member;
   admin: Member;
@@ -138,6 +139,7 @@ export class TestPlatform {
         timezone: 'Asia/Kolkata',
         status: 'OPEN',
         createdBy: owner.userId,
+        settings: { create: { registrationEnabled: true } },
       },
     });
     const conferenceId = conference.id;
@@ -182,6 +184,7 @@ export class TestPlatform {
       sessionId: session.id,
       speakerId: speaker.id,
       reviewerId: reviewer.id,
+      categoryId: category.id,
       registrationTypeId: category.types[0].id,
       owner,
       admin,
