@@ -52,11 +52,11 @@
         "expo-image-picker",
         {
           "photosPermission": "Allow $(PRODUCT_NAME) to open your photos so you can attach a payment receipt.",
-          "cameraPermission": false,
+          "cameraPermission": "Allow $(PRODUCT_NAME) to use the camera to scan attendee tickets.",
           "microphonePermission": false
         }
       ],
-      "expo-secure-store",
+      ["expo-secure-store", { "faceIDPermission": false }],
       "expo-sqlite",
       "expo-sharing",
       "@react-native-community/datetimepicker"

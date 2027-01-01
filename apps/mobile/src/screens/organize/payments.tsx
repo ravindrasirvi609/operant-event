@@ -66,11 +66,15 @@ export function PaymentsScreen({ conferenceId }: { conferenceId: string }) {
         </>
       }
       empty={
-        <EmptyState icon="payment" title={filter === 'check' ? 'Nothing to check' : 'No payments here'}>
-          {filter === 'check'
-            ? 'When somebody says they have paid, you confirm it here.'
-            : 'Try another name or filter.'}
-        </EmptyState>
+        filter !== 'check' && query.data?.length ? (
+          <EmptyState icon="payment" title="No payments here">
+            Try another name or filter.
+          </EmptyState>
+        ) : (
+          <EmptyState icon="payment" title={filter === 'check' ? 'Nothing to check' : 'No payments yet'}>
+            When somebody says they have paid, you confirm it here.
+          </EmptyState>
+        )
       }
       renderItem={(order) => (
         <Row

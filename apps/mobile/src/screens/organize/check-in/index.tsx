@@ -44,6 +44,10 @@ export function CheckInScreen({ conferenceId }: { conferenceId: string }) {
   const sending = useRef(false);
   const isNewCode = useMemo(() => scanFilter(), []);
 
+  const { waiting } = useSyncExternalStore(scanQueue.subscribe, scanQueue.snapshot, scanQueue.snapshot);
+  // Once the saved scans are sent, "saved on this phone" is no longer true.
+  const shown = outcome?.kind === 'saved' && waiting.length === 0 ? undefined : outcome;
+
   const needsSession = checkinType === 'SESSION' && !sessionId;
   const isReady = userId !== undefined && organizationId !== undefined && !needsSession;
 
@@ -74,8 +78,10 @@ export function CheckInScreen({ conferenceId }: { conferenceId: string }) {
       if (Platform.OS !== 'web') {
         void notificationAsync(BUZZ[next.kind]).catch(() => undefined);
       }
-      if (next.kind === 'done') {
+      if (next.kind === 'done' || next.kind === 'saved') {
         setTyped('');
+      }
+      if (next.kind === 'done') {
         void queryClient.invalidateQueries({
           queryKey: ['organizer', organizationId, 'conference', conferenceId],
         });
@@ -113,8 +119,6 @@ export function CheckInScreen({ conferenceId }: { conferenceId: string }) {
         ) : null}
       </View>
 
-      {outcome ? <OutcomeCard outcome={outcome} /> : null}
-
       {needsSession ? null : (
         <Scanner
           onCode={(code) => {
@@ -125,6 +129,8 @@ export function CheckInScreen({ conferenceId }: { conferenceId: string }) {
           }}
         />
       )}
+
+      {shown ? <OutcomeCard outcome={shown} /> : null}
 
       <View style={{ gap: spacing.md }}>
         <TextField

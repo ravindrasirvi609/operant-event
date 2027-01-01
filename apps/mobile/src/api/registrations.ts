@@ -26,10 +26,20 @@ export const useMyRegistrations = () =>
 
 /** One registration with its event, and the code to scan at the door. */
 export function useTicket(registrationId: string) {
+  const queryClient = useQueryClient();
   const list = useMyRegistrations();
   const detail = useQuery({
     queryKey: ['registrations', registrationId],
-    queryFn: () => api.get<Registration & { qrCode: string | null }>(`registrations/${registrationId}`),
+    queryFn: async () => {
+      const ticket = await api.get<Registration & { qrCode: string | null }>(
+        `registrations/${registrationId}`,
+      );
+      // The home screen shows the same status, so it must not wait for its own turn.
+      queryClient.setQueryData<MyRegistration[]>(MINE, (all) =>
+        all?.map((one) => (one.id === ticket.id ? { ...one, status: ticket.status } : one)),
+      );
+      return ticket;
+    },
     ...OFFLINE,
   });
   return { list, detail, registration: list.data?.find(({ id }) => id === registrationId) };

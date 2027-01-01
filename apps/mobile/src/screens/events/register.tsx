@@ -61,7 +61,7 @@ export function RegisterScreen({ conferenceId }: { conferenceId: string }) {
               onToggle={setCategoryId}
             />
             <Button
-              title="Continue to payment"
+              title="Register"
               disabled={!categoryId}
               loading={register.isPending}
               onPress={() => void submit()}

@@ -37,6 +37,7 @@ export function CheckoutScreen({ registrationId }: { registrationId: string }) {
   });
   const details = registration ?? detail.data;
   const status = detail.data?.status ?? registration?.status;
+  const isPaid = status === 'CONFIRMED' || status === 'CHECKED_IN';
 
   async function pay(address: string) {
     await openBrowserAsync(address).catch(() => undefined);
@@ -63,13 +64,15 @@ export function CheckoutScreen({ registrationId }: { registrationId: string }) {
                 <Detail label="Attending as">{registration.registrationType.category.name}</Detail>
               ) : null}
               <Detail label="Registration number">{details.registrationNumber}</Detail>
-              <Detail label="To pay">{formatMoney(details.totalAmount, details.currency)}</Detail>
+              <Detail label={isPaid ? 'Paid' : 'To pay'}>
+                {formatMoney(details.totalAmount, details.currency)}
+              </Detail>
             </Section>
           ) : null}
 
           {start.isError ? <Notice tone="danger">{errorMessage(start.error)}</Notice> : null}
 
-          {status === 'CONFIRMED' || status === 'CHECKED_IN' ? (
+          {isPaid ? (
             <Notice
               tone="success"
               action={

@@ -6,6 +6,7 @@ import { Button } from './button';
 import { EmptyState } from './empty-state';
 import { Notice } from './notice';
 import { Screen } from './screen';
+import { useRefreshOnFocus } from './use-refresh-on-focus';
 
 /** The parts of a query these views need, so that lists and pages both fit. */
 export interface Query {
@@ -68,6 +69,7 @@ export function QueryScreen<T>({
   refresh?: () => Promise<unknown>;
   children: (data: T) => ReactNode;
 }) {
+  useRefreshOnFocus();
   return (
     <Screen onRefresh={refresh}>
       {query.data === undefined ? (
