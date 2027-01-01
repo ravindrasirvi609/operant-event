@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { View } from 'react-native';
+import { useRef, useState, type ComponentRef } from 'react';
+import { View, type TextInput } from 'react-native';
 import { errorMessage } from '@/api/errors';
 import { Button } from '@/components/button';
 import { TextField } from '@/components/field';
@@ -17,6 +17,9 @@ export function SignUpScreen() {
   const [errors, setErrors] = useState<Errors<keyof NewPerson>>({});
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const lastName = useRef<ComponentRef<typeof TextInput>>(null);
+  const email = useRef<ComponentRef<typeof TextInput>>(null);
+  const password = useRef<ComponentRef<typeof TextInput>>(null);
 
   const field = (key: keyof NewPerson) => ({
     value: person[key],
@@ -63,24 +66,36 @@ export function SignUpScreen() {
           autoComplete="given-name"
           textContentType="givenName"
           hint="As it should be on your certificates."
+          returnKeyType="next"
+          submitBehavior="submit"
+          onSubmitEditing={() => lastName.current?.focus()}
           {...field('firstName')}
         />
         <TextField
+          ref={lastName}
           label="Last name"
           autoComplete="family-name"
           textContentType="familyName"
+          returnKeyType="next"
+          submitBehavior="submit"
+          onSubmitEditing={() => email.current?.focus()}
           {...field('lastName')}
         />
         <TextField
+          ref={email}
           label="Email"
           keyboardType="email-address"
           autoCapitalize="none"
           autoCorrect={false}
           autoComplete="email"
           textContentType="username"
+          returnKeyType="next"
+          submitBehavior="submit"
+          onSubmitEditing={() => password.current?.focus()}
           {...field('email')}
         />
         <TextField
+          ref={password}
           label="Password"
           secureTextEntry
           autoCapitalize="none"

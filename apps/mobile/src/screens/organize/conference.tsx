@@ -133,9 +133,9 @@ function Workspace({ conference }: { conference: Conference }) {
         <Stats
           items={[
             { label: 'Registrations', value: overview.totalRegistrations.toLocaleString('en-IN') },
-            { label: 'Checked in', value: overview.totalCheckins.toLocaleString('en-IN') },
+            { label: 'Check-ins', value: overview.totalCheckins.toLocaleString('en-IN') },
             { label: 'Abstracts', value: overview.totalAbstracts.toLocaleString('en-IN') },
-            { label: 'Revenue', value: overview.totalRevenue.toLocaleString('en-IN') },
+            { label: 'Payments collected', value: overview.totalRevenue.toLocaleString('en-IN') },
           ]}
         />
       ) : null}

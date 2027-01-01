@@ -11,5 +11,11 @@ Branch `feat/mobile-app`. Commit locally after each step; do not push. Design: [
 - [x] 7. Reviewer: assignments, read, review, decline, conflict
 - [x] 8. Organizer: events, overview, registrants, payments, abstracts, decisions, assign reviewers, programme
 - [x] 9. Check-in scanner with offline queue
-- [ ] 10. Checks: types, lint, unit tests, bundle, screens looked at, app run on Android against a test API
-- [ ] 11. README for the app, final report in Hinglish, delete the scheduled job
+- [x] 10. Checks: types, lint, unit tests, bundle, screens looked at, app run on Android against a test API
+- [x] 11. README for the app, final report in Hinglish, delete the scheduled job
+
+## Tried on Android (emulator, Android 10, Expo Go, test API)
+
+Sign-up, sign-in, staying signed in after a restart, ticket opened with no connection from a cold start, registration, receipt photo upload, scanning a ticket with the camera, and check-ins made offline that were sent after the app had been closed.
+
+Not tried: iOS, a real phone, a store build, an online payment gateway, and opening a finished certificate or invoice file.

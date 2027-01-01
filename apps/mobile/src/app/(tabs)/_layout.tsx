@@ -6,7 +6,12 @@ export default function TabsLayout() {
   const theme = useTheme();
   const { organizations } = useOrganization();
   return (
-    <NativeTabs tintColor={theme.link} backgroundColor={theme.background}>
+    <NativeTabs
+      tintColor={theme.link}
+      backgroundColor={theme.background}
+      indicatorColor={theme.infoFill}
+      labelVisibilityMode="labeled"
+    >
       <NativeTabs.Trigger name="(home)">
         <NativeTabs.Trigger.Icon sf="house" md="home" />
         <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
