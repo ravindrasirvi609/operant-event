@@ -4,7 +4,7 @@ import { PrismaService } from '../common/prisma/prisma.service';
 import { FilesService } from '../files/files.service';
 import { resolveEffectivePricingWindow } from '../registrations/pricing.util';
 import {
-  areAbstractsOpen,
+  abstractsClosedReason,
   PUBLIC_CONFERENCE,
   registrationClosedReason,
 } from './public-conference';
@@ -72,7 +72,7 @@ export class PublicEventsService {
       organization: toPublicOrganization(organization),
       event,
       abstracts: {
-        isOpen: areAbstractsOpen(rules, now),
+        isOpen: abstractsClosedReason(rules, now) === null,
         closesAt: settings?.abstractEndDate ?? null,
       },
       registration: {
@@ -86,7 +86,14 @@ export class PublicEventsService {
             );
             const type = types.find(({ id }) => id === current?.id);
             return type
-              ? [{ name, description, price: type.price, currency: type.currency }]
+              ? [
+                  {
+                    name,
+                    description,
+                    price: type.price,
+                    currency: type.currency,
+                  },
+                ]
               : [];
           },
         ),

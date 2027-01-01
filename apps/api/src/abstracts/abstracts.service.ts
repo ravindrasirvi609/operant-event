@@ -12,6 +12,7 @@ import { PrismaService } from '../common/prisma/prisma.service';
 
 import { validateAbstractFormData } from '../conference-form-fields/abstract-form-validator';
 
+import { abstractsClosedReason } from '../public-events/public-conference';
 import { validateAuthorFlags } from './abstract-authors.util';
 
 import { formatSubmissionNumber } from './submission-number.util';
@@ -53,13 +54,7 @@ export class AbstractsService {
     submittedBy: string,
     dto: CreateAbstractDto,
   ) {
-    const conference = await this.prisma.conference.findUnique({
-      where: { id: conferenceId },
-    });
-
-    if (!conference) {
-      throw new NotFoundException('Conference not found.');
-    }
+    await this.assertSubmissionsOpen(conferenceId);
 
     await this.assertTrackInConference(conferenceId, dto.trackId);
 
@@ -246,6 +241,24 @@ export class AbstractsService {
     );
   }
 
+  private async assertSubmissionsOpen(conferenceId: string): Promise<void> {
+    const conference = await this.prisma.conference.findUnique({
+      where: { id: conferenceId },
+      select: {
+        status: true,
+        settings: true,
+        organization: { select: { status: true } },
+      },
+    });
+    if (!conference) {
+      throw new NotFoundException('Conference not found.');
+    }
+    const reason = abstractsClosedReason(conference, new Date());
+    if (reason) {
+      throw new BadRequestException(reason);
+    }
+  }
+
   private async runSubmit(
     abstract: {
       id: string;
@@ -269,22 +282,9 @@ export class AbstractsService {
       );
     }
 
-    if (!hasDeadlineOverride) {
-      const settings =
-        await this.prisma.conferenceSetting.findUnique({
-          where: {
-            conferenceId: abstract.conferenceId,
-          },
-        });
-
-      if (
-        settings?.abstractEndDate &&
-        settings.abstractEndDate.getTime() < Date.now()
-      ) {
-        throw new BadRequestException(
-          'The abstract submission deadline for this conference has passed.',
-        );
-      }
+    // A revision was asked for, usually long after submissions closed.
+    if (!hasDeadlineOverride && abstract.status !== 'REVISION_REQUIRED') {
+      await this.assertSubmissionsOpen(abstract.conferenceId);
     }
 
     const currentVersion =

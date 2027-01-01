@@ -43,14 +43,23 @@ export function registrationClosedReason(
   return null;
 }
 
-export function areAbstractsOpen(
-  { status, settings }: ConferenceRules,
+/** Why nobody can submit a new abstract right now, or `null` when they can. */
+export function abstractsClosedReason(
+  { status, organization, settings }: ConferenceRules,
   now: Date,
-): boolean {
-  return (
-    status === 'OPEN' &&
-    settings?.abstractEnabled === true &&
-    (!settings.abstractStartDate || settings.abstractStartDate <= now) &&
-    (!settings.abstractEndDate || now <= settings.abstractEndDate)
-  );
+): string | null {
+  if (
+    organization.status !== 'ACTIVE' ||
+    status !== 'OPEN' ||
+    !settings?.abstractEnabled
+  ) {
+    return 'This conference is not accepting abstracts.';
+  }
+  if (settings.abstractStartDate && now < settings.abstractStartDate) {
+    return 'Abstract submission has not opened yet.';
+  }
+  if (settings.abstractEndDate && now > settings.abstractEndDate) {
+    return 'The abstract submission deadline for this conference has passed.';
+  }
+  return null;
 }

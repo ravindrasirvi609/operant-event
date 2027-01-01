@@ -168,7 +168,9 @@ export class TestPlatform {
         timezone: 'Asia/Kolkata',
         status: 'OPEN',
         createdBy: owner.userId,
-        settings: { create: { registrationEnabled: true } },
+        settings: {
+          create: { registrationEnabled: true, abstractEnabled: true },
+        },
       },
     });
     const conferenceId = conference.id;

@@ -7,10 +7,20 @@ function fakeEventEmitter(): EventEmitter2 {
   return { emit: jest.fn() } as unknown as EventEmitter2;
 }
 
+const openConference = {
+  id: 'conf-1',
+  organizationId: 'org-1',
+  status: 'OPEN',
+  organization: { status: 'ACTIVE' },
+  settings: { abstractEnabled: true },
+};
+
 function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
   const base = {
-    conference: { findUnique: jest.fn(), findFirst: jest.fn() },
-    conferenceSetting: { findUnique: jest.fn() },
+    conference: {
+      findUnique: jest.fn().mockResolvedValue(openConference),
+      findFirst: jest.fn(),
+    },
     conferenceTrack: {
       findFirst: jest.fn().mockResolvedValue({ id: 'track-1' }),
     },
@@ -71,7 +81,6 @@ describe('AbstractsService.createDraft', () => {
       .fn()
       .mockResolvedValue({ id: 'abs-1', status: 'DRAFT' });
     const prisma = fakePrisma({
-      conference: { findUnique: jest.fn().mockResolvedValue({ id: 'conf-1' }) },
       abstract: { create, count: jest.fn().mockResolvedValue(0) },
     });
 
@@ -374,7 +383,6 @@ describe('AbstractsService.submit', () => {
       abstractVersion: {
         findFirst: jest.fn().mockResolvedValue({ formData: { title: 'x' } }),
       },
-      conferenceSetting: { findUnique: jest.fn().mockResolvedValue(null) },
       conferenceFormField: {
         findMany: jest.fn().mockResolvedValue([titleField]),
       },
@@ -411,7 +419,6 @@ describe('AbstractsService.submit', () => {
         findUnique: jest.fn().mockResolvedValue({ organizationId: 'org-1' }),
         findFirst: jest.fn(),
       },
-      conferenceSetting: { findUnique: jest.fn().mockResolvedValue(null) },
       conferenceFormField: {
         findMany: jest.fn().mockResolvedValue([titleField]),
       },
@@ -452,7 +459,6 @@ describe('AbstractsService.submit', () => {
         findUnique: jest.fn().mockResolvedValue(null),
         findFirst: jest.fn(),
       },
-      conferenceSetting: { findUnique: jest.fn().mockResolvedValue(null) },
       conferenceFormField: {
         findMany: jest.fn().mockResolvedValue([titleField]),
       },
@@ -491,10 +497,14 @@ describe('AbstractsService.submit', () => {
       abstractVersion: {
         findFirst: jest.fn().mockResolvedValue({ formData: { title: 'x' } }),
       },
-      conferenceSetting: {
-        findUnique: jest
-          .fn()
-          .mockResolvedValue({ abstractEndDate: new Date('2000-01-01') }),
+      conference: {
+        findUnique: jest.fn().mockResolvedValue({
+          ...openConference,
+          settings: {
+            abstractEnabled: true,
+            abstractEndDate: new Date('2000-01-01'),
+          },
+        }),
       },
       conferenceFormField: {
         findMany: jest.fn().mockResolvedValue([titleField]),
@@ -522,10 +532,14 @@ describe('AbstractsService.submit', () => {
       abstractVersion: {
         findFirst: jest.fn().mockResolvedValue({ formData: { title: 'x' } }),
       },
-      conferenceSetting: {
-        findUnique: jest
-          .fn()
-          .mockResolvedValue({ abstractEndDate: new Date('2000-01-01') }),
+      conference: {
+        findUnique: jest.fn().mockResolvedValue({
+          ...openConference,
+          settings: {
+            abstractEnabled: true,
+            abstractEndDate: new Date('2000-01-01'),
+          },
+        }),
       },
       conferenceFormField: {
         findMany: jest.fn().mockResolvedValue([titleField]),
@@ -547,7 +561,6 @@ describe('AbstractsService.submit', () => {
       abstractVersion: {
         findFirst: jest.fn().mockResolvedValue({ formData: {} }),
       },
-      conferenceSetting: { findUnique: jest.fn().mockResolvedValue(null) },
       conferenceFormField: {
         findMany: jest.fn().mockResolvedValue([titleField]),
       },
@@ -577,7 +590,6 @@ describe('AbstractsService.submit', () => {
       abstractVersion: {
         findFirst: jest.fn().mockResolvedValue({ formData: { title: 'x' } }),
       },
-      conferenceSetting: { findUnique: jest.fn().mockResolvedValue(null) },
       conferenceFormField: {
         findMany: jest.fn().mockResolvedValue([titleField]),
       },
@@ -615,11 +627,6 @@ describe('AbstractsService.submit', () => {
       abstractVersion: {
         findFirst: jest.fn().mockResolvedValue({ formData: { title: 'x' } }),
       },
-      conference: {
-        findUnique: jest.fn().mockResolvedValue({ organizationId: 'org-1' }),
-        findFirst: jest.fn(),
-      },
-      conferenceSetting: { findUnique: jest.fn().mockResolvedValue(null) },
       conferenceFormField: {
         findMany: jest.fn().mockResolvedValue([titleField]),
       },
@@ -655,7 +662,6 @@ describe('AbstractsService.submit', () => {
       abstractVersion: {
         findFirst: jest.fn().mockResolvedValue({ formData: { title: 'x' } }),
       },
-      conferenceSetting: { findUnique: jest.fn().mockResolvedValue(null) },
       conferenceFormField: {
         findMany: jest.fn().mockResolvedValue([titleField]),
       },
