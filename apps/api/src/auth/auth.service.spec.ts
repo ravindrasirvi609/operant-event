@@ -58,6 +58,7 @@ function fakeMailer(): AuthMailer {
   sendEmailVerification: jest.fn().mockResolvedValue(undefined),
   sendPasswordReset: jest.fn().mockResolvedValue(undefined),
   sendOrganizationInvitation: jest.fn().mockResolvedValue(undefined),
+    sendMembershipInvitation: jest.fn().mockResolvedValue(undefined),
 };
 }
 
@@ -357,7 +358,12 @@ describe('AuthService.confirmPasswordReset', () => {
         findFirst: jest.fn().mockResolvedValue(record),
         update: tokenUpdate,
       },
-      user: { update: userUpdate },
+      user: {
+        update: userUpdate,
+        findUniqueOrThrow: jest
+          .fn()
+          .mockResolvedValue({ status: 'ACTIVE', emailVerifiedAt: null }),
+      },
       session: { updateMany: sessionUpdateMany },
     });
 
@@ -368,7 +374,10 @@ describe('AuthService.confirmPasswordReset', () => {
 
     expect(userUpdate).toHaveBeenCalledWith({
       where: { id: 'user-1' },
-      data: { passwordHash: expect.any(String) },
+      data: {
+        passwordHash: expect.any(String),
+        emailVerifiedAt: expect.any(Date),
+      },
     });
     expect(tokenUpdate).toHaveBeenCalledWith({
       where: { id: 'reset-1' },

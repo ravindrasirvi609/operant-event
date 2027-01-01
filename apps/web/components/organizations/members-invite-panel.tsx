@@ -55,7 +55,7 @@ export function MembersInvitePanel({ organizationId }: { organizationId: string 
     <div className="max-w-md space-y-6">
       {invited ? (
         <p className="text-sm text-muted-foreground" role="status">
-          Invitation sent. The new member will receive an email with a link to set their password.
+          Invitation sent. They will get an email with a link to join. Someone who is new here sets a password first.
         </p>
       ) : (
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>

@@ -42,4 +42,16 @@ export class ConsoleAuthMailer implements AuthMailer {
     );
     return Promise.resolve();
   }
+
+  sendMembershipInvitation(
+    recipient: AuthMailerRecipient,
+    details: AuthInvitationDetails,
+  ): Promise<void> {
+    this.logger.warn(
+      `[dev-only] Membership invitation for ${recipient.email}; ` +
+        `organization=${details.organizationName}; role=${details.roleName}; ` +
+        `answer it at /invitations`,
+    );
+    return Promise.resolve();
+  }
 }

@@ -72,6 +72,7 @@ function fakeMailer(): AuthMailer {
   sendEmailVerification: jest.fn().mockResolvedValue(undefined),
   sendPasswordReset: jest.fn().mockResolvedValue(undefined),
   sendOrganizationInvitation: jest.fn().mockResolvedValue(undefined),
+    sendMembershipInvitation: jest.fn().mockResolvedValue(undefined),
 };
 }
 
@@ -290,6 +291,7 @@ describe('OrganizationsService.inviteMember', () => {
       id: 'user-2',
       email: 'reviewer@example.com',
       firstName: 'Reviewer',
+      status: 'ACTIVE',
     };
 
     const membershipCreate = jest
@@ -305,6 +307,9 @@ describe('OrganizationsService.inviteMember', () => {
       organizationMembership: {
         create: membershipCreate,
         findUnique: jest.fn().mockResolvedValue(null),
+      },
+      organization: {
+        findUniqueOrThrow: jest.fn().mockResolvedValue({ name: 'APTICON' }),
       },
     });
 
@@ -328,6 +333,7 @@ describe('OrganizationsService.inviteMember', () => {
 
     expect(mailer.sendPasswordReset).not.toHaveBeenCalled();
     expect(mailer.sendOrganizationInvitation).not.toHaveBeenCalled();
+    expect(mailer.sendMembershipInvitation).toHaveBeenCalledTimes(1);
   });
 
   it('creates a brand-new user and sends a branded organization invitation', async () => {
@@ -335,6 +341,7 @@ describe('OrganizationsService.inviteMember', () => {
       id: 'user-3',
       email: 'new@example.com',
       firstName: 'New',
+      status: 'INVITED',
     });
 
     const membershipCreate = jest
@@ -358,9 +365,7 @@ describe('OrganizationsService.inviteMember', () => {
         create: tokenCreate,
       },
       organization: {
-        findUnique: jest.fn().mockResolvedValue({
-          name: 'APTICON',
-        }),
+        findUniqueOrThrow: jest.fn().mockResolvedValue({ name: 'APTICON' }),
       },
     });
 

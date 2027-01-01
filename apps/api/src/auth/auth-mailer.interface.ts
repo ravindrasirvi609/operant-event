@@ -25,6 +25,13 @@ export interface AuthMailer {
     rawToken: string,
     details: AuthInvitationDetails,
   ): Promise<void>;
+
+  /** For someone who already has a password: they sign in to answer. */
+  sendMembershipInvitation(
+    recipient: AuthMailerRecipient,
+    details: AuthInvitationDetails,
+    invitationId: string,
+  ): Promise<void>;
 }
 
 export const AUTH_MAILER = Symbol('AUTH_MAILER');

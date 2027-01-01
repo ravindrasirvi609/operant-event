@@ -4,6 +4,10 @@ import { randomUUID } from 'node:crypto';
 import * as bcrypt from 'bcrypt';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
+import {
+  AUTH_MAILER,
+  type AuthMailer,
+} from '../src/auth/auth-mailer.interface';
 import { configureApp } from '../src/configure-app';
 import { PrismaService } from '../src/common/prisma/prisma.service';
 import {
@@ -36,17 +40,46 @@ export interface Tenant {
   chair: Member;
 }
 
+/** One email the API tried to send; `arguments` are the mailer's own. */
+export interface SentEmail {
+  method: string;
+  to: string;
+  arguments: unknown[];
+}
+
 export class TestPlatform {
+  /** Every account email sent so far. */
+  readonly sent: SentEmail[];
+
   private constructor(
     readonly app: NestExpressApplication,
     readonly prisma: PrismaService,
     readonly roleIds: Record<string, string>,
-  ) {}
+    sent: SentEmail[],
+  ) {
+    this.sent = sent;
+  }
 
   static async start(): Promise<TestPlatform> {
+    const sent: SentEmail[] = [];
+    const capture =
+      (method: keyof AuthMailer) =>
+      (recipient: { email: string }, ...rest: unknown[]) => {
+        sent.push({ method, to: recipient.email, arguments: rest });
+        return Promise.resolve();
+      };
+    const mailer: AuthMailer = {
+      sendEmailVerification: capture('sendEmailVerification'),
+      sendPasswordReset: capture('sendPasswordReset'),
+      sendOrganizationInvitation: capture('sendOrganizationInvitation'),
+      sendMembershipInvitation: capture('sendMembershipInvitation'),
+    };
     const module = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(AUTH_MAILER)
+      .useFactory({ factory: () => mailer })
+      .compile();
     const app = module.createNestApplication<NestExpressApplication>({
       logger: false,
     });
@@ -54,7 +87,7 @@ export class TestPlatform {
     // One listening server: otherwise every parallel request starts its own.
     await app.listen(0);
     const prisma = app.get(PrismaService);
-    return new TestPlatform(app, prisma, await seedSystemRoles(prisma));
+    return new TestPlatform(app, prisma, await seedSystemRoles(prisma), sent);
   }
 
   stop() {

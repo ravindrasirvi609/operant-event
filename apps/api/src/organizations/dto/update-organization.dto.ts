@@ -5,6 +5,7 @@ import {
   IsUrl,
   MinLength,
 } from 'class-validator';
+import { BlankToNull } from '../../common/transforms/blank-to-null';
 
 export class UpdateOrganizationDto {
   @IsOptional()
@@ -12,17 +13,20 @@ export class UpdateOrganizationDto {
   @MinLength(1)
   name?: string;
 
+  @BlankToNull()
   @IsOptional()
   @IsEmail()
-  contactEmail?: string;
+  contactEmail?: string | null;
 
+  @BlankToNull()
   @IsOptional()
   @IsString()
-  contactPhone?: string;
+  contactPhone?: string | null;
 
+  @BlankToNull()
   @IsOptional()
   @IsUrl()
-  website?: string;
+  website?: string | null;
 
   @IsOptional()
   @IsString()

@@ -53,3 +53,11 @@ export interface AuthSession {
   createdAt: string;
   expiresAt: string;
 }
+
+/** A pending membership, as the invited person sees it. */
+export interface Invitation {
+  id: string;
+  invitedAt: string;
+  organization: { id: string; name: string };
+  roles: string[];
+}

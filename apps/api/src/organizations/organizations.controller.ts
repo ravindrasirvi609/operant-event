@@ -3,6 +3,8 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   Patch,
   Post,
@@ -55,6 +57,33 @@ export class OrganizationsController {
   @Get('me')
   findMine(@CurrentUser() user: AuthenticatedUser) {
     return this.organizationsService.findMine(user.id);
+  }
+
+  /** Invitations waiting for the current user's answer. */
+  @UseGuards(JwtAuthGuard)
+  @Get('invitations')
+  findMyInvitations(@CurrentUser() user: AuthenticatedUser) {
+    return this.organizationsService.findMyInvitations(user.id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('invitations/:membershipId/accept')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  acceptInvitation(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('membershipId') membershipId: string,
+  ) {
+    return this.organizationsService.acceptInvitation(user.id, membershipId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('invitations/:membershipId/decline')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  declineInvitation(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('membershipId') membershipId: string,
+  ) {
+    return this.organizationsService.declineInvitation(user.id, membershipId);
   }
 
   /**

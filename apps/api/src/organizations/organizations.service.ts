@@ -201,7 +201,7 @@ export class OrganizationsService {
   }
 
   /**
-   * A brand-new invitee has no password yet, so we reuse the password-reset
+   * Someone who has never set a password gets a link to do so: we reuse the password-reset
    * primitive to let them set one: from the recipient's side, "set your
    * password to accept this invite" and "reset your password" are the same
    * action, and it avoids inventing a second token type + email template
@@ -218,13 +218,28 @@ export class OrganizationsService {
       dto.roleIds,
     );
 
-    let invitationToken: string | undefined;
-    let user = await this.prisma.user.findUnique({
+    const organization = await this.prisma.organization.findUniqueOrThrow({
+      where: { id: organizationId },
+      select: { name: true },
+    });
 
+    let user = await this.prisma.user.findUnique({
       where: { email: dto.email },
     });
 
-    if (!user) {
+    if (user) {
+      const existingMembership =
+        await this.prisma.organizationMembership.findUnique({
+          where: {
+            organizationId_userId: { organizationId, userId: user.id },
+          },
+        });
+      if (existingMembership) {
+        throw new ConflictException(
+          'This user is already a member or has a pending invitation for this organization.',
+        );
+      }
+    } else {
       user = await this.prisma.user.create({
         data: {
           email: dto.email,
@@ -234,8 +249,26 @@ export class OrganizationsService {
           status: 'INVITED',
         },
       });
+    }
 
+    const membership = await this.prisma.organizationMembership.create({
+      data: {
+        organizationId,
+        userId: user.id,
+        status: 'INVITED',
+        roles: { create: roles.map((role) => ({ roleId: role.id })) },
+      },
+    });
 
+    const recipient = { email: user.email, firstName: user.firstName };
+    const details = {
+      organizationName: organization.name,
+      roleName: roles.map((role) => role.name).join(', '),
+    };
+
+    // INVITED means they have never chosen a password, whichever organization
+    // invited them first. Everyone else signs in and answers the invitation.
+    if (user.status === 'INVITED') {
       const { token, tokenHash } = this.tokenService.issueRefreshToken();
       await this.prisma.passwordResetToken.create({
         data: {
@@ -244,53 +277,86 @@ export class OrganizationsService {
           expiresAt: new Date(Date.now() + INVITE_TTL_MS),
         },
       });
-      invitationToken = token;
+      await this.mailer.sendOrganizationInvitation(recipient, token, details);
+    } else {
+      await this.mailer.sendMembershipInvitation(
+        recipient,
+        details,
+        membership.id,
+      );
     }
 
+    return membership;
+  }
 
-const existingMembership =
-  await this.prisma.organizationMembership.findUnique({
-    where: {
-      organizationId_userId: {
-        organizationId,
-        userId: user.id,
+  /** Invitations this user has not answered yet. */
+  async findMyInvitations(userId: string) {
+    const memberships = await this.prisma.organizationMembership.findMany({
+      where: { userId, status: 'INVITED', organization: { status: 'ACTIVE' } },
+      orderBy: { invitedAt: 'desc' },
+      select: {
+        id: true,
+        invitedAt: true,
+        organization: { select: { id: true, name: true } },
+        roles: { select: { role: { select: { name: true } } } },
       },
-    },
-  });
+    });
+    return memberships.map(({ roles, ...invitation }) => ({
+      ...invitation,
+      roles: roles.map(({ role }) => role.name),
+    }));
+  }
 
-if (existingMembership) {
-  throw new ConflictException(
-    'This user is already a member or has a pending invitation for this organization.',
-  );
-}
+  async acceptInvitation(userId: string, membershipId: string): Promise<void> {
+    await this.assertInvitation(userId, membershipId);
 
+    // Anyone can register with an address they don't own, so the invitation
+    // only counts once the address is confirmed.
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { emailVerifiedAt: true },
+    });
+    if (!user.emailVerifiedAt) {
+      throw new ForbiddenException(
+        'Confirm your email address first. Use the link in your verification email, or reset your password to get a new one.',
+      );
+    }
 
-    const membership = await this.prisma.organizationMembership.create({
-  data: {
-    organizationId,
-    userId: user.id,
-    status: 'INVITED',
-    roles: { create: roles.map((role) => ({ roleId: role.id })) },
-  },
-});
+    await this.prisma.organizationMembership.updateMany({
+      where: { id: membershipId, userId, status: 'INVITED' },
+      data: { status: 'ACTIVE', joinedAt: new Date() },
+    });
+  }
 
-if (invitationToken) {
-  const organization = await this.prisma.organization.findUnique({
-    where: { id: organizationId },
-    select: { name: true },
-  });
+  /** Removes the invitation, so the organization can invite them again. */
+  async declineInvitation(userId: string, membershipId: string): Promise<void> {
+    await this.assertInvitation(userId, membershipId);
+    await this.prisma.$transaction([
+      this.prisma.membershipRole.deleteMany({
+        where: { membership: { id: membershipId, userId, status: 'INVITED' } },
+      }),
+      this.prisma.organizationMembership.deleteMany({
+        where: { id: membershipId, userId, status: 'INVITED' },
+      }),
+    ]);
+  }
 
-  await this.mailer.sendOrganizationInvitation(
-    { email: user.email, firstName: user.firstName },
-    invitationToken,
-    {
-      organizationName: organization?.name ?? 'your organization',
-      roleName: roles.map((role) => role.name).join(', '),
-    },
-  );
-}
-
-return membership;
+  private async assertInvitation(
+    userId: string,
+    membershipId: string,
+  ): Promise<void> {
+    const invitation = await this.prisma.organizationMembership.findFirst({
+      where: {
+        id: membershipId,
+        userId,
+        status: 'INVITED',
+        organization: { status: 'ACTIVE' },
+      },
+      select: { id: true },
+    });
+    if (!invitation) {
+      throw new NotFoundException('Invitation not found.');
+    }
   }
 
   /**

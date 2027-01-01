@@ -4,8 +4,8 @@ import {
   IsString,
   IsUrl,
   MinLength,
-  ValidateIf,
 } from 'class-validator';
+import { BlankToNull } from '../../common/transforms/blank-to-null';
 
 export class CreateOrganizationDto {
   // ── Organization details ────────────────────────────────────────────────────
@@ -14,25 +14,26 @@ export class CreateOrganizationDto {
   @MinLength(1)
   name!: string;
 
+  @BlankToNull()
   @IsOptional()
   @IsString()
   @MinLength(1)
-  slug?: string;
+  slug?: string | null;
 
+  @BlankToNull()
   @IsOptional()
   @IsEmail()
-  contactEmail?: string;
+  contactEmail?: string | null;
 
+  @BlankToNull()
   @IsOptional()
   @IsString()
-  contactPhone?: string;
+  contactPhone?: string | null;
 
-  @ValidateIf(
-    (_object, value) =>
-      value !== undefined && value !== null && value !== '',
-  )
+  @BlankToNull()
+  @IsOptional()
   @IsUrl()
-  website?: string;
+  website?: string | null;
 
   // ── Owner provisioning (required by SuperAdmin — they create an org on
   //    behalf of a customer and designate, or provision, its first owner) ──────
