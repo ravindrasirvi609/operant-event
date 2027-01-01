@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { NotificationBell } from '@/components/notifications/notification-bell';
+import { InvitationsLink } from '@/components/organizations/invitations-link';
 import { Nav } from './nav';
 import { OrgSwitcher } from './org-switcher';
 
@@ -13,6 +14,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Nav />
         </div>
         <div className="flex items-center gap-3">
+          <InvitationsLink />
           <NotificationBell />
           <OrgSwitcher />
         </div>

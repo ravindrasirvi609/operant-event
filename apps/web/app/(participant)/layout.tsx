@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 
@@ -22,7 +23,12 @@ export default function ParticipantLayout({ children }: { children: React.ReactN
   return (
     <div className="flex min-h-screen flex-col">
       <header className="flex items-center justify-between border-b px-4 py-3">
-        <span className="text-sm font-semibold">Operant Event</span>
+        <div className="flex items-center gap-6 text-sm">
+          <span className="font-semibold">Operant Event</span>
+          <Link href="/registrations" className="hover:underline">
+            My registrations
+          </Link>
+        </div>
         <Button variant="ghost" size="sm" onClick={handleLogout}>
           Log out
         </Button>

@@ -1,17 +1,12 @@
-import type { PrismaClient, RegistrationStatus } from '@operant-event/database';
+import { hasFreeSeat, nextBusinessNumber, type PrismaClient } from '@operant-event/database';
 import type { StorageProvider } from '@operant-event/storage';
 import { fromCsv, toCsv } from '../csv';
-import { formatSequenceNumber } from '../utils/sequence-number.util';
-import { isUniqueConstraintViolation } from '../utils/prisma-errors.util';
 import { validateAuthorRow, validateRegistrationRow, validateReviewerRow } from './import-rows';
 
 export interface ImportProcessorDeps {
   prisma: PrismaClient;
   storage: StorageProvider;
 }
-
-const NON_ACTIVE_REGISTRATION_STATUSES: RegistrationStatus[] = ['CANCELLED', 'REFUNDED'];
-const MAX_REGISTRATION_NUMBER_ATTEMPTS = 5;
 
 async function processAuthorRow(prisma: PrismaClient, organizationId: string, row: Record<string, string>): Promise<void> {
   const validated = validateAuthorRow(row);
@@ -54,11 +49,8 @@ async function processReviewerRow(prisma: PrismaClient, organizationId: string, 
 
 /**
  * Requires an exact category+type name pair (see validateRegistrationRow's
- * doc comment) rather than resolving an "effective" pricing window —
- * still enforces capacity and generates a real unique registrationNumber
- * with the same retry-on-collision pattern RegistrationsService.register
- * uses, just duplicated here since a separate process can't call into
- * that NestJS service directly.
+ * doc comment) rather than resolving an "effective" pricing window. Staff may
+ * import at any time, but capacity still applies.
  */
 async function processRegistrationRow(prisma: PrismaClient, conferenceId: string, row: Record<string, string>): Promise<void> {
   const validated = validateRegistrationRow(row);
@@ -84,23 +76,15 @@ async function processRegistrationRow(prisma: PrismaClient, conferenceId: string
     throw new Error(`No pricing window named "${typeName}" in category "${categoryName}".`);
   }
 
-  if (type.capacity !== null) {
-    const activeCount = await prisma.registration.count({
-      where: { registrationTypeId: type.id, status: { notIn: NON_ACTIVE_REGISTRATION_STATUSES } },
-    });
-    if (activeCount >= type.capacity) {
-      throw new Error(`Registration type "${typeName}" is at capacity.`);
-    }
-  }
-
-  let sequence = (await prisma.registration.count({ where: { conferenceId } })) + 1;
-  for (let attempt = 0; attempt < MAX_REGISTRATION_NUMBER_ATTEMPTS; attempt++) {
-    const registrationNumber = formatSequenceNumber('REG', sequence);
-    try {
-      await prisma.registration.create({
+  await prisma.$transaction(
+    async (tx) => {
+      if (!(await hasFreeSeat(tx, type.id))) {
+        throw new Error(`Registration type "${typeName}" is at capacity.`);
+      }
+      await tx.registration.create({
         data: {
           conferenceId,
-          registrationNumber,
+          registrationNumber: await nextBusinessNumber(tx, 'REG', conferenceId),
           userId: user.id,
           registrationTypeId: type.id,
           status: 'PENDING',
@@ -108,16 +92,9 @@ async function processRegistrationRow(prisma: PrismaClient, conferenceId: string
           currency: type.currency,
         },
       });
-      return;
-    } catch (error) {
-      if (isUniqueConstraintViolation(error)) {
-        sequence += 1;
-        continue;
-      }
-      throw error;
-    }
-  }
-  throw new Error('Could not assign a unique registration number; please retry.');
+    },
+    { maxWait: 10_000, timeout: 10_000 },
+  );
 }
 
 async function processRow(

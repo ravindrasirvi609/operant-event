@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { endOfDayIso, startOfDayIso } from '@/lib/dates/date-input';
 import { useCreateRegistrationType } from '@/hooks/use-registration-categories';
 
 const typeSchema = z.object({
@@ -36,8 +37,8 @@ export function RegistrationTypeForm({ conferenceId, categoryId }: { conferenceI
       name: values.name,
       price: Number(values.price),
       currency: values.currency,
-      startDate: values.startDate,
-      endDate: values.endDate,
+      startDate: startOfDayIso(values.startDate)!,
+      endDate: endOfDayIso(values.endDate)!,
       capacity: values.capacity ? Number(values.capacity) : undefined,
     });
     reset();

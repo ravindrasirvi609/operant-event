@@ -55,7 +55,9 @@ function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
   };
   // $transaction passes `base` itself as the `tx` argument so model mocks are
   // reachable inside the callback — mirrors how Prisma works in real code.
-  base.$transaction = jest.fn().mockImplementation((fn: (tx: unknown) => Promise<unknown>) => fn(base));
+  base.$transaction = jest
+    .fn()
+    .mockImplementation((fn: (tx: unknown) => Promise<unknown>) => fn(base));
 
   for (const [model, methods] of Object.entries(overrides)) {
     if (typeof base[model] === 'object' && base[model] !== null) {
@@ -69,10 +71,11 @@ function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
 
 function fakeMailer(): AuthMailer {
   return {
-  sendEmailVerification: jest.fn().mockResolvedValue(undefined),
-  sendPasswordReset: jest.fn().mockResolvedValue(undefined),
-  sendOrganizationInvitation: jest.fn().mockResolvedValue(undefined),
-};
+    sendEmailVerification: jest.fn().mockResolvedValue(undefined),
+    sendPasswordReset: jest.fn().mockResolvedValue(undefined),
+    sendOrganizationInvitation: jest.fn().mockResolvedValue(undefined),
+    sendMembershipInvitation: jest.fn().mockResolvedValue(undefined),
+  };
 }
 
 function buildService(
@@ -96,12 +99,17 @@ describe('OrganizationsService.create', () => {
   it('creates the org and ACTIVE owner membership when the owner already has an account', async () => {
     const existingUser = { id: 'user-1' };
     const orgCreate = jest.fn().mockResolvedValue(newOrg);
-    const membershipCreate = jest.fn().mockResolvedValue({ id: 'membership-1' });
+    const membershipCreate = jest
+      .fn()
+      .mockResolvedValue({ id: 'membership-1' });
     const mailer = fakeMailer();
     const prisma = fakePrisma({
       role: { findFirst: jest.fn().mockResolvedValue(ownerRole) },
       user: { findUnique: jest.fn().mockResolvedValue(existingUser) },
-      organization: { findUnique: jest.fn().mockResolvedValue(null), create: orgCreate },
+      organization: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        create: orgCreate,
+      },
       organizationMembership: { create: membershipCreate },
     });
 
@@ -126,14 +134,24 @@ describe('OrganizationsService.create', () => {
 
   it('creates a new owner account and sends a set-password invite when owner has no account', async () => {
     const orgCreate = jest.fn().mockResolvedValue(newOrg);
-    const membershipCreate = jest.fn().mockResolvedValue({ id: 'membership-1' });
-    const userCreate = jest.fn().mockResolvedValue({ id: 'user-new', email: 'owner@example.com' });
+    const membershipCreate = jest
+      .fn()
+      .mockResolvedValue({ id: 'membership-1' });
+    const userCreate = jest
+      .fn()
+      .mockResolvedValue({ id: 'user-new', email: 'owner@example.com' });
     const tokenCreate = jest.fn().mockResolvedValue(undefined);
     const mailer = fakeMailer();
     const prisma = fakePrisma({
       role: { findFirst: jest.fn().mockResolvedValue(ownerRole) },
-      user: { findUnique: jest.fn().mockResolvedValue(null), create: userCreate },
-      organization: { findUnique: jest.fn().mockResolvedValue(null), create: orgCreate },
+      user: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        create: userCreate,
+      },
+      organization: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        create: orgCreate,
+      },
       organizationMembership: { create: membershipCreate },
       passwordResetToken: { create: tokenCreate },
     });
@@ -151,23 +169,32 @@ describe('OrganizationsService.create', () => {
     );
     expect(tokenCreate).toHaveBeenCalledTimes(1);
     expect(mailer.sendOrganizationInvitation).toHaveBeenCalledTimes(1);
-expect(mailer.sendOrganizationInvitation).toHaveBeenCalledWith(
-  { email: 'owner@example.com', firstName: 'Alice' },
-  expect.any(String),
-  {
-    organizationName: 'APTICON',
-    roleName: 'Organization Owner',
-  },
-);
+    expect(mailer.sendOrganizationInvitation).toHaveBeenCalledWith(
+      { email: 'owner@example.com', firstName: 'Alice' },
+      expect.any(String),
+      {
+        organizationName: 'APTICON',
+        roleName: 'Organization Owner',
+      },
+    );
   });
 
   it('uses the caller-supplied slug instead of deriving one from the name when given', async () => {
-    const orgCreate = jest.fn().mockResolvedValue({ id: 'org-1', name: 'APTICON', slug: 'apticon-2027' });
+    const orgCreate = jest.fn().mockResolvedValue({
+      id: 'org-1',
+      name: 'APTICON',
+      slug: 'apticon-2027',
+    });
     const prisma = fakePrisma({
       role: { findFirst: jest.fn().mockResolvedValue(ownerRole) },
       user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
-      organization: { findUnique: jest.fn().mockResolvedValue(null), create: orgCreate },
-      organizationMembership: { create: jest.fn().mockResolvedValue({ id: 'membership-1' }) },
+      organization: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        create: orgCreate,
+      },
+      organizationMembership: {
+        create: jest.fn().mockResolvedValue({ id: 'membership-1' }),
+      },
     });
 
     await buildService(prisma).create({ ...baseDto, slug: 'APTICON 2027' });
@@ -181,20 +208,34 @@ expect(mailer.sendOrganizationInvitation).toHaveBeenCalledWith(
     const prisma = fakePrisma({
       role: { findFirst: jest.fn().mockResolvedValue(ownerRole) },
       user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
-      organization: { findUnique: jest.fn().mockResolvedValue({ id: 'existing-org' }) },
+      organization: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'existing-org' }),
+      },
     });
 
-    await expect(
-      buildService(prisma).create(baseDto),
-    ).rejects.toBeInstanceOf(ConflictException);
+    await expect(buildService(prisma).create(baseDto)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
   });
 });
 
 describe('OrganizationsService.findAllForSuperAdmin', () => {
   it('lists every organization regardless of the caller, ordered newest first, with a member count', async () => {
     const orgs = [
-      { id: 'org-2', name: 'Newer Org', slug: 'newer-org', status: 'ACTIVE', _count: { memberships: 3 } },
-      { id: 'org-1', name: 'Older Org', slug: 'older-org', status: 'SUSPENDED', _count: { memberships: 7 } },
+      {
+        id: 'org-2',
+        name: 'Newer Org',
+        slug: 'newer-org',
+        status: 'ACTIVE',
+        _count: { memberships: 3 },
+      },
+      {
+        id: 'org-1',
+        name: 'Older Org',
+        slug: 'older-org',
+        status: 'SUSPENDED',
+        _count: { memberships: 7 },
+      },
     ];
     const findMany = jest.fn().mockResolvedValue(orgs);
     const prisma = fakePrisma({ organization: { findMany } });
@@ -217,7 +258,10 @@ describe('OrganizationsService.updateStatus', () => {
     const update = jest.fn().mockResolvedValue(updated);
     const prisma = fakePrisma({ organization: { findUnique, update } });
 
-    const result = await buildService(prisma).updateStatus('org-1', 'SUSPENDED');
+    const result = await buildService(prisma).updateStatus(
+      'org-1',
+      'SUSPENDED',
+    );
 
     expect(update).toHaveBeenCalledWith({
       where: { id: 'org-1' },
@@ -227,8 +271,12 @@ describe('OrganizationsService.updateStatus', () => {
   });
 
   it('re-activates a suspended organization', async () => {
-    const findUnique = jest.fn().mockResolvedValue({ id: 'org-1', status: 'SUSPENDED' });
-    const update = jest.fn().mockResolvedValue({ id: 'org-1', status: 'ACTIVE' });
+    const findUnique = jest
+      .fn()
+      .mockResolvedValue({ id: 'org-1', status: 'SUSPENDED' });
+    const update = jest
+      .fn()
+      .mockResolvedValue({ id: 'org-1', status: 'ACTIVE' });
     const prisma = fakePrisma({ organization: { findUnique, update } });
 
     await buildService(prisma).updateStatus('org-1', 'ACTIVE');
@@ -283,13 +331,13 @@ describe('OrganizationsService.update', () => {
   });
 });
 
-
 describe('OrganizationsService.inviteMember', () => {
   it('creates a membership for an existing user without sending a set-password email', async () => {
     const existingUser = {
       id: 'user-2',
       email: 'reviewer@example.com',
       firstName: 'Reviewer',
+      status: 'ACTIVE',
     };
 
     const membershipCreate = jest
@@ -306,13 +354,16 @@ describe('OrganizationsService.inviteMember', () => {
         create: membershipCreate,
         findUnique: jest.fn().mockResolvedValue(null),
       },
+      organization: {
+        findUniqueOrThrow: jest.fn().mockResolvedValue({ name: 'APTICON' }),
+      },
     });
 
     await buildService(prisma, mailer).inviteMember('org-1', new Set(), {
       email: 'reviewer@example.com',
       firstName: 'Reviewer',
       lastName: 'One',
-      roleIds: ['role-reviewer'],
+      roles: [{ roleId: 'role-reviewer' }],
     });
 
     expect(membershipCreate).toHaveBeenCalledWith({
@@ -328,6 +379,7 @@ describe('OrganizationsService.inviteMember', () => {
 
     expect(mailer.sendPasswordReset).not.toHaveBeenCalled();
     expect(mailer.sendOrganizationInvitation).not.toHaveBeenCalled();
+    expect(mailer.sendMembershipInvitation).toHaveBeenCalledTimes(1);
   });
 
   it('creates a brand-new user and sends a branded organization invitation', async () => {
@@ -335,6 +387,7 @@ describe('OrganizationsService.inviteMember', () => {
       id: 'user-3',
       email: 'new@example.com',
       firstName: 'New',
+      status: 'INVITED',
     });
 
     const membershipCreate = jest
@@ -358,9 +411,7 @@ describe('OrganizationsService.inviteMember', () => {
         create: tokenCreate,
       },
       organization: {
-        findUnique: jest.fn().mockResolvedValue({
-          name: 'APTICON',
-        }),
+        findUniqueOrThrow: jest.fn().mockResolvedValue({ name: 'APTICON' }),
       },
     });
 
@@ -368,7 +419,7 @@ describe('OrganizationsService.inviteMember', () => {
       email: 'new@example.com',
       firstName: 'New',
       lastName: 'Person',
-      roleIds: ['role-reviewer'],
+      roles: [{ roleId: 'role-reviewer' }],
     });
 
     expect(userCreate).toHaveBeenCalledWith(
@@ -398,7 +449,6 @@ describe('OrganizationsService.inviteMember', () => {
     expect(mailer.sendPasswordReset).not.toHaveBeenCalled();
   });
 });
-
 
 describe('OrganizationsService.listMembers', () => {
   it('lists memberships with their user (excluding passwordHash) and roles', async () => {
@@ -435,7 +485,17 @@ describe('OrganizationsService.listMembers', () => {
             createdAt: true,
           },
         },
-        roles: { include: { role: true } },
+        roles: {
+          include: {
+            role: true,
+            scopes: {
+              select: {
+                conference: { select: { id: true, name: true } },
+                track: { select: { id: true, name: true } },
+              },
+            },
+          },
+        },
       },
     });
     expect(result).toEqual(memberships);
@@ -444,15 +504,22 @@ describe('OrganizationsService.listMembers', () => {
 
 describe('OrganizationsService.listRoles', () => {
   it('lists system roles together with the organization’s own custom roles', async () => {
+    const role = {
+      id: 'role-owner',
+      organizationId: null,
+      name: 'Organization Owner',
+    };
     const findMany = jest
       .fn()
-      .mockResolvedValue([{ id: 'role-owner', organizationId: null }]);
+      .mockResolvedValue([{ ...role, permissions: [] }]);
     const prisma = fakePrisma({ role: { findMany } });
 
-    await buildService(prisma).listRoles('org-1');
+    const result = await buildService(prisma).listRoles('org-1');
 
     expect(findMany).toHaveBeenCalledWith({
       where: { OR: [{ organizationId: null }, { organizationId: 'org-1' }] },
+      include: { permissions: { include: { permission: true } } },
     });
+    expect(result).toEqual([{ ...role, limit: 'NONE' }]);
   });
 });

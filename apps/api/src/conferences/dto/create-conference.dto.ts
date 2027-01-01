@@ -5,8 +5,8 @@ import {
   IsString,
   IsUrl,
   MinLength,
-  ValidateIf,
 } from 'class-validator';
+import { BlankToNull } from '../../common/transforms/blank-to-null';
 
 export class CreateConferenceDto {
   @IsString()
@@ -17,9 +17,10 @@ export class CreateConferenceDto {
   @IsString()
   slug?: string;
 
+  @BlankToNull()
   @IsOptional()
   @IsString()
-  shortName?: string;
+  shortName?: string | null;
 
   @IsOptional()
   @IsString()
@@ -51,12 +52,13 @@ export class CreateConferenceDto {
   @IsString()
   country?: string;
 
-  @ValidateIf((object, value) => value !== '')
+  @BlankToNull()
   @IsOptional()
   @IsUrl()
-  website?: string;
+  website?: string | null;
 
+  @BlankToNull()
   @IsOptional()
   @IsEmail()
-  contactEmail?: string;
+  contactEmail?: string | null;
 }

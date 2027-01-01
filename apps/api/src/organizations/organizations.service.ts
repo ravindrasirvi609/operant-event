@@ -11,10 +11,12 @@ import { PrismaService } from '../common/prisma/prisma.service';
 import { TokenService } from '../common/tokens/token.service';
 import { AUTH_MAILER, type AuthMailer } from '../auth/auth-mailer.interface';
 import { toPermissionKey } from '../common/permissions/permission-resolver';
+import { TRACK_PERMISSIONS } from '../common/permissions/permissions.catalogue';
 import { slugify } from '../common/utils/slugify';
 import type { CreateOrganizationDto } from './dto/create-organization.dto';
 import type { UpdateOrganizationDto } from './dto/update-organization.dto';
 import type { InviteMemberDto } from './dto/invite-member.dto';
+import type { RoleGrantDto } from './dto/role-grant.dto';
 import type { UpdateMembershipDto } from './dto/update-membership.dto';
 
 const WITH_PERMISSIONS = {
@@ -23,6 +25,14 @@ const WITH_PERMISSIONS = {
 
 interface RoleWithPermissions {
   permissions: Array<{ permission: { module: string; action: string } }>;
+}
+
+/** The narrowest place a role can be limited to. */
+type RoleLimit = 'NONE' | 'EVENT' | 'TRACK';
+
+interface RoleScope {
+  conferenceId: string;
+  trackId: string | null;
 }
 
 const OWNER_ROLE_NAME = 'Organization Owner';
@@ -138,15 +148,15 @@ export class OrganizationsService {
     // Send invite after the transaction commits so a mailer failure doesn't
     // roll back the already-created org.
     if (newOwnerCreated && inviteToken) {
-  await this.mailer.sendOrganizationInvitation(
-    { email: dto.ownerEmail, firstName: dto.ownerFirstName },
-    inviteToken,
-    {
-      organizationName: organization.name,
-      roleName: OWNER_ROLE_NAME,
-    },
-  );
-}
+      await this.mailer.sendOrganizationInvitation(
+        { email: dto.ownerEmail, firstName: dto.ownerFirstName },
+        inviteToken,
+        {
+          organizationName: organization.name,
+          roleName: OWNER_ROLE_NAME,
+        },
+      );
+    }
 
     return organization;
   }
@@ -184,6 +194,9 @@ export class OrganizationsService {
   }
 
   async update(organizationId: string, dto: UpdateOrganizationDto) {
+    if (dto.logoFileId) {
+      await this.assertOwnImage(organizationId, dto.logoFileId);
+    }
     return this.prisma.organization.update({
       where: { id: organizationId },
       data: {
@@ -196,12 +209,35 @@ export class OrganizationsService {
         }),
         ...(dto.website !== undefined && { website: dto.website }),
         ...(dto.logoFileId !== undefined && { logoFileId: dto.logoFileId }),
+        ...(dto.brandColor !== undefined && {
+          brandColor: dto.brandColor?.toLowerCase() ?? null,
+        }),
       },
     });
   }
 
+  /** The logo is shown to everyone, so it has to be a picture of their own. */
+  private async assertOwnImage(
+    organizationId: string,
+    fileId: string,
+  ): Promise<void> {
+    const file = await this.prisma.file.findFirst({
+      where: {
+        id: fileId,
+        organizationId,
+        mimeType: { in: ['image/png', 'image/jpeg', 'image/webp'] },
+      },
+      select: { id: true },
+    });
+    if (!file) {
+      throw new BadRequestException(
+        'The logo must be a PNG, JPG or WebP image uploaded here.',
+      );
+    }
+  }
+
   /**
-   * A brand-new invitee has no password yet, so we reuse the password-reset
+   * Someone who has never set a password gets a link to do so: we reuse the password-reset
    * primitive to let them set one: from the recipient's side, "set your
    * password to accept this invite" and "reset your password" are the same
    * action, and it avoids inventing a second token type + email template
@@ -212,19 +248,34 @@ export class OrganizationsService {
     actorPermissions: Set<string>,
     dto: InviteMemberDto,
   ) {
-    const roles = await this.resolveAssignableRoles(
+    const grants = await this.resolveGrants(
       organizationId,
       actorPermissions,
-      dto.roleIds,
+      dto.roles,
     );
 
-    let invitationToken: string | undefined;
-    let user = await this.prisma.user.findUnique({
+    const organization = await this.prisma.organization.findUniqueOrThrow({
+      where: { id: organizationId },
+      select: { name: true },
+    });
 
+    let user = await this.prisma.user.findUnique({
       where: { email: dto.email },
     });
 
-    if (!user) {
+    if (user) {
+      const existingMembership =
+        await this.prisma.organizationMembership.findUnique({
+          where: {
+            organizationId_userId: { organizationId, userId: user.id },
+          },
+        });
+      if (existingMembership) {
+        throw new ConflictException(
+          'This user is already a member or has a pending invitation for this organization.',
+        );
+      }
+    } else {
       user = await this.prisma.user.create({
         data: {
           email: dto.email,
@@ -234,8 +285,26 @@ export class OrganizationsService {
           status: 'INVITED',
         },
       });
+    }
 
+    const membership = await this.prisma.organizationMembership.create({
+      data: {
+        organizationId,
+        userId: user.id,
+        status: 'INVITED',
+        roles: { create: this.toMembershipRoles(grants) },
+      },
+    });
 
+    const recipient = { email: user.email, firstName: user.firstName };
+    const details = {
+      organizationName: organization.name,
+      roleName: grants.map(({ role }) => role.name).join(', '),
+    };
+
+    // INVITED means they have never chosen a password, whichever organization
+    // invited them first. Everyone else signs in and answers the invitation.
+    if (user.status === 'INVITED') {
       const { token, tokenHash } = this.tokenService.issueRefreshToken();
       await this.prisma.passwordResetToken.create({
         data: {
@@ -244,53 +313,86 @@ export class OrganizationsService {
           expiresAt: new Date(Date.now() + INVITE_TTL_MS),
         },
       });
-      invitationToken = token;
+      await this.mailer.sendOrganizationInvitation(recipient, token, details);
+    } else {
+      await this.mailer.sendMembershipInvitation(
+        recipient,
+        details,
+        membership.id,
+      );
     }
 
+    return membership;
+  }
 
-const existingMembership =
-  await this.prisma.organizationMembership.findUnique({
-    where: {
-      organizationId_userId: {
-        organizationId,
-        userId: user.id,
+  /** Invitations this user has not answered yet. */
+  async findMyInvitations(userId: string) {
+    const memberships = await this.prisma.organizationMembership.findMany({
+      where: { userId, status: 'INVITED', organization: { status: 'ACTIVE' } },
+      orderBy: { invitedAt: 'desc' },
+      select: {
+        id: true,
+        invitedAt: true,
+        organization: { select: { id: true, name: true } },
+        roles: { select: { role: { select: { name: true } } } },
       },
-    },
-  });
+    });
+    return memberships.map(({ roles, ...invitation }) => ({
+      ...invitation,
+      roles: roles.map(({ role }) => role.name),
+    }));
+  }
 
-if (existingMembership) {
-  throw new ConflictException(
-    'This user is already a member or has a pending invitation for this organization.',
-  );
-}
+  async acceptInvitation(userId: string, membershipId: string): Promise<void> {
+    await this.assertInvitation(userId, membershipId);
 
+    // Anyone can register with an address they don't own, so the invitation
+    // only counts once the address is confirmed.
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { emailVerifiedAt: true },
+    });
+    if (!user.emailVerifiedAt) {
+      throw new ForbiddenException(
+        'Confirm your email address first. Use the link in your verification email, or reset your password to get a new one.',
+      );
+    }
 
-    const membership = await this.prisma.organizationMembership.create({
-  data: {
-    organizationId,
-    userId: user.id,
-    status: 'INVITED',
-    roles: { create: roles.map((role) => ({ roleId: role.id })) },
-  },
-});
+    await this.prisma.organizationMembership.updateMany({
+      where: { id: membershipId, userId, status: 'INVITED' },
+      data: { status: 'ACTIVE', joinedAt: new Date() },
+    });
+  }
 
-if (invitationToken) {
-  const organization = await this.prisma.organization.findUnique({
-    where: { id: organizationId },
-    select: { name: true },
-  });
+  /** Removes the invitation, so the organization can invite them again. */
+  async declineInvitation(userId: string, membershipId: string): Promise<void> {
+    await this.assertInvitation(userId, membershipId);
+    await this.prisma.$transaction([
+      this.prisma.membershipRole.deleteMany({
+        where: { membership: { id: membershipId, userId, status: 'INVITED' } },
+      }),
+      this.prisma.organizationMembership.deleteMany({
+        where: { id: membershipId, userId, status: 'INVITED' },
+      }),
+    ]);
+  }
 
-  await this.mailer.sendOrganizationInvitation(
-    { email: user.email, firstName: user.firstName },
-    invitationToken,
-    {
-      organizationName: organization?.name ?? 'your organization',
-      roleName: roles.map((role) => role.name).join(', '),
-    },
-  );
-}
-
-return membership;
+  private async assertInvitation(
+    userId: string,
+    membershipId: string,
+  ): Promise<void> {
+    const invitation = await this.prisma.organizationMembership.findFirst({
+      where: {
+        id: membershipId,
+        userId,
+        status: 'INVITED',
+        organization: { status: 'ACTIVE' },
+      },
+      select: { id: true },
+    });
+    if (!invitation) {
+      throw new NotFoundException('Invitation not found.');
+    }
   }
 
   /**
@@ -312,7 +414,9 @@ return membership;
 
       const membership = await tx.organizationMembership.findFirst({
         where: { id: membershipId, organizationId },
-        include: { roles: { include: { role: { include: WITH_PERMISSIONS } } } },
+        include: {
+          roles: { include: { role: { include: WITH_PERMISSIONS } } },
+        },
       });
       if (!membership) {
         throw new NotFoundException('Member not found.');
@@ -329,16 +433,18 @@ return membership;
           data: { status: dto.status },
         });
       }
-      if (dto.roleIds !== undefined) {
-        const roles = await this.resolveAssignableRoles(
+      if (dto.roles !== undefined) {
+        const grants = await this.resolveGrants(
           organizationId,
           actorPermissions,
-          dto.roleIds,
+          dto.roles,
           tx,
         );
-        await tx.membershipRole.deleteMany({ where: { membershipId } });
-        await tx.membershipRole.createMany({
-          data: roles.map((role) => ({ membershipId, roleId: role.id })),
+        await tx.organizationMembership.update({
+          where: { id: membershipId },
+          data: {
+            roles: { deleteMany: {}, create: this.toMembershipRoles(grants) },
+          },
         });
       }
 
@@ -364,22 +470,28 @@ return membership;
     });
   }
 
-  /** Roles must be built-in or belong to this organization, and stay within the caller's own permissions. */
-  private async resolveAssignableRoles(
+  /**
+   * Roles must be built-in or belong to this organization, and stay within the
+   * caller's own permissions. A limit must be one of its conferences or tracks.
+   */
+  private async resolveGrants(
     organizationId: string,
     actorPermissions: Set<string>,
-    roleIds: string[],
-    client: Pick<PrismaService, 'role'> = this.prisma,
+    requested: RoleGrantDto[],
+    client: Pick<
+      PrismaService,
+      'role' | 'conference' | 'conferenceTrack'
+    > = this.prisma,
   ) {
-    const uniqueIds = [...new Set(roleIds)];
+    const roleIds = [...new Set(requested.map(({ roleId }) => roleId))];
     const roles = await client.role.findMany({
       where: {
-        id: { in: uniqueIds },
+        id: { in: roleIds },
         OR: [{ organizationId: null }, { organizationId }],
       },
       include: WITH_PERMISSIONS,
     });
-    if (roles.length !== uniqueIds.length) {
+    if (roles.length !== roleIds.length) {
       throw new BadRequestException(
         'One or more roles do not exist in this organization.',
       );
@@ -389,7 +501,114 @@ return membership;
       roles,
       'You cannot assign a role with more access than your own.',
     );
-    return roles;
+
+    const grants = roles.map((role) => ({
+      role,
+      scopes: this.scopesOf(
+        role,
+        requested.filter(({ roleId }) => roleId === role.id),
+      ),
+    }));
+    await this.assertScopesExist(
+      organizationId,
+      grants.flatMap(({ scopes }) => scopes),
+      client,
+    );
+    return grants;
+  }
+
+  /** No scopes means the whole organization. */
+  private scopesOf(
+    role: RoleWithPermissions & { organizationId: string | null; name: string },
+    grants: RoleGrantDto[],
+  ): RoleScope[] {
+    const scopes = new Map<string, RoleScope>();
+    for (const { conferenceId, trackId } of grants) {
+      if (conferenceId) {
+        const scope = { conferenceId, trackId: trackId ?? null };
+        scopes.set(JSON.stringify(scope), scope);
+      } else if (trackId) {
+        throw new BadRequestException('Choose the event this track is in.');
+      }
+    }
+    if (scopes.size === 0) {
+      return [];
+    }
+
+    if (grants.some(({ conferenceId }) => !conferenceId)) {
+      throw new BadRequestException(
+        `Give the role "${role.name}" for the whole organization or for chosen events, not both.`,
+      );
+    }
+    const limit = this.limitOf(role);
+    if (limit === 'NONE') {
+      throw new BadRequestException(
+        `The role "${role.name}" always covers the whole organization.`,
+      );
+    }
+    const result = [...scopes.values()];
+    if (limit === 'EVENT' && result.some(({ trackId }) => trackId !== null)) {
+      throw new BadRequestException(
+        `The role "${role.name}" covers more than abstracts, so it cannot be limited to a track.`,
+      );
+    }
+    return result;
+  }
+
+  private async assertScopesExist(
+    organizationId: string,
+    scopes: RoleScope[],
+    client: Pick<PrismaService, 'conference' | 'conferenceTrack'>,
+  ): Promise<void> {
+    if (scopes.length === 0) {
+      return;
+    }
+    const conferenceIds = [
+      ...new Set(scopes.map(({ conferenceId }) => conferenceId)),
+    ];
+    const conferences = await client.conference.count({
+      where: { id: { in: conferenceIds }, organizationId },
+    });
+    const trackScopes = scopes.filter(({ trackId }) => trackId !== null);
+    const tracks = await client.conferenceTrack.findMany({
+      where: { id: { in: trackScopes.map(({ trackId }) => trackId!) } },
+      select: { id: true, conferenceId: true },
+    });
+    const conferenceOfTrack = new Map(
+      tracks.map(({ id, conferenceId }) => [id, conferenceId]),
+    );
+    if (
+      conferences !== conferenceIds.length ||
+      trackScopes.some(
+        ({ trackId, conferenceId }) =>
+          conferenceOfTrack.get(trackId!) !== conferenceId,
+      )
+    ) {
+      throw new BadRequestException(
+        'One or more events or tracks do not exist in this organization.',
+      );
+    }
+  }
+
+  private limitOf(
+    role: RoleWithPermissions & { organizationId: string | null; name: string },
+  ): RoleLimit {
+    if (this.isOwnerRole(role)) {
+      return 'NONE';
+    }
+    const onlyAbstracts = role.permissions.every(({ permission }) =>
+      TRACK_PERMISSIONS.has(toPermissionKey(permission)),
+    );
+    return onlyAbstracts ? 'TRACK' : 'EVENT';
+  }
+
+  private toMembershipRoles(
+    grants: Array<{ role: { id: string }; scopes: RoleScope[] }>,
+  ) {
+    return grants.map(({ role, scopes }) => ({
+      roleId: role.id,
+      ...(scopes.length > 0 && { scopes: { create: scopes } }),
+    }));
   }
 
   private assertWithinPermissions(
@@ -429,15 +648,31 @@ return membership;
             createdAt: true,
           },
         },
-        roles: { include: { role: true } },
+        roles: {
+          include: {
+            role: true,
+            scopes: {
+              select: {
+                conference: { select: { id: true, name: true } },
+                track: { select: { id: true, name: true } },
+              },
+            },
+          },
+        },
       },
     });
   }
 
+  /** With the narrowest place each role can be limited to. */
   async listRoles(organizationId: string) {
-    return this.prisma.role.findMany({
+    const roles = await this.prisma.role.findMany({
       where: { OR: [{ organizationId: null }, { organizationId }] },
+      include: WITH_PERMISSIONS,
     });
+    return roles.map(({ permissions, ...role }) => ({
+      ...role,
+      limit: this.limitOf({ ...role, permissions }),
+    }));
   }
 
   /** A password nobody could ever type: PasswordService.compare() will always return false against it. */

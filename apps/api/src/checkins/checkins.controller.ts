@@ -6,6 +6,7 @@ import { PermissionsGuard } from '../common/guards/permissions.guard';
 import { RequirePermissions } from '../common/decorators/require-permissions.decorator';
 import { CurrentOrganizationId } from '../common/decorators/current-organization.decorator';
 import { PERMISSIONS } from '../common/permissions/permissions.catalogue';
+import { ScopeTarget } from '../common/decorators/role-scope.decorator';
 
 // Event-day staff facing. SRS §35: "large touch targets, fast search" —
 // the single POST body accepts a qrCode or a manual-search fallback
@@ -16,6 +17,7 @@ import { PERMISSIONS } from '../common/permissions/permissions.catalogue';
 export class CheckinsController {
   constructor(private readonly checkinsService: CheckinsService) {}
 
+  @ScopeTarget('conference', 'conferenceId', 'body')
   @Post('checkins')
   checkin(
     @CurrentOrganizationId() organizationId: string,

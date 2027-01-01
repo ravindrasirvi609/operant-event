@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { hasPermission, PERMISSIONS } from './permissions';
 
 describe('PERMISSIONS', () => {
-  it('has exactly the 23 keys the backend catalogue defines', () => {
-    expect(Object.keys(PERMISSIONS)).toHaveLength(23);
+  it('has exactly the 25 keys the backend catalogue defines', () => {
+    expect(Object.keys(PERMISSIONS)).toHaveLength(25);
   });
 
   it('matches the backend string values for a representative sample', () => {

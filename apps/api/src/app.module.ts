@@ -6,6 +6,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { PrismaModule } from './common/prisma/prisma.module';
 import { EnvModule, ENV } from './common/env/env.module';
+import { AuditModule } from './common/audit/audit.module';
 import { AuthModule } from './auth/auth.module';
 import { OrganizationsModule } from './organizations/organizations.module';
 import { RolesModule } from './roles/roles.module';
@@ -30,6 +31,7 @@ import { CertificatesModule } from './certificates/certificates.module';
 import { SponsorsModule } from './sponsors/sponsors.module';
 import { ExhibitorsModule } from './exhibitors/exhibitors.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { PublicEventsModule } from './public-events/public-events.module';
 import { ReportsModule } from './reports/reports.module';
 import { ExportsModule } from './exports/exports.module';
 import { ImportsModule } from './imports/imports.module';
@@ -51,6 +53,7 @@ import { ImportsModule } from './imports/imports.module';
         },
       }),
     }),
+    AuditModule,
     AuthModule,
     OrganizationsModule,
     RolesModule,
@@ -75,6 +78,7 @@ import { ImportsModule } from './imports/imports.module';
     SponsorsModule,
     ExhibitorsModule,
     NotificationsModule,
+    PublicEventsModule,
     ReportsModule,
     ExportsModule,
     ImportsModule,

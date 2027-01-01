@@ -21,7 +21,7 @@ export interface CreateRoleInput {
 export function useCreateRole(organizationId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: CreateRoleInput) => apiPost<Role>(`organizations/${organizationId}/roles`, input),
+    mutationFn: (input: CreateRoleInput) => apiPost(`organizations/${organizationId}/roles`, input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['organizations', organizationId, 'roles'] });
     },

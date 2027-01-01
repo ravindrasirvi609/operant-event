@@ -1,5 +1,6 @@
 'use client';
 
+import { endOfDayIso, startOfDayIso, toDateInputValue } from '@/lib/dates/date-input';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -69,10 +70,10 @@ function toFormValues(
     abstractEnabled: settings.abstractEnabled,
 
     abstractStartDate:
-      settings.abstractStartDate?.slice(0, 10) ?? '',
+      toDateInputValue(settings.abstractStartDate),
 
     abstractEndDate:
-      settings.abstractEndDate?.slice(0, 10) ?? '',
+      toDateInputValue(settings.abstractEndDate),
 
     reviewEnabled: settings.reviewEnabled,
 
@@ -81,10 +82,10 @@ function toFormValues(
     registrationEnabled: settings.registrationEnabled,
 
     registrationStartDate:
-      settings.registrationStartDate?.slice(0, 10) ?? '',
+      toDateInputValue(settings.registrationStartDate),
 
     registrationEndDate:
-      settings.registrationEndDate?.slice(0, 10) ?? '',
+      toDateInputValue(settings.registrationEndDate),
 
     paymentEnabled: settings.paymentEnabled,
 
@@ -95,30 +96,6 @@ function toFormValues(
 
     checkinEnabled: settings.checkinEnabled,
   };
-}
-
-function toIsoStartDate(value?: string) {
-  if (!value) return undefined;
-
-  const date = new Date(`${value}T00:00:00`);
-
-  if (Number.isNaN(date.getTime())) {
-    return undefined;
-  }
-
-  return date.toISOString();
-}
-
-function toIsoEndDate(value?: string) {
-  if (!value) return undefined;
-
-  const date = new Date(`${value}T23:59:59.999`);
-
-  if (Number.isNaN(date.getTime())) {
-    return undefined;
-  }
-
-  return date.toISOString();
 }
 
 function formatDate(value?: string) {
@@ -251,19 +228,19 @@ export function ConferenceSettingsForm({
     const payload = {
       ...values,
 
-      abstractStartDate: toIsoStartDate(
+      abstractStartDate: startOfDayIso(
         values.abstractStartDate,
       ),
 
-      abstractEndDate: toIsoEndDate(
+      abstractEndDate: endOfDayIso(
         values.abstractEndDate,
       ),
 
-      registrationStartDate: toIsoStartDate(
+      registrationStartDate: startOfDayIso(
         values.registrationStartDate,
       ),
 
-      registrationEndDate: toIsoEndDate(
+      registrationEndDate: endOfDayIso(
         values.registrationEndDate,
       ),
     };

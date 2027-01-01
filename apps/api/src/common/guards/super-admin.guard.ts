@@ -37,6 +37,7 @@ export class SuperAdminGuard implements CanActivate {
     if (!user?.isSuperAdmin) {
       throw new ForbiddenException('Platform Super Admin access required.');
     }
+    request.isPlatformAdminRequest = true;
 
     return true;
   }

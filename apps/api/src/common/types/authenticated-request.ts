@@ -11,4 +11,10 @@ export interface AuthenticatedRequest extends Request {
   user?: AuthenticatedUser;
   organizationId?: string;
   effectivePermissions?: Set<string>;
+  /** Set when the caller's role only covers some tracks of the conference. */
+  allowedTrackIds?: string[];
+  /** Set when the caller's role only covers some conferences. */
+  allowedConferenceIds?: string[];
+  /** Set by SuperAdminGuard, whose routes have no organization context. */
+  isPlatformAdminRequest?: boolean;
 }

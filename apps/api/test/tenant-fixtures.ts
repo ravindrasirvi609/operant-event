@@ -4,12 +4,12 @@ import { randomUUID } from 'node:crypto';
 import * as bcrypt from 'bcrypt';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
+import {
+  AUTH_MAILER,
+  type AuthMailer,
+} from '../src/auth/auth-mailer.interface';
 import { configureApp } from '../src/configure-app';
 import { PrismaService } from '../src/common/prisma/prisma.service';
-import {
-  PERMISSION_CATALOGUE,
-  SYSTEM_ROLES,
-} from '../src/common/permissions/permissions.catalogue';
 
 export const PASSWORD = 'isolation-password';
 const DAY = 86_400_000;
@@ -22,30 +22,63 @@ export interface Member {
   token: string;
 }
 
-export interface Tenant {
-  organizationId: string;
+export interface TestEvent {
   conferenceId: string;
   trackId: string;
   sessionId: string;
   speakerId: string;
-  reviewerId: string;
+  categoryId: string;
   registrationTypeId: string;
+}
+
+export interface Tenant extends TestEvent {
+  organizationId: string;
+  reviewerId: string;
   owner: Member;
   admin: Member;
   chair: Member;
 }
 
+/** One email the API tried to send; `arguments` are the mailer's own. */
+export interface SentEmail {
+  method: string;
+  to: string;
+  arguments: unknown[];
+}
+
 export class TestPlatform {
+  /** Every account email sent so far. */
+  readonly sent: SentEmail[];
+
   private constructor(
     readonly app: NestExpressApplication,
     readonly prisma: PrismaService,
     readonly roleIds: Record<string, string>,
-  ) {}
+    sent: SentEmail[],
+  ) {
+    this.sent = sent;
+  }
 
   static async start(): Promise<TestPlatform> {
+    const sent: SentEmail[] = [];
+    const capture =
+      (method: keyof AuthMailer) =>
+      (recipient: { email: string }, ...rest: unknown[]) => {
+        sent.push({ method, to: recipient.email, arguments: rest });
+        return Promise.resolve();
+      };
+    const mailer: AuthMailer = {
+      sendEmailVerification: capture('sendEmailVerification'),
+      sendPasswordReset: capture('sendPasswordReset'),
+      sendOrganizationInvitation: capture('sendOrganizationInvitation'),
+      sendMembershipInvitation: capture('sendMembershipInvitation'),
+    };
     const module = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(AUTH_MAILER)
+      .useFactory({ factory: () => mailer })
+      .compile();
     const app = module.createNestApplication<NestExpressApplication>({
       logger: false,
     });
@@ -53,7 +86,7 @@ export class TestPlatform {
     // One listening server: otherwise every parallel request starts its own.
     await app.listen(0);
     const prisma = app.get(PrismaService);
-    return new TestPlatform(app, prisma, await seedSystemRoles(prisma));
+    return new TestPlatform(app, prisma, await builtInRoleIds(prisma), sent);
   }
 
   stop() {
@@ -62,7 +95,7 @@ export class TestPlatform {
 
   /** One API call, optionally as a user and within an organization. */
   call(
-    method: 'get' | 'post' | 'put' | 'patch',
+    method: 'get' | 'post' | 'put' | 'patch' | 'delete',
     path: string,
     options: { token?: string; organizationId?: string; body?: object } = {},
   ) {
@@ -128,16 +161,40 @@ export class TestPlatform {
       this.createMember(organizationId, 'Organization Admin'),
       this.createMember(organizationId, 'Track Chair'),
     ]);
+    const event = await this.createEvent(organizationId, owner.userId, name);
+    const reviewer = await this.prisma.reviewer.create({
+      data: { organizationId, userId: chair.userId },
+    });
+    return {
+      ...event,
+      organizationId,
+      reviewerId: reviewer.id,
+      owner,
+      admin,
+      chair,
+    };
+  }
+
+  /** An open conference with one track, session, speaker and price. */
+  async createEvent(
+    organizationId: string,
+    createdBy: string,
+    name: string,
+    slug = 'main',
+  ): Promise<TestEvent> {
     const conference = await this.prisma.conference.create({
       data: {
         organizationId,
         name: `${name} conference`,
-        slug: 'main',
+        slug,
         startDate: daysFromNow(30),
         endDate: daysFromNow(32),
         timezone: 'Asia/Kolkata',
         status: 'OPEN',
-        createdBy: owner.userId,
+        createdBy,
+        settings: {
+          create: { registrationEnabled: true, abstractEnabled: true },
+        },
       },
     });
     const conferenceId = conference.id;
@@ -156,9 +213,6 @@ export class TestPlatform {
     const speaker = await this.prisma.speaker.create({
       data: { conferenceId, name: `${name} speaker` },
     });
-    const reviewer = await this.prisma.reviewer.create({
-      data: { organizationId, userId: chair.userId },
-    });
     const category = await this.prisma.registrationCategory.create({
       data: {
         conferenceId,
@@ -176,26 +230,22 @@ export class TestPlatform {
       include: { types: true },
     });
     return {
-      organizationId,
       conferenceId,
       trackId: track.id,
       sessionId: session.id,
       speakerId: speaker.id,
-      reviewerId: reviewer.id,
+      categoryId: category.id,
       registrationTypeId: category.types[0].id,
-      owner,
-      admin,
-      chair,
     };
   }
 
-  createRegistration(tenant: Tenant, userId: string) {
+  createRegistration(event: TestEvent, userId: string) {
     return this.prisma.registration.create({
       data: {
-        conferenceId: tenant.conferenceId,
+        conferenceId: event.conferenceId,
         registrationNumber: `TEST-${randomUUID()}`,
         userId,
-        registrationTypeId: tenant.registrationTypeId,
+        registrationTypeId: event.registrationTypeId,
         status: 'CONFIRMED',
         totalAmount: '100.00',
         currency: 'INR',
@@ -204,10 +254,15 @@ export class TestPlatform {
     });
   }
 
-  createAbstract(tenant: Tenant, submittedBy: string) {
+  createAbstract(
+    { conferenceId }: TestEvent,
+    submittedBy: string,
+    trackId?: string,
+  ) {
     return this.prisma.abstract.create({
       data: {
-        conferenceId: tenant.conferenceId,
+        conferenceId,
+        trackId,
         title: 'An abstract',
         submissionType: 'ORAL',
         status: 'SUBMITTED',
@@ -225,37 +280,10 @@ export class TestPlatform {
   }
 }
 
-/** Same catalogue prisma/seed.ts writes, without its Super Admin bootstrap. */
-async function seedSystemRoles(
+/** Ids of the built-in roles, which global-setup.ts seeds. */
+async function builtInRoleIds(
   prisma: PrismaService,
 ): Promise<Record<string, string>> {
-  const permissionIds = new Map<string, string>();
-  for (const permission of PERMISSION_CATALOGUE) {
-    const { id } = await prisma.permission.upsert({
-      where: { module_action: permission },
-      update: {},
-      create: permission,
-    });
-    permissionIds.set(`${permission.module}.${permission.action}`, id);
-  }
-  const roleIds: Record<string, string> = {};
-  for (const definition of SYSTEM_ROLES) {
-    const role =
-      (await prisma.role.findFirst({
-        where: { organizationId: null, name: definition.name },
-      })) ??
-      (await prisma.role.create({
-        data: {
-          name: definition.name,
-          isSystem: true,
-          permissions: {
-            create: definition.permissions.map((key) => ({
-              permissionId: permissionIds.get(key)!,
-            })),
-          },
-        },
-      }));
-    roleIds[definition.name] = role.id;
-  }
-  return roleIds;
+  const roles = await prisma.role.findMany({ where: { organizationId: null } });
+  return Object.fromEntries(roles.map(({ id, name }) => [name, id]));
 }

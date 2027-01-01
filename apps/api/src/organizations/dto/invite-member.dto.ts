@@ -1,4 +1,12 @@
-import { ArrayNotEmpty, IsArray, IsEmail, IsString } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  ArrayNotEmpty,
+  IsArray,
+  IsEmail,
+  IsString,
+  ValidateNested,
+} from 'class-validator';
+import { RoleGrantDto } from './role-grant.dto';
 
 export class InviteMemberDto {
   @IsEmail()
@@ -12,6 +20,7 @@ export class InviteMemberDto {
 
   @IsArray()
   @ArrayNotEmpty()
-  @IsString({ each: true })
-  roleIds!: string[];
+  @ValidateNested({ each: true })
+  @Type(() => RoleGrantDto)
+  roles!: RoleGrantDto[];
 }

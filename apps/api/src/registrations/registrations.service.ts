@@ -4,13 +4,21 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import {
+  hasFreeSeat,
+  nextBusinessNumber,
+  type Prisma,
+} from '@operant-event/database';
+import { registrationClosedReason } from '../public-events/public-conference';
 import { PrismaService } from '../common/prisma/prisma.service';
-import { formatSequenceNumber } from '../common/utils/sequence-number.util';
-import { isUniqueConstraintViolation } from '../common/utils/prisma-errors.util';
+import { PAGE_SIZE, pageWindow } from '../common/pagination/page';
+import type { ListRegistrationsDto } from './dto/list-registrations.dto';
 import { resolveEffectivePricingWindow } from './pricing.util';
 
+const TYPE_NAMES = {
+  select: { name: true, category: { select: { name: true } } },
+} as const;
 const NON_ACTIVE_STATUSES = ['CANCELLED', 'REFUNDED'] as const;
-const MAX_NUMBER_ATTEMPTS = 5;
 
 @Injectable()
 export class RegistrationsService {
@@ -23,7 +31,10 @@ export class RegistrationsService {
   ) {
     const category = await this.prisma.registrationCategory.findFirst({
       where: { id: categoryId, conferenceId },
-      include: { types: true },
+      include: {
+        types: true,
+        conference: { include: { organization: true, settings: true } },
+      },
     });
 
     if (!category) {
@@ -32,21 +43,18 @@ export class RegistrationsService {
 
     // Reuse an existing active registration for this user and category.
     // This prevents a new REG number every time Register is clicked.
-    const existingRegistration = await this.prisma.registration.findFirst({
-      where: {
-        conferenceId,
-        userId,
-        status: { notIn: [...NON_ACTIVE_STATUSES] },
-        registrationType: {
-          is: { categoryId },
-        },
-      },
-      orderBy: { registeredAt: 'desc' },
-    });
+    const existingRegistration = await this.findActive(
+      this.prisma,
+      conferenceId,
+      userId,
+      categoryId,
+    );
 
     if (existingRegistration) {
       return existingRegistration;
     }
+
+    this.assertRegistrationOpen(category.conference);
 
     const effective = resolveEffectivePricingWindow(
       category.types.map((type) => ({
@@ -74,77 +82,73 @@ export class RegistrationsService {
       );
     }
 
-    for (let attempt = 0; attempt < MAX_NUMBER_ATTEMPTS; attempt++) {
-      try {
-        return await this.prisma.$transaction(async (tx) => {
-          // Recheck inside the transaction in case another request
-          // created the registration after the first lookup.
-          const existing = await tx.registration.findFirst({
-            where: {
-              conferenceId,
-              userId,
-              status: { notIn: [...NON_ACTIVE_STATUSES] },
-              registrationType: {
-                is: { categoryId },
-              },
-            },
-            orderBy: { registeredAt: 'desc' },
-          });
+    return this.prisma.$transaction(
+      async (tx) => {
+        const free = await hasFreeSeat(tx, registrationType.id);
 
-          if (existing) {
-            return existing;
-          }
-
-          if (registrationType.capacity !== null) {
-            const activeCount = await tx.registration.count({
-              where: {
-                registrationTypeId: registrationType.id,
-                status: { notIn: [...NON_ACTIVE_STATUSES] },
-              },
-            });
-
-            if (activeCount >= registrationType.capacity) {
-              throw new ConflictException(
-                'This registration category is at capacity.',
-              );
-            }
-          }
-
-          const existingCount = await tx.registration.count({
-            where: { conferenceId },
-          });
-
-          const sequence = existingCount + attempt + 1;
-          const registrationNumber = formatSequenceNumber(
-            'REG',
-            sequence,
-          );
-
-          return tx.registration.create({
-            data: {
-              conferenceId,
-              registrationNumber,
-              userId,
-              registrationTypeId: registrationType.id,
-              status: 'PENDING',
-              totalAmount: registrationType.price,
-              currency: registrationType.currency,
-            },
-          });
-        });
-      } catch (error) {
-        if (isUniqueConstraintViolation(error)) {
-          // Retry registration-number conflicts in a fresh transaction.
-          continue;
+        // Recheck now that the lock is held: a double click sends two
+        // requests, and the first one may have just finished.
+        const existing = await this.findActive(
+          tx,
+          conferenceId,
+          userId,
+          categoryId,
+        );
+        if (existing) {
+          return existing;
         }
 
-        throw error;
-      }
-    }
+        if (!free) {
+          throw new ConflictException(
+            'This registration category is at capacity.',
+          );
+        }
 
-    throw new ConflictException(
-      'Could not assign a unique registration number; please retry.',
+        return tx.registration.create({
+          data: {
+            conferenceId,
+            registrationNumber: await nextBusinessNumber(
+              tx,
+              'REG',
+              conferenceId,
+            ),
+            userId,
+            registrationTypeId: registrationType.id,
+            status: 'PENDING',
+            totalAmount: registrationType.price,
+            currency: registrationType.currency,
+          },
+        });
+      },
+      // Registrations for one category queue up behind each other.
+      { maxWait: 10_000, timeout: 10_000 },
     );
+  }
+
+  private findActive(
+    client: Pick<Prisma.TransactionClient, 'registration'>,
+    conferenceId: string,
+    userId: string,
+    categoryId: string,
+  ) {
+    return client.registration.findFirst({
+      where: {
+        conferenceId,
+        userId,
+        status: { notIn: [...NON_ACTIVE_STATUSES] },
+        registrationType: { is: { categoryId } },
+      },
+      orderBy: { registeredAt: 'desc' },
+    });
+  }
+
+  private assertRegistrationOpen(
+    conference: Parameters<typeof registrationClosedReason>[0],
+  ): void {
+    const reason = registrationClosedReason(conference, new Date());
+    if (reason) {
+      throw new BadRequestException(reason);
+    }
   }
 
   async findOwned(userId: string, registrationId: string) {
@@ -157,5 +161,66 @@ export class RegistrationsService {
     }
 
     return registration;
+  }
+
+  /** Everything the person registered for, in any organization. */
+  findMine(userId: string) {
+    return this.prisma.registration.findMany({
+      where: { userId },
+      orderBy: { registeredAt: 'desc' },
+      omit: { qrCode: true },
+      include: {
+        conference: { select: { id: true, name: true, startDate: true } },
+        registrationType: TYPE_NAMES,
+      },
+    });
+  }
+
+  async findAllForOrganizer(
+    organizationId: string,
+    conferenceId: string,
+    query: ListRegistrationsDto,
+  ) {
+    const conference = await this.prisma.conference.findFirst({
+      where: { id: conferenceId, organizationId },
+      select: { id: true },
+    });
+    if (!conference) {
+      throw new NotFoundException('Conference not found.');
+    }
+
+    // Every word has to match something, so "asha rao" finds Asha Rao.
+    const words = query.search?.split(/\s+/).filter(Boolean) ?? [];
+    const where: Prisma.RegistrationWhereInput = {
+      conferenceId,
+      status: query.status,
+      AND: words.map((word) => {
+        const contains = { contains: word, mode: 'insensitive' as const };
+        return {
+          OR: [
+            { registrationNumber: contains },
+            { user: { firstName: contains } },
+            { user: { lastName: contains } },
+            { user: { email: contains } },
+          ],
+        };
+      }),
+    };
+    const [items, total] = await Promise.all([
+      this.prisma.registration.findMany({
+        where,
+        orderBy: [{ registeredAt: 'desc' }, { id: 'desc' }],
+        omit: { qrCode: true },
+        include: {
+          user: {
+            select: { id: true, firstName: true, lastName: true, email: true },
+          },
+          registrationType: TYPE_NAMES,
+        },
+        ...pageWindow(query),
+      }),
+      this.prisma.registration.count({ where }),
+    ]);
+    return { items, total, page: query.page, pageSize: PAGE_SIZE };
   }
 }

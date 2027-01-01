@@ -5,7 +5,8 @@ import { usePathname } from 'next/navigation';
 import { use, useState } from 'react';
 
 import { AsyncBoundary } from '@/components/query/async-boundary';
-import { useConference } from '@/hooks/use-conferences';
+import { useConference, useMyConferencePermissions } from '@/hooks/use-conferences';
+import { hasPermission, PERMISSIONS, type PermissionKey } from '@/lib/api/permissions';
 import { cn } from '@/lib/utils';
 
 import {
@@ -28,35 +29,38 @@ import {
   Users,
   WalletCards,
   X,
+  type LucideIcon,
 } from 'lucide-react';
 
-const TABS = [
+/** `needs` is what the page behind the link asks of the API. */
+const TABS: { href: string; label: string; icon: LucideIcon; needs?: PermissionKey }[] = [
   { href: '', label: 'Overview', icon: LayoutDashboard },
-  { href: '/settings', label: 'Settings', icon: Settings },
-  { href: '/tracks', label: 'Tracks', icon: ListChecks },
-  { href: '/form-builder', label: 'Form builder', icon: FormInput },
-  { href: '/abstracts', label: 'Abstracts', icon: BookOpen },
-  { href: '/reviewers', label: 'Reviewers', icon: Users },
+  { href: '/settings', label: 'Settings', icon: Settings, needs: PERMISSIONS.CONFERENCE_UPDATE },
+  { href: '/tracks', label: 'Tracks', icon: ListChecks, needs: PERMISSIONS.CONFERENCE_UPDATE },
+  { href: '/form-builder', label: 'Form builder', icon: FormInput, needs: PERMISSIONS.CONFERENCE_UPDATE },
+  { href: '/abstracts', label: 'Abstracts', icon: BookOpen, needs: PERMISSIONS.ABSTRACT_READ },
+  { href: '/reviewers', label: 'Reviewers', icon: Users, needs: PERMISSIONS.REVIEWER_MANAGE },
   {
     href: '/review-assignments',
     label: 'Review assignments',
-    icon: ClipboardList,
+    icon: ClipboardList, needs: PERMISSIONS.REVIEW_ASSIGNMENT_MANAGE,
   },
   {
     href: '/registration-categories',
     label: 'Registration',
-    icon: Ticket,
+    icon: Ticket, needs: PERMISSIONS.REGISTRATION_MANAGE,
   },
-  { href: '/payments', label: 'Payments', icon: WalletCards },
-  { href: '/program', label: 'Program', icon: Presentation },
-  { href: '/speakers', label: 'Speakers', icon: Mic2 },
-  { href: '/checkins', label: 'Check-ins', icon: ScanLine },
-  { href: '/certificates', label: 'Certificates', icon: ShieldCheck },
-  { href: '/sponsors', label: 'Sponsors', icon: Handshake },
-  { href: '/exhibitors', label: 'Exhibitors', icon: Users },
-  { href: '/reports', label: 'Reports', icon: BarChart3 },
-  { href: '/exports', label: 'Exports', icon: FileOutput },
-  { href: '/imports', label: 'Imports', icon: FileInput },
+  { href: '/registrations', label: 'Registrants', icon: Users, needs: PERMISSIONS.REGISTRATION_READ },
+  { href: '/payments', label: 'Payments', icon: WalletCards, needs: PERMISSIONS.PAYMENT_MANAGE },
+  { href: '/program', label: 'Program', icon: Presentation, needs: PERMISSIONS.PROGRAM_MANAGE },
+  { href: '/speakers', label: 'Speakers', icon: Mic2, needs: PERMISSIONS.PROGRAM_MANAGE },
+  { href: '/checkins', label: 'Check-ins', icon: ScanLine, needs: PERMISSIONS.CHECKIN_MANAGE },
+  { href: '/certificates', label: 'Certificates', icon: ShieldCheck, needs: PERMISSIONS.CERTIFICATE_MANAGE },
+  { href: '/sponsors', label: 'Sponsors', icon: Handshake, needs: PERMISSIONS.SPONSOR_MANAGE },
+  { href: '/exhibitors', label: 'Exhibitors', icon: Users, needs: PERMISSIONS.EXHIBITOR_MANAGE },
+  { href: '/reports', label: 'Reports', icon: BarChart3, needs: PERMISSIONS.REPORT_VIEW },
+  { href: '/exports', label: 'Exports', icon: FileOutput, needs: PERMISSIONS.EXPORT_MANAGE },
+  { href: '/imports', label: 'Imports', icon: FileInput, needs: PERMISSIONS.IMPORT_MANAGE },
 ];
 
 export default function ConferenceLayout({
@@ -68,7 +72,11 @@ export default function ConferenceLayout({
 }) {
   const { conferenceId } = use(params);
   const conferenceQuery = useConference(conferenceId);
+  const permissionsQuery = useMyConferencePermissions(conferenceId);
   const pathname = usePathname();
+  const visibleTabs = TABS.filter(
+    ({ needs }) => !needs || permissionsQuery.isError || hasPermission(permissionsQuery.data ?? [], needs),
+  );
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -124,7 +132,7 @@ export default function ConferenceLayout({
             {mobileMenuOpen ? (
               <div className="mt-2 rounded-xl border bg-card p-2 shadow-lg">
                 <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
-                  {TABS.map((tab) => {
+                  {visibleTabs.map((tab) => {
                     const href = `/conferences/${conferenceId}${tab.href}`;
 
                     const isActive =
@@ -183,7 +191,7 @@ export default function ConferenceLayout({
 
                 {/* Navigation */}
                 <nav className="p-2">
-                  {TABS.map((tab) => {
+                  {visibleTabs.map((tab) => {
                     const href = `/conferences/${conferenceId}${tab.href}`;
 
                     const isActive =

@@ -7,7 +7,7 @@ export interface SendEmailResult {
 
 /** Matches the Resend SDK's `resend.emails.send` signature exactly — injected so this stays testable without a real network call. */
 export type SendEmailFn = (
-  payload: { from: string; to: string[]; subject: string; html: string },
+  payload: { from: string; to: string[]; subject: string; text: string },
   options: { idempotencyKey: string },
 ) => Promise<SendEmailResult>;
 
@@ -37,7 +37,8 @@ export async function processEmailJob(
       from: config.fromAddress,
       to: [job.to],
       subject: job.subject,
-      html: job.body,
+      // Plain text: the body holds what people typed, such as an abstract title.
+      text: job.body,
     },
     // Format matches the resend skill's guidance: <event-type>/<entity-id>,
     // reusing BullMQ's own job id so a retried job never double-sends.

@@ -1,11 +1,14 @@
 export interface EmailTemplate {
-  id: string;
+  /** `null` = the built-in text, not changed by this organization yet. */
+  id: string | null;
   organizationId: string;
   /** `null` = organization-wide default; a non-null value overrides it for that one conference, same `event` key. */
   conferenceId: string | null;
   event: string;
   subject: string;
   body: string;
+  /** Names that can be used as {{name}} in the subject and body. */
+  variables: string[];
 }
 
 /**

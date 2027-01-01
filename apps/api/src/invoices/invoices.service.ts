@@ -4,14 +4,15 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { Invoice, Order, Prisma } from '@operant-event/database';
+import {
+  nextBusinessNumber,
+  type Invoice,
+  type Prisma,
+} from '@operant-event/database';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { FilesService } from '../files/files.service';
-import { formatSequenceNumber } from '../common/utils/sequence-number.util';
 import { isUniqueConstraintViolation } from '../common/utils/prisma-errors.util';
 import { renderInvoicePdf } from '../common/pdf/pdf-renderer.util';
-
-const MAX_NUMBER_ATTEMPTS = 5;
 
 type OrderForInvoice = Prisma.OrderGetPayload<{
   include: {
@@ -57,7 +58,7 @@ export class InvoicesService {
       return existing;
     }
 
-    const invoice = await this.createInvoiceWithRetry(order);
+    const invoice = await this.createNumberedInvoice(order);
     return this.attachDocument(order, invoice);
   }
 
@@ -121,35 +122,27 @@ export class InvoicesService {
     return order.invoice;
   }
 
-  private async createInvoiceWithRetry(
-    order: Pick<Order, 'id' | 'subtotal' | 'discount' | 'tax' | 'total'>,
-  ) {
-    let sequence = (await this.prisma.invoice.count()) + 1;
-
-    for (let attempt = 0; attempt < MAX_NUMBER_ATTEMPTS; attempt++) {
-      const invoiceNumber = formatSequenceNumber('INV', sequence);
-      try {
-        return await this.prisma.invoice.create({
+  private async createNumberedInvoice(order: OrderForInvoice) {
+    const { organizationId } = order.conference;
+    try {
+      return await this.prisma.$transaction(async (tx) =>
+        tx.invoice.create({
           data: {
-            invoiceNumber,
+            organizationId,
+            invoiceNumber: await nextBusinessNumber(tx, 'INV', organizationId),
             orderId: order.id,
             subtotal: order.subtotal,
             discount: order.discount,
             tax: order.tax,
             total: order.total,
           },
-        });
-      } catch (error) {
-        if (isUniqueConstraintViolation(error)) {
-          sequence += 1;
-          continue;
-        }
-        throw error;
+        }),
+      );
+    } catch (error) {
+      if (isUniqueConstraintViolation(error)) {
+        throw new ConflictException('This order already has an invoice.');
       }
+      throw error;
     }
-
-    throw new ConflictException(
-      'Could not assign a unique invoice number; please retry.',
-    );
   }
 }

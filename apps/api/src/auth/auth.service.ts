@@ -303,27 +303,30 @@ export class AuthService {
     const passwordHash =
       await this.passwordService.hash(dto.newPassword);
 
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: record.userId },
+      select: { status: true, emailVerifiedAt: true },
+    });
+    const isFirstPassword = user.status === 'INVITED';
+
     await this.prisma.user.update({
-      where: {
-        id: record.userId,
-      },
+      where: { id: record.userId },
       data: {
         passwordHash,
+        // The link only reached them by email, so the address is theirs.
+        emailVerifiedAt: user.emailVerifiedAt ?? new Date(),
+        ...(isFirstPassword && { status: 'ACTIVE' }),
       },
     });
 
-    // Completing the password setup accepts organization
-    // invitations for this user.
-    await this.prisma.organizationMembership.updateMany({
-      where: {
-        userId: record.userId,
-        status: 'INVITED',
-      },
-      data: {
-        status: 'ACTIVE',
-        joinedAt: new Date(),
-      },
-    });
+    // Choosing a first password accepts the invitations that asked for it. An
+    // ordinary reset must not: those are accepted or declined in the app.
+    if (isFirstPassword) {
+      await this.prisma.organizationMembership.updateMany({
+        where: { userId: record.userId, status: 'INVITED' },
+        data: { status: 'ACTIVE', joinedAt: new Date() },
+      });
+    }
 
     await this.prisma.passwordResetToken.update({
       where: {

@@ -53,10 +53,12 @@ export function RegistrationCategoryList({
       <AsyncBoundary
         query={categoriesQuery}
         empty={
-          <div className="rounded-2xl border border-dashed p-8 text-center">
+          <div className="space-y-4 rounded-2xl border bg-card p-6 shadow-sm">
             <p className="text-sm text-muted-foreground">
-              No registration categories yet.
+              No registration categories yet. Add the first one, then set its
+              price and dates.
             </p>
+            <RegistrationCategoryForm conferenceId={conferenceId} />
           </div>
         }
       >

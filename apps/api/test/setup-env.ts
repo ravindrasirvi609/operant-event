@@ -1,3 +1,5 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { testDatabaseUrl } from './test-database';
 
 // Set before AppModule loads: dotenv never overrides variables that already exist.
@@ -9,3 +11,4 @@ process.env.JWT_ACCESS_SECRET = 'test-access-secret-0123456789abcdefghij';
 process.env.JWT_REFRESH_SECRET = 'test-refresh-secret-0123456789abcdefghi';
 process.env.BCRYPT_SALT_ROUNDS = '4';
 process.env.RESEND_API_KEY = ''; // never send real email from a test
+process.env.UPLOADS_DIR = join(tmpdir(), 'operant-event-test-uploads');

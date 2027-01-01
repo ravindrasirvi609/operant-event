@@ -115,10 +115,12 @@ export class ConferencesService {
    */
   async findAll(
     organizationId: string,
+    conferenceIds?: string[],
   ) {
     return this.prisma.conference.findMany({
       where: {
         organizationId,
+        id: conferenceIds && { in: conferenceIds },
       },
 
       orderBy: {
@@ -138,9 +140,26 @@ export class ConferencesService {
    * state in the current conference lifecycle.
    */
   async findOpenForSubmission() {
+    const now = new Date();
     return this.prisma.conference.findMany({
+      // The same rules as abstractsClosedReason(), for a whole list.
       where: {
         status: 'OPEN',
+        organization: { status: 'ACTIVE' },
+        settings: {
+          abstractEnabled: true,
+          AND: [
+            {
+              OR: [
+                { abstractStartDate: null },
+                { abstractStartDate: { lte: now } },
+              ],
+            },
+            {
+              OR: [{ abstractEndDate: null }, { abstractEndDate: { gte: now } }],
+            },
+          ],
+        },
       },
 
       orderBy: [

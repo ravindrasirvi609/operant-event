@@ -51,7 +51,7 @@ describe('Tenant isolation', () => {
         .call(
           'patch',
           `/organizations/${a.organizationId}/members/${b.owner.membershipId}`,
-          asOwnerOfA({ roleIds: [platform.roleIds['Track Chair']] }),
+          asOwnerOfA({ roles: [{ roleId: platform.roleIds['Track Chair'] }] }),
         )
         .expect(404);
       expect(await platform.roleNames(b.owner.membershipId)).toEqual([
@@ -77,7 +77,7 @@ describe('Tenant isolation', () => {
         .call(
           'patch',
           `/organizations/${a.organizationId}/members/${a.chair.membershipId}`,
-          asOwnerOfA({ roleIds: [foreignRole.id] }),
+          asOwnerOfA({ roles: [{ roleId: foreignRole.id }] }),
         )
         .expect(400);
       expect(await platform.roleNames(a.chair.membershipId)).toEqual([
@@ -98,7 +98,7 @@ describe('Tenant isolation', () => {
             email,
             firstName: 'In',
             lastName: 'Vitee',
-            roleIds: [foreignRole.id],
+            roles: [{ roleId: foreignRole.id }],
           }),
         )
         .expect(400);
@@ -112,7 +112,9 @@ describe('Tenant isolation', () => {
         .call(
           'patch',
           `/organizations/${a.organizationId}/members/${a.admin.membershipId}`,
-          asAdminOfA({ roleIds: [platform.roleIds['Organization Owner']] }),
+          asAdminOfA({
+            roles: [{ roleId: platform.roleIds['Organization Owner'] }],
+          }),
         )
         .expect(403);
       expect(await platform.roleNames(a.admin.membershipId)).toEqual([
@@ -129,7 +131,7 @@ describe('Tenant isolation', () => {
             email: `invitee-${randomUUID()}@example.com`,
             firstName: 'In',
             lastName: 'Vitee',
-            roleIds: [platform.roleIds['Organization Owner']],
+            roles: [{ roleId: platform.roleIds['Organization Owner'] }],
           }),
         )
         .expect(403);
@@ -154,7 +156,9 @@ describe('Tenant isolation', () => {
         .call(
           'patch',
           path,
-          asOwnerOfA({ roleIds: [platform.roleIds['Organization Admin']] }),
+          asOwnerOfA({
+            roles: [{ roleId: platform.roleIds['Organization Admin'] }],
+          }),
         )
         .expect(409);
     });
@@ -165,7 +169,9 @@ describe('Tenant isolation', () => {
         .call(
           'patch',
           `/organizations/${a.organizationId}/members/${a.owner.membershipId}`,
-          asOwnerOfA({ roleIds: [platform.roleIds['Organization Admin']] }),
+          asOwnerOfA({
+            roles: [{ roleId: platform.roleIds['Organization Admin'] }],
+          }),
         )
         .expect(200);
       expect(await platform.roleNames(a.owner.membershipId)).toEqual([
@@ -178,7 +184,9 @@ describe('Tenant isolation', () => {
         .call(
           'patch',
           `/organizations/${a.organizationId}/members/${a.chair.membershipId}`,
-          asAdminOfA({ roleIds: [platform.roleIds['Conference Admin']] }),
+          asAdminOfA({
+            roles: [{ roleId: platform.roleIds['Conference Admin'] }],
+          }),
         )
         .expect(200);
       expect(await platform.roleNames(a.chair.membershipId)).toEqual([
@@ -198,7 +206,7 @@ describe('Tenant isolation', () => {
           `/organizations/${a.organizationId}/members/${a.admin.membershipId}`,
           {
             ...asAdminOfA({
-              roleIds: [platform.roleIds['Organization Owner']],
+              roles: [{ roleId: platform.roleIds['Organization Owner'] }],
             }),
             token: superAdmin.token,
           },
@@ -441,9 +449,6 @@ describe('Tenant isolation', () => {
   });
 
   it('serves conference settings from a database built only by migrations', async () => {
-    await platform.prisma.$executeRaw`
-      INSERT INTO conference_settings (id, "conferenceId", "updatedAt")
-      VALUES (${randomUUID()}, ${a.conferenceId}, now())`;
     await platform
       .call('get', `/conferences/${a.conferenceId}/settings`, asAdminOfA())
       .expect(200);

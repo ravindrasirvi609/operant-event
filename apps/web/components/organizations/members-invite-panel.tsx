@@ -10,13 +10,14 @@ import { Input } from '@/components/ui/input';
 import { useInviteMember } from '@/hooks/use-members';
 import { useRoles } from '@/hooks/use-roles';
 import { AsyncBoundary } from '@/components/query/async-boundary';
+import { roleChoicesError, toRoleGrants, type RoleChoice } from '@/lib/organizations/role-choices';
+import { RolePicker } from './role-picker';
 
-// Mirrors apps/api/src/organizations/dto/invite-member.dto.ts exactly.
+// Mirrors apps/api/src/organizations/dto/invite-member.dto.ts, without the roles.
 const inviteSchema = z.object({
   email: z.string().email('Enter a valid email address.'),
   firstName: z.string().min(1, 'Enter a first name.'),
   lastName: z.string().min(1, 'Enter a last name.'),
-  roleIds: z.array(z.string()).min(1, 'Select at least one role.'),
 });
 
 type InviteValues = z.infer<typeof inviteSchema>;
@@ -24,38 +25,32 @@ type InviteValues = z.infer<typeof inviteSchema>;
 export function MembersInvitePanel({ organizationId }: { organizationId: string }) {
   const rolesQuery = useRoles(organizationId);
   const inviteMember = useInviteMember(organizationId);
+  const [roleChoices, setRoleChoices] = useState<RoleChoice[]>([]);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [invited, setInvited] = useState(false);
   const {
     register,
     handleSubmit,
-    watch,
-    setValue,
     formState: { errors, isSubmitting },
-  } = useForm<InviteValues>({ resolver: zodResolver(inviteSchema), defaultValues: { roleIds: [] } });
-  const selectedRoleIds = watch('roleIds');
+  } = useForm<InviteValues>({ resolver: zodResolver(inviteSchema) });
 
   async function onSubmit(values: InviteValues) {
-    setSubmitError(null);
+    const rolesError = roleChoicesError(roleChoices);
+    setSubmitError(rolesError);
+    if (rolesError) return;
     try {
-      await inviteMember.mutateAsync(values);
+      await inviteMember.mutateAsync({ ...values, roles: toRoleGrants(roleChoices) });
       setInvited(true);
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : 'Invitation failed.');
     }
   }
 
-  function toggleRole(roleId: string, checked: boolean) {
-    setValue('roleIds', checked ? [...selectedRoleIds, roleId] : selectedRoleIds.filter((id) => id !== roleId), {
-      shouldValidate: true,
-    });
-  }
-
   return (
     <div className="max-w-md space-y-6">
       {invited ? (
         <p className="text-sm text-muted-foreground" role="status">
-          Invitation sent. The new member will receive an email with a link to set their password.
+          Invitation sent. They will get an email with a link to join. Someone who is new here sets a password first.
         </p>
       ) : (
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
@@ -70,32 +65,9 @@ export function MembersInvitePanel({ organizationId }: { organizationId: string 
           <FormField label="Email" htmlFor="invite-email" error={errors.email?.message}>
             <Input id="invite-email" type="email" {...register('email')} />
           </FormField>
-          <div className="space-y-2">
-            <span className="text-sm font-medium">Roles</span>
-            {errors.roleIds ? (
-              <p role="alert" className="text-sm text-destructive">
-                {errors.roleIds.message}
-              </p>
-            ) : null}
-            <AsyncBoundary query={rolesQuery} empty={<p className="text-sm text-muted-foreground">No roles exist yet.</p>}>
-              {(roles) => (
-                <div className="space-y-1.5">
-                  {roles.map((role) => (
-                    <label key={role.id} htmlFor={`invite-role-${role.id}`} className="flex items-center gap-2 text-sm">
-                      <input
-                        id={`invite-role-${role.id}`}
-                        type="checkbox"
-                        className="size-4 rounded border-input"
-                        checked={selectedRoleIds.includes(role.id)}
-                        onChange={(event) => toggleRole(role.id, event.target.checked)}
-                      />
-                      {role.name}
-                    </label>
-                  ))}
-                </div>
-              )}
-            </AsyncBoundary>
-          </div>
+          <AsyncBoundary query={rolesQuery} empty={<p className="text-sm text-muted-foreground">No roles exist yet.</p>}>
+            {(roles) => <RolePicker roles={roles} value={roleChoices} onChange={setRoleChoices} />}
+          </AsyncBoundary>
           {submitError ? (
             <p role="alert" className="text-sm text-destructive">
               {submitError}

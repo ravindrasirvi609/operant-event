@@ -10,6 +10,7 @@ export const PERMISSIONS = {
   REVIEWER_MANAGE: 'reviewer.manage',
   REVIEW_ASSIGNMENT_MANAGE: 'review_assignment.manage',
   DECISION_RECORD: 'decision.record',
+  REGISTRATION_READ: 'registration.read',
   REGISTRATION_MANAGE: 'registration.manage',
   PAYMENT_MANAGE: 'payment.manage',
   PAYMENT_REFUND: 'payment.refund',
@@ -22,9 +23,20 @@ export const PERMISSIONS = {
   REPORT_VIEW: 'report.view',
   EXPORT_MANAGE: 'export.manage',
   IMPORT_MANAGE: 'import.manage',
+  AUDIT_VIEW: 'audit.view',
 } as const;
 
 export type PermissionKey = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
+
+/** All that a role limited to one track can do: work on its abstracts. */
+export const TRACK_PERMISSIONS: ReadonlySet<string> = new Set<PermissionKey>([
+  PERMISSIONS.CONFERENCE_READ,
+  PERMISSIONS.ABSTRACT_READ,
+  PERMISSIONS.ABSTRACT_OVERRIDE_DEADLINE,
+  PERMISSIONS.REVIEWER_MANAGE,
+  PERMISSIONS.REVIEW_ASSIGNMENT_MANAGE,
+  PERMISSIONS.DECISION_RECORD,
+]);
 
 /** Seed data: every (module, action) pair the platform recognizes so far. Extend as later phases add modules. */
 export const PERMISSION_CATALOGUE: Array<{ module: string; action: string }> = [
@@ -39,6 +51,7 @@ export const PERMISSION_CATALOGUE: Array<{ module: string; action: string }> = [
   { module: 'reviewer', action: 'manage' },
   { module: 'review_assignment', action: 'manage' },
   { module: 'decision', action: 'record' },
+  { module: 'registration', action: 'read' },
   { module: 'registration', action: 'manage' },
   { module: 'payment', action: 'manage' },
   { module: 'payment', action: 'refund' },
@@ -51,6 +64,7 @@ export const PERMISSION_CATALOGUE: Array<{ module: string; action: string }> = [
   { module: 'report', action: 'view' },
   { module: 'export', action: 'manage' },
   { module: 'import', action: 'manage' },
+  { module: 'audit', action: 'view' },
 ];
 
 export interface SystemRoleDefinition {
@@ -77,6 +91,7 @@ export const SYSTEM_ROLES: SystemRoleDefinition[] = [
       PERMISSIONS.REVIEWER_MANAGE,
       PERMISSIONS.REVIEW_ASSIGNMENT_MANAGE,
       PERMISSIONS.DECISION_RECORD,
+      PERMISSIONS.REGISTRATION_READ,
       PERMISSIONS.REGISTRATION_MANAGE,
       PERMISSIONS.PAYMENT_MANAGE,
       PERMISSIONS.PAYMENT_REFUND,
@@ -89,6 +104,7 @@ export const SYSTEM_ROLES: SystemRoleDefinition[] = [
       PERMISSIONS.REPORT_VIEW,
       PERMISSIONS.EXPORT_MANAGE,
       PERMISSIONS.IMPORT_MANAGE,
+      PERMISSIONS.AUDIT_VIEW,
     ],
   },
   {
@@ -106,6 +122,7 @@ export const SYSTEM_ROLES: SystemRoleDefinition[] = [
       PERMISSIONS.REVIEWER_MANAGE,
       PERMISSIONS.REVIEW_ASSIGNMENT_MANAGE,
       PERMISSIONS.DECISION_RECORD,
+      PERMISSIONS.REGISTRATION_READ,
       PERMISSIONS.REGISTRATION_MANAGE,
       PERMISSIONS.PAYMENT_MANAGE,
       PERMISSIONS.PAYMENT_REFUND,
@@ -118,6 +135,7 @@ export const SYSTEM_ROLES: SystemRoleDefinition[] = [
       PERMISSIONS.REPORT_VIEW,
       PERMISSIONS.EXPORT_MANAGE,
       PERMISSIONS.IMPORT_MANAGE,
+      PERMISSIONS.AUDIT_VIEW,
     ],
   },
   {
@@ -128,6 +146,7 @@ export const SYSTEM_ROLES: SystemRoleDefinition[] = [
       PERMISSIONS.CONFERENCE_READ,
       PERMISSIONS.CONFERENCE_UPDATE,
       PERMISSIONS.ABSTRACT_READ,
+      PERMISSIONS.REGISTRATION_READ,
       PERMISSIONS.REGISTRATION_MANAGE,
       PERMISSIONS.PAYMENT_MANAGE,
       PERMISSIONS.PAYMENT_REFUND,
@@ -152,6 +171,28 @@ export const SYSTEM_ROLES: SystemRoleDefinition[] = [
       PERMISSIONS.REVIEWER_MANAGE,
       PERMISSIONS.REVIEW_ASSIGNMENT_MANAGE,
       PERMISSIONS.DECISION_RECORD,
+    ],
+  },
+  {
+    name: 'Finance Manager',
+    description: 'Pricing, orders, payments, invoices, refunds and exports.',
+    permissions: [
+      PERMISSIONS.CONFERENCE_READ,
+      PERMISSIONS.REGISTRATION_READ,
+      PERMISSIONS.REGISTRATION_MANAGE,
+      PERMISSIONS.PAYMENT_MANAGE,
+      PERMISSIONS.PAYMENT_REFUND,
+      PERMISSIONS.REPORT_VIEW,
+      PERMISSIONS.EXPORT_MANAGE,
+    ],
+  },
+  {
+    name: 'Registration Staff',
+    description: 'Registration lookup, check-in and attendance.',
+    permissions: [
+      PERMISSIONS.CONFERENCE_READ,
+      PERMISSIONS.REGISTRATION_READ,
+      PERMISSIONS.CHECKIN_MANAGE,
     ],
   },
 ];

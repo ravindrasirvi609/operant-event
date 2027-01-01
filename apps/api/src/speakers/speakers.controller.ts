@@ -16,6 +16,7 @@ import { PermissionsGuard } from '../common/guards/permissions.guard';
 import { RequirePermissions } from '../common/decorators/require-permissions.decorator';
 import { CurrentOrganizationId } from '../common/decorators/current-organization.decorator';
 import { PERMISSIONS } from '../common/permissions/permissions.catalogue';
+import { ScopeTarget } from '../common/decorators/role-scope.decorator';
 
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 @RequirePermissions(PERMISSIONS.PROGRAM_MANAGE)
@@ -40,6 +41,7 @@ export class SpeakersController {
     return this.speakersService.findAll(organizationId, conferenceId);
   }
 
+  @ScopeTarget('speaker', 'id')
   @Patch('speakers/:id')
   update(
     @CurrentOrganizationId() organizationId: string,
@@ -49,6 +51,7 @@ export class SpeakersController {
     return this.speakersService.update(organizationId, speakerId, dto);
   }
 
+  @ScopeTarget('speaker', 'id')
   @Delete('speakers/:id')
   remove(
     @CurrentOrganizationId() organizationId: string,

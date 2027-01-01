@@ -14,7 +14,7 @@ describe('processEmailJob', () => {
         from: 'noreply@example.com',
         to: ['jane@example.com'],
         subject: 'Hello',
-        html: 'Welcome!',
+        text: 'Welcome!',
       },
       { idempotencyKey: 'send-email/job-42' },
     );

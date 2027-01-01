@@ -1,228 +1,95 @@
-
 'use client';
 
 import { useState } from 'react';
-import { Button } from '@/components/ui/button';
 import { EmailTemplateEditor } from '@/components/notifications/email-template-editor';
 import { AsyncBoundary } from '@/components/query/async-boundary';
-import {
-  useEmailTemplates,
-  useEnsureFeedbackCertificateTemplate,
-} from '@/hooks/use-email-templates';
+import { Button } from '@/components/ui/button';
 import { useConferences } from '@/hooks/use-conferences';
+import { useEmailTemplates } from '@/hooks/use-email-templates';
+import type { EmailTemplate } from '@/lib/notifications/types';
 
-export function EmailTemplateList({
-  organizationId,
-}: {
-  organizationId: string;
-}) {
+const EVENT_LABELS: Record<string, string> = {
+  'abstract.submitted': 'Abstract submitted',
+  'abstract.revision_required': 'Abstract needs revision',
+  'abstract.accepted': 'Abstract accepted',
+  'review.assigned': 'Review assigned',
+  'review.due': 'Review due soon',
+  'payment.succeeded': 'Payment received',
+  'certificate.issued': 'Certificate issued',
+  'conference.feedback_submitted': 'Feedback received',
+  'conference.reminder': 'Conference reminder',
+};
+
+export function EmailTemplateList({ organizationId }: { organizationId: string }) {
   const templatesQuery = useEmailTemplates(organizationId);
   const conferencesQuery = useConferences();
-  const createTemplate = useEnsureFeedbackCertificateTemplate(organizationId);
-
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  const conferenceNames = new Map(
-    (conferencesQuery.data ?? []).map((conference) => [
-      conference.id,
-      conference.name,
-    ]),
-  );
-
-  async function handleCreateDefault() {
-    setMessage(null);
-    setErrorMessage(null);
-
-    try {
-      const result = await createTemplate.mutateAsync(undefined);
-
-      setMessage(
-        result.created
-          ? 'Default feedback certificate email template created.'
-          : 'The default feedback certificate template already exists.',
-      );
-    } catch (error) {
-      setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : 'Could not create the email template. Please try again.',
-      );
-    }
-  }
+  const conferenceNames = new Map(conferencesQuery.data?.map(({ id, name }) => [id, name]));
 
   return (
     <div className="max-w-3xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-semibold">Manage email templates</h2>
-          <p className="text-sm text-muted-foreground">
-            Create the default feedback certificate email or edit existing templates.
-          </p>
-        </div>
-
-        <Button
-          onClick={handleCreateDefault}
-          disabled={createTemplate.isPending}
-        >
-          {createTemplate.isPending
-            ? 'Creating...'
-            : 'Create Default Template'}
-        </Button>
-      </div>
-
-      {message ? (
-        <p role="status" className="text-sm text-green-700">
-          {message}
-        </p>
-      ) : null}
-
-      {errorMessage ? (
-        <div
-          role="alert"
-          className="space-y-2 rounded-md border border-red-300 p-3 text-sm text-red-700"
-        >
-          <p>{errorMessage}</p>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleCreateDefault}
-            disabled={createTemplate.isPending}
-          >
-            Retry
-          </Button>
-        </div>
-      ) : null}
-
-      <AsyncBoundary
-        query={templatesQuery}
-        empty={
-          <p className="text-sm text-muted-foreground">
-            No email templates configured yet. Use Create Default Template to add one.
-          </p>
-        }
-      >
+      <p className="text-sm text-muted-foreground">
+        These messages are sent by email and shown under Notifications. Edit any of them to use your own words.
+      </p>
+      <AsyncBoundary query={templatesQuery}>
         {(templates) => {
-          const defaults = templates.filter(
-            (template) => template.conferenceId === null,
-          );
-
-          const overrides = templates.filter(
-            (template) => template.conferenceId !== null,
-          );
-
+          const overrides = templates.filter(({ conferenceId }) => conferenceId !== null);
           return (
             <div className="space-y-8">
-              <section className="space-y-3">
-                <h2 className="text-sm font-semibold">
-                  Organization-wide defaults
-                </h2>
-
-                <ul className="space-y-2">
-                  {defaults.map((template) => (
-                    <li
-                      key={template.id}
-                      className="rounded-lg border p-3"
-                    >
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="font-mono text-sm">
-                          {template.event}
-                        </span>
-
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() =>
-                            setEditingId(
-                              editingId === template.id
-                                ? null
-                                : template.id,
-                            )
-                          }
-                        >
-                          {editingId === template.id ? 'Close' : 'Edit'}
-                        </Button>
-                      </div>
-
-                      {editingId === template.id ? (
-                        <div className="mt-3">
-                          <EmailTemplateEditor
-                            organizationId={organizationId}
-                            template={template}
-                          />
-                        </div>
-                      ) : null}
-                    </li>
+              <ul className="space-y-2">
+                {templates
+                  .filter(({ conferenceId }) => conferenceId === null)
+                  .map((template) => (
+                    <TemplateRow key={template.event} organizationId={organizationId} template={template} />
                   ))}
-
-                  {defaults.length === 0 ? (
-                    <li className="text-sm text-muted-foreground">
-                      No organization-wide defaults yet.
-                    </li>
-                  ) : null}
-                </ul>
-              </section>
-
-              <section className="space-y-3 border-t pt-6">
-                <h2 className="text-sm font-semibold">
-                  Conference-specific overrides
-                </h2>
-
-                <ul className="space-y-2">
-                  {overrides.map((template) => (
-                    <li
-                      key={template.id}
-                      className="rounded-lg border p-3"
-                    >
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="text-sm">
-                          <span className="font-mono">
-                            {template.event}
-                          </span>
-                          {' — '}
-                          {conferenceNames.get(template.conferenceId ?? '') ??
-                            template.conferenceId}
-                        </span>
-
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() =>
-                            setEditingId(
-                              editingId === template.id
-                                ? null
-                                : template.id,
-                            )
-                          }
-                        >
-                          {editingId === template.id ? 'Close' : 'Edit'}
-                        </Button>
-                      </div>
-
-                      {editingId === template.id ? (
-                        <div className="mt-3">
-                          <EmailTemplateEditor
-                            organizationId={organizationId}
-                            conferenceId={template.conferenceId ?? undefined}
-                            template={template}
-                          />
-                        </div>
-                      ) : null}
-                    </li>
-                  ))}
-
-                  {overrides.length === 0 ? (
-                    <li className="text-sm text-muted-foreground">
-                      No conference-specific overrides.
-                    </li>
-                  ) : null}
-                </ul>
-              </section>
+              </ul>
+              {overrides.length > 0 ? (
+                <section className="space-y-3 border-t pt-6">
+                  <h2 className="text-sm font-semibold">For one conference only</h2>
+                  <ul className="space-y-2">
+                    {overrides.map((template) => (
+                      <TemplateRow
+                        key={template.id}
+                        organizationId={organizationId}
+                        template={template}
+                        conferenceName={conferenceNames.get(template.conferenceId!)}
+                      />
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
             </div>
           );
         }}
       </AsyncBoundary>
     </div>
+  );
+}
+
+function TemplateRow({
+  organizationId,
+  template,
+  conferenceName,
+}: {
+  organizationId: string;
+  template: EmailTemplate;
+  conferenceName?: string;
+}) {
+  const [editing, setEditing] = useState(false);
+  return (
+    <li className="rounded-lg border p-3">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-sm font-medium">
+          {[EVENT_LABELS[template.event] ?? template.event, conferenceName].filter(Boolean).join(' · ')}
+        </span>
+        <Button variant="outline" size="sm" onClick={() => setEditing(!editing)}>
+          {editing ? 'Close' : 'Edit'}
+        </Button>
+      </div>
+      {editing ? (
+        <div className="mt-3">
+          <EmailTemplateEditor organizationId={organizationId} template={template} />
+        </div>
+      ) : null}
+    </li>
   );
 }

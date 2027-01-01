@@ -1,70 +1,25 @@
-
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiGet, apiPost, apiPut } from '@/lib/api/client';
+import { apiGet, apiPut } from '@/lib/api/client';
 import type { EmailTemplate } from '@/lib/notifications/types';
 
-function templatesQueryKey(organizationId: string, conferenceId?: string) {
-  return ['organizations', organizationId, 'email-templates', conferenceId ?? 'all'];
-}
+const templatesQueryKey = (organizationId: string) => ['organizations', organizationId, 'email-templates'];
 
-export function useEmailTemplates(organizationId: string, conferenceId?: string) {
+export function useEmailTemplates(organizationId: string) {
   return useQuery({
-    queryKey: templatesQueryKey(organizationId, conferenceId),
-    queryFn: () =>
-      apiGet<EmailTemplate[]>(
-        `email-templates${conferenceId ? `?conferenceId=${encodeURIComponent(conferenceId)}` : ''}`,
-      ),
+    queryKey: templatesQueryKey(organizationId),
+    queryFn: () => apiGet<EmailTemplate[]>('email-templates'),
     enabled: Boolean(organizationId),
   });
 }
 
-export function useEnsureFeedbackCertificateTemplate(organizationId: string) {
+/** A built-in text has no id yet; saving it creates the organization's own. */
+export function useSaveEmailTemplate(organizationId: string) {
   const queryClient = useQueryClient();
-
   return useMutation({
-    mutationFn: (conferenceId?: string) =>
-      apiPost<{
-        created: boolean;
-        template: EmailTemplate;
-      }>('email-templates/feedback-certificate-default', {
-        ...(conferenceId ? { conferenceId } : {}),
-      }),
-
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: ['organizations', organizationId, 'email-templates'],
-      });
-    },
-  });
-}
-
-export function useUpdateEmailTemplate(
-  organizationId: string,
-  conferenceId?: string,
-) {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: ({
-      templateId,
-      subject,
-      body,
-    }: {
-      templateId: string;
-      subject?: string;
-      body?: string;
-    }) =>
-      apiPut<EmailTemplate>(`email-templates/${templateId}`, {
-        subject,
-        body,
-      }),
-
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: ['organizations', organizationId, 'email-templates'],
-      });
-    },
+    mutationFn: ({ template, subject, body }: { template: EmailTemplate; subject: string; body: string }) =>
+      apiPut(`email-templates/${template.id ?? `events/${template.event}`}`, { subject, body }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: templatesQueryKey(organizationId) }),
   });
 }

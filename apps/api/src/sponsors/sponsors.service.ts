@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { PUBLIC_CONFERENCE } from '../public-events/public-conference';
 import { PrismaService } from '../common/prisma/prisma.service';
 import type { CreateSponsorDto } from './dto/create-sponsor.dto';
 import type { UpdateSponsorDto } from './dto/update-sponsor.dto';
@@ -105,7 +106,7 @@ export class SponsorsService {
     const conference = await this.prisma.conference.findFirst({
       where: {
         id: conferenceId,
-        status: 'OPEN',
+        ...PUBLIC_CONFERENCE,
       },
       select: {
         id: true,
@@ -151,9 +152,7 @@ export class SponsorsService {
       where: {
         conferenceId,
         logoFileId: fileId,
-        conference: {
-          status: 'OPEN',
-        },
+        conference: PUBLIC_CONFERENCE,
       },
       select: {
         conference: {
@@ -173,11 +172,13 @@ export class SponsorsService {
 
   async update(
     organizationId: string,
+    conferenceId: string,
     sponsorId: string,
     dto: UpdateSponsorDto,
   ) {
-    await this.assertSponsorInOrganization(
+    await this.assertSponsorInConference(
       organizationId,
+      conferenceId,
       sponsorId,
     );
 
@@ -217,10 +218,12 @@ export class SponsorsService {
 
   async remove(
     organizationId: string,
+    conferenceId: string,
     sponsorId: string,
   ): Promise<void> {
-    await this.assertSponsorInOrganization(
+    await this.assertSponsorInConference(
       organizationId,
+      conferenceId,
       sponsorId,
     );
 
@@ -242,13 +245,15 @@ export class SponsorsService {
     }
   }
 
-  private async assertSponsorInOrganization(
+  private async assertSponsorInConference(
     organizationId: string,
+    conferenceId: string,
     sponsorId: string,
   ) {
     const sponsor = await this.prisma.sponsor.findFirst({
       where: {
         id: sponsorId,
+        conferenceId,
         conference: { organizationId },
       },
     });

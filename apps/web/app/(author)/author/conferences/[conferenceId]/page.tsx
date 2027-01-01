@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { use } from 'react';
+import { ConferenceName } from '@/components/abstracts/conference-name';
 import { ArrowRight, FileText, Plus } from 'lucide-react';
 
 export default function AuthorConferencePage({
@@ -17,7 +18,7 @@ export default function AuthorConferencePage({
         {/* Header */}
         <div className="space-y-2">
           <p className="text-sm font-medium text-muted-foreground">
-            PharmSciCon 2027
+            <ConferenceName conferenceId={conferenceId} fallback="Conference" />
           </p>
 
           <div>
@@ -51,7 +52,8 @@ export default function AuthorConferencePage({
             </h2>
 
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              Start a new abstract submission for PharmSciCon 2027.
+              Start a new abstract submission for{' '}
+              <ConferenceName conferenceId={conferenceId} fallback="this conference" />.
             </p>
           </Link>
 

@@ -1,8 +1,26 @@
 'use client';
 
-import { useMutation, useQuery, type UseQueryOptions, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, type UseQueryOptions, useQueryClient } from '@tanstack/react-query';
 import { apiGet, apiPost } from '@/lib/api/client';
-import type { Registration } from '@/lib/registrations/types';
+import type { Page } from '@/lib/api/page';
+import type { MyRegistration, Registrant, Registration } from '@/lib/registrations/types';
+
+export function useMyRegistrations() {
+  return useQuery({
+    queryKey: ['registrations', 'mine'],
+    queryFn: () => apiGet<MyRegistration[]>('registrations/mine'),
+  });
+}
+
+/** Organizer's list, searched and paged by the server. */
+export function useRegistrants(conferenceId: string, { search, page }: { search: string; page: number }) {
+  const query = new URLSearchParams({ page: String(page), ...(search && { search }) });
+  return useQuery({
+    queryKey: ['conferences', conferenceId, 'registrations', search, page],
+    queryFn: () => apiGet<Page<Registrant>>(`conferences/${conferenceId}/registrations?${query}`),
+    placeholderData: keepPreviousData,
+  });
+}
 
 function registrationQueryKey(registrationId: string) {
   return ['registrations', registrationId];
@@ -38,6 +56,7 @@ export function useRegister(conferenceId: string) {
       apiPost<Registration>(`conferences/${conferenceId}/registrations`, { categoryId }),
     onSuccess: (registration) => {
       queryClient.setQueryData(registrationQueryKey(registration.id), registration);
+      void queryClient.invalidateQueries({ queryKey: ['registrations', 'mine'] });
     },
   });
 }

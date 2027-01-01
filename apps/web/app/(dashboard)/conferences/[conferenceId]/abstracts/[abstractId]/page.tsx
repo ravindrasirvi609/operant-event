@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { use } from 'react';
 
+import { AbstractContent } from '@/components/abstracts/abstract-content';
 import { AbstractStatusBadge } from '@/components/abstracts/abstract-status-badge';
 import { ForceSubmitButton } from '@/components/abstracts/force-submit-button';
 import { Button } from '@/components/ui/button';
@@ -128,6 +129,11 @@ export default function OrganizerAbstractDetailPage({
                 </div>
               </dl>
             </section>
+
+            <AbstractContent
+              content={a}
+              filesPath={`conferences/${conferenceId}/abstracts/${a.id}/files`}
+            />
 
             {/* Reviews */}
             <section className="rounded-xl border bg-card p-5 shadow-sm">

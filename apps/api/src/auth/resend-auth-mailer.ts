@@ -164,6 +164,34 @@ export class ResendAuthMailer implements AuthMailer {
     );
   }
 
+  sendMembershipInvitation(
+    recipient: AuthMailerRecipient,
+    details: AuthInvitationDetails,
+    invitationId: string,
+  ): Promise<void> {
+    const url = `${this.frontendUrl}/invitations`;
+    const name = escapeHtml(recipient.firstName);
+    const organizationName = escapeHtml(details.organizationName);
+    const roleName = escapeHtml(details.roleName);
+
+    return this.dispatch(
+      recipient,
+      'membership-invitation',
+      invitationId,
+      `You're invited to join ${details.organizationName} | Operant Event`,
+      emailLayout(`
+        <h1 style="font-size:24px;line-height:1.3;margin:0 0 20px;">You're invited to join ${organizationName}</h1>
+        <p style="font-size:15px;line-height:1.7;">Hello ${name},</p>
+        <p style="font-size:15px;line-height:1.7;"><strong>${organizationName}</strong> invited you to join them on Operant Event as <strong>${roleName}</strong>.</p>
+        <p style="font-size:15px;line-height:1.7;">Sign in with your existing account to accept or decline.</p>
+        ${this.button(url, 'View invitation')}
+        <p style="font-size:13px;line-height:1.7;color:#6b7280;">If the button does not work, copy and paste this link into your browser:</p>
+        <p style="font-size:13px;overflow-wrap:anywhere;"><a href="${url}">${url}</a></p>
+      `),
+      `Hello ${recipient.firstName},\n\n${details.organizationName} invited you to join them on Operant Event as ${details.roleName}.\n\nSign in with your existing account to accept or decline:\n${url}\n\nThe Operant Event Team`,
+    );
+  }
+
   private button(url: string, label: string): string {
     return `<table role="presentation" cellspacing="0" cellpadding="0" style="margin:24px 0;">
       <tr><td bgcolor="#172554" style="border-radius:7px;text-align:center;">

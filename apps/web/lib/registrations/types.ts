@@ -39,6 +39,19 @@ export interface Registration {
   registeredAt: string;
 }
 
+/** Lists leave out the check-in QR code. */
+type ListedRegistration = Omit<Registration, 'qrCode'> & {
+  registrationType: { name: string; category: { name: string } };
+};
+
+export type MyRegistration = ListedRegistration & {
+  conference: { id: string; name: string; startDate: string };
+};
+
+export type Registrant = ListedRegistration & {
+  user: { id: string; firstName: string; lastName: string; email: string };
+};
+
 export interface OrderItem {
   id: string;
   orderId: string;

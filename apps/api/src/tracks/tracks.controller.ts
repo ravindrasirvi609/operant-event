@@ -17,6 +17,7 @@ import { PermissionsGuard } from '../common/guards/permissions.guard';
 import { RequirePermissions } from '../common/decorators/require-permissions.decorator';
 import { CurrentOrganizationId } from '../common/decorators/current-organization.decorator';
 import { PERMISSIONS } from '../common/permissions/permissions.catalogue';
+import { AllowTrackScope } from '../common/decorators/role-scope.decorator';
 
 @Controller('conferences/:conferenceId/tracks-for-submission')
 @UseGuards(JwtAuthGuard)
@@ -35,6 +36,7 @@ export class SubmissionTracksController {
 export class TracksController {
   constructor(private readonly tracksService: TracksService) {}
 
+  @AllowTrackScope()
   @RequirePermissions(PERMISSIONS.CONFERENCE_READ)
   @Get()
   findAll(

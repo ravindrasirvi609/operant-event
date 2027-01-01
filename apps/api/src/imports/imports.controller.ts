@@ -19,6 +19,7 @@ import {
 } from '../common/decorators/current-user.decorator';
 import { CurrentOrganizationId } from '../common/decorators/current-organization.decorator';
 import { PERMISSIONS } from '../common/permissions/permissions.catalogue';
+import { ScopeTarget } from '../common/decorators/role-scope.decorator';
 
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 @RequirePermissions(PERMISSIONS.IMPORT_MANAGE)
@@ -43,6 +44,7 @@ export class ImportsController {
     );
   }
 
+  @ScopeTarget('importJob', 'id')
   @Get('imports/:id')
   findById(
     @CurrentOrganizationId() organizationId: string,

@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiGet, apiPost } from '@/lib/api/client';
+import type { AbstractContentData } from '@/lib/abstracts/types';
 import type { ReviewAssignmentProjection, ReviewRecommendation } from '@/lib/reviewers/types';
 
 const MY_REVIEWS_QUERY_KEY = ['review-assignments', 'mine'];
@@ -19,6 +20,14 @@ export function useMyReviewAssignment(assignmentId: string) {
     queryKey: MY_REVIEWS_QUERY_KEY,
     queryFn: () => apiGet<ReviewAssignmentProjection[]>('review-assignments/mine'),
     select: (assignments) => assignments.find((assignment) => assignment.id === assignmentId),
+  });
+}
+
+/** The submitted abstract behind one of the reviewer's own assignments. */
+export function useMyReviewAbstract(assignmentId: string) {
+  return useQuery({
+    queryKey: ['review-assignments', assignmentId, 'abstract'],
+    queryFn: () => apiGet<AbstractContentData>(`review-assignments/${assignmentId}/abstract`),
   });
 }
 

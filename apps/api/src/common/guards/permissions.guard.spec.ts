@@ -61,6 +61,7 @@ function activeMembershipWithPermissions(
     organization: { status: 'ACTIVE' },
     roles: [
       {
+        scopes: [],
         role: {
           permissions: permissions.map((permission) => ({ permission })),
         },

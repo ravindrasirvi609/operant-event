@@ -10,6 +10,8 @@ export interface Organization {
   contactPhone: string | null;
   website: string | null;
   logoFileId: string | null;
+  /** "#rrggbb" */
+  brandColor: string | null;
 }
 
 /** Shape returned only by GET /organizations (Super Admin's all-organizations list). */
@@ -26,6 +28,21 @@ export interface Role {
   name: string;
   description: string | null;
   isSystem: boolean;
+  /** The narrowest place this role can be limited to. */
+  limit: 'NONE' | 'EVENT' | 'TRACK';
+}
+
+/** A role of a member. Without scopes it counts in the whole organization. */
+export interface MemberRole {
+  role: Omit<Role, 'limit'>;
+  scopes: { conference: { id: string; name: string }; track: { id: string; name: string } | null }[];
+}
+
+/** One role to give someone: everywhere, in one event, or in one track of it. */
+export interface RoleGrant {
+  roleId: string;
+  conferenceId?: string;
+  trackId?: string;
 }
 
 export interface OrganizationMember {
@@ -43,7 +60,7 @@ export interface OrganizationMember {
     status: string;
     createdAt: string;
   };
-  roles: { role: Role }[];
+  roles: MemberRole[];
 }
 
 export interface AuthSession {
@@ -52,4 +69,12 @@ export interface AuthSession {
   ipAddress: string | null;
   createdAt: string;
   expiresAt: string;
+}
+
+/** A pending membership, as the invited person sees it. */
+export interface Invitation {
+  id: string;
+  invitedAt: string;
+  organization: { id: string; name: string };
+  roles: string[];
 }

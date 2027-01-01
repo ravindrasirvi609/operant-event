@@ -1,14 +1,16 @@
 'use client';
 
 import { use, useState } from 'react';
+import { AbstractContent } from '@/components/abstracts/abstract-content';
 import { ReviewerAssignmentCard } from '@/components/reviewers/reviewer-assignment-card';
 import { ReviewScoreForm } from '@/components/reviewers/review-score-form';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { AsyncBoundary } from '@/components/query/async-boundary';
-import { useDeclareConflict, useDeclineAssignment, useMyReviewAssignment, useSubmitReview } from '@/hooks/use-my-reviews';
+import { useDeclareConflict, useDeclineAssignment, useMyReviewAbstract, useMyReviewAssignment, useSubmitReview } from '@/hooks/use-my-reviews';
 
 const REVIEWABLE_STATUSES = new Set(['PENDING', 'IN_PROGRESS', 'OVERDUE']);
+const CLOSED_STATUSES = new Set(['DECLINED', 'CANCELLED']);
 const DECIDABLE_STATUSES = new Set(['PENDING', 'IN_PROGRESS']);
 
 export default function MyReviewAssignmentPage({ params }: { params: Promise<{ assignmentId: string }> }) {
@@ -35,6 +37,7 @@ export default function MyReviewAssignmentPage({ params }: { params: Promise<{ a
         return (
           <div className="max-w-2xl space-y-6">
             <ReviewerAssignmentCard assignment={a} />
+            {CLOSED_STATUSES.has(a.status) ? null : <SubmittedAbstract assignmentId={assignmentId} />}
 
             {canDecide ? (
               <div className="flex gap-2">
@@ -96,6 +99,14 @@ export default function MyReviewAssignmentPage({ params }: { params: Promise<{ a
           </div>
         );
       }}
+    </AsyncBoundary>
+  );
+}
+
+function SubmittedAbstract({ assignmentId }: { assignmentId: string }) {
+  return (
+    <AsyncBoundary query={useMyReviewAbstract(assignmentId)}>
+      {(content) => <AbstractContent content={content} filesPath={`review-assignments/${assignmentId}/abstract/files`} />}
     </AsyncBoundary>
   );
 }
