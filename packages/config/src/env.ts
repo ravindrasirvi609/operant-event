@@ -7,6 +7,21 @@ import { z } from 'zod';
 const EXAMPLE_JWT_ACCESS_SECRET = 'dev-access-secret-change-me-0123456789abcdef';
 const EXAMPLE_JWT_REFRESH_SECRET = 'dev-refresh-secret-change-me-0123456789abcdef';
 
+// The names of Cloudflare's own settings; R2 is used once all four are set.
+const R2_KEYS = [
+  'CLOUDFLARE_ACCOUNT_ID',
+  'CLOUDFLARE_R2_ACCESS_KEY_ID',
+  'CLOUDFLARE_R2_SECRET_ACCESS_KEY',
+  'CLOUDFLARE_R2_BUCKET_NAME',
+] as const;
+
+/** `NAME=` in an .env file means "not set". */
+const optionalText = z
+  .string()
+  .trim()
+  .transform((value) => value || undefined)
+  .optional();
+
 const envSchema = z
   .object({
     NODE_ENV: z
@@ -33,6 +48,12 @@ const envSchema = z
     // since a generated file written by one process is read back by the
     // other (e.g. an import's source file, an export's result file).
     UPLOADS_DIR: z.string().default('./uploads'),
+    // Shared by apps/api and apps/worker, which must use the same bucket.
+    // Without these, files go to UPLOADS_DIR.
+    CLOUDFLARE_ACCOUNT_ID: optionalText,
+    CLOUDFLARE_R2_ACCESS_KEY_ID: optionalText,
+    CLOUDFLARE_R2_SECRET_ACCESS_KEY: optionalText,
+    CLOUDFLARE_R2_BUCKET_NAME: optionalText,
     // Optional: shared by apps/api (auth verification/reset emails, via
     // ResendAuthMailer) and apps/worker (queued notification emails). Absent
     // in either process, that process's mailer falls back to a console-log
@@ -42,6 +63,19 @@ const envSchema = z
     // apps/api only: base URL used to build links in auth emails
     // (verify-email, password-reset/confirm) that point at apps/web.
     FRONTEND_URL: z.string().url().default('http://localhost:3000'),
+  })
+  .superRefine((data, ctx) => {
+    // Half a configuration would quietly leave files on the local disk.
+    const missing = R2_KEYS.filter((key) => !data[key]);
+    if (missing.length < R2_KEYS.length) {
+      for (const key of missing) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [key],
+          message: 'Required when the other Cloudflare R2 settings are set.',
+        });
+      }
+    }
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV !== 'production') return;
