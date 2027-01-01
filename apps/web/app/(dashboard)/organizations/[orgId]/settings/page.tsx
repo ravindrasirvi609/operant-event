@@ -2,6 +2,7 @@
 'use client';
 
 import { use, useState } from 'react';
+import { BrandingForm } from '@/components/organizations/branding-form';
 import { OrganizationForm, organizationToFormValues, type OrganizationFormValues } from '@/components/organizations/organization-form';
 import { AsyncBoundary } from '@/components/query/async-boundary';
 import { useCurrentUser } from '@/hooks/use-current-user';
@@ -103,6 +104,9 @@ export default function OrganizationSettingsPage({
           {saveError}
         </p>
       ) : null}
+
+      <h2 className="border-t pt-6 text-lg font-semibold">Branding</h2>
+      <BrandingForm organization={organization} />
     </div>
   );
 }

@@ -31,6 +31,7 @@ import { CertificatesModule } from './certificates/certificates.module';
 import { SponsorsModule } from './sponsors/sponsors.module';
 import { ExhibitorsModule } from './exhibitors/exhibitors.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { PublicEventsModule } from './public-events/public-events.module';
 import { ReportsModule } from './reports/reports.module';
 import { ExportsModule } from './exports/exports.module';
 import { ImportsModule } from './imports/imports.module';
@@ -77,6 +78,7 @@ import { ImportsModule } from './imports/imports.module';
     SponsorsModule,
     ExhibitorsModule,
     NotificationsModule,
+    PublicEventsModule,
     ReportsModule,
     ExportsModule,
     ImportsModule,

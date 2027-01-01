@@ -1,4 +1,4 @@
-const PUBLIC_PATHS = ['/verify-email', '/password-reset', '/verify'];
+const PUBLIC_PATHS = ['/verify-email', '/password-reset', '/verify', '/events'];
 /**
  * Suffix-matched, not prefix-matched: `/conferences/:id/program/view` must
  * be public, but `/conferences/:id` and every other dashboard sub-path
@@ -6,7 +6,7 @@ const PUBLIC_PATHS = ['/verify-email', '/password-reset', '/verify'];
  * `/conferences` prefix would open the entire organizer dashboard shell
  * to unauthenticated visitors.
  */
-const PUBLIC_PATH_PATTERNS = [/^\/conferences\/[^/]+\/program\/view$/];
+const PUBLIC_PATH_PATTERNS = [/^\/conferences\/[^/]+\/(program|sponsors)\/view$/];
 const REDIRECT_IF_AUTHENTICATED_PATHS = ['/login', '/register'];
 
 export type RouteAccessDecision = { action: 'next' } | { action: 'redirect'; to: string };

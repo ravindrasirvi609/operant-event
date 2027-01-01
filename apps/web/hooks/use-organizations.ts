@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiGet, apiPatch } from '@/lib/api/client';
+import { uploadFileToOrganization } from '@/lib/api/upload-file';
 import type { Organization, OrganizationStatus, OrganizationWithMemberCount } from '@/lib/organizations/types';
 
 const ORGANIZATIONS_QUERY_KEY = ['organizations', 'me'];
@@ -52,6 +53,20 @@ export function useUpdateOrganization(organizationId: string) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ORGANIZATIONS_QUERY_KEY });
     },
+  });
+}
+
+export function useSaveBranding(organizationId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { logo: File | null; brandColor: string | null; removeLogo?: boolean }) => {
+      const logoFileId = input.logo ? await uploadFileToOrganization(input.logo) : undefined;
+      await apiPatch(`organizations/${organizationId}`, {
+        brandColor: input.brandColor,
+        logoFileId: input.removeLogo ? null : logoFileId,
+      });
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ORGANIZATIONS_QUERY_KEY }),
   });
 }
 

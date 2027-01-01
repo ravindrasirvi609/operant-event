@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { use, useState } from 'react';
 import { ConferenceForm, conferenceToFormValues, type ConferenceFormValues } from '@/components/conferences/conference-form';
 import { ConferenceStatusBadge } from '@/components/conferences/conference-status-badge';
@@ -7,7 +8,7 @@ import { PublishConferenceButton } from '@/components/conferences/publish-confer
 import { AsyncBoundary } from '@/components/query/async-boundary';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useChangeConferenceStatus, useConference, useUpdateConference } from '@/hooks/use-conferences';
-import { useMyPermissions } from '@/hooks/use-organizations';
+import { useMyPermissions, useOrganization } from '@/hooks/use-organizations';
 import { CONFERENCE_STATUSES, type ConferenceStatus } from '@/lib/conferences/types';
 import { ApiError } from '@/lib/api/backend';
 import { hasPermission, PERMISSIONS } from '@/lib/api/permissions';
@@ -28,6 +29,7 @@ export default function ConferenceOverviewPage({ params }: { params: Promise<{ c
   const [saved, setSaved] = useState(false);
   const organizationId = conferenceQuery.data?.organizationId ?? '';
   const permissionsQuery = useMyPermissions(organizationId);
+  const organization = useOrganization(organizationId).data;
   const canUpdate = hasPermission(permissionsQuery.data ?? [], PERMISSIONS.CONFERENCE_UPDATE);
 
   async function handleSave(values: ConferenceFormValues) {
@@ -49,6 +51,12 @@ export default function ConferenceOverviewPage({ params }: { params: Promise<{ c
             <ConferenceStatusBadge status={conference.status} />
             <PublishConferenceButton conferenceId={conferenceId} status={conference.status} />
           </div>
+
+          {organization && !['DRAFT', 'ARCHIVED'].includes(conference.status) ? (
+            <Link href={`/events/${organization.slug}/${conference.slug}`} className="text-sm underline">
+              Open the public page
+            </Link>
+          ) : null}
 
           {canUpdate ? (
             <>

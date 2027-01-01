@@ -7,10 +7,9 @@ import {
 import {
   hasFreeSeat,
   nextBusinessNumber,
-  type ConferenceSetting,
-  type ConferenceStatus,
   type Prisma,
 } from '@operant-event/database';
+import { registrationClosedReason } from '../public-events/public-conference';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { PAGE_SIZE, pageWindow } from '../common/pagination/page';
 import type { ListRegistrationsDto } from './dto/list-registrations.dto';
@@ -20,12 +19,6 @@ const TYPE_NAMES = {
   select: { name: true, category: { select: { name: true } } },
 } as const;
 const NON_ACTIVE_STATUSES = ['CANCELLED', 'REFUNDED'] as const;
-const REGISTRABLE_STATUSES: ConferenceStatus[] = [
-  'OPEN',
-  'REVIEW',
-  'REGISTRATION',
-  'ONGOING',
-];
 
 @Injectable()
 export class RegistrationsService {
@@ -149,30 +142,12 @@ export class RegistrationsService {
     });
   }
 
-  private assertRegistrationOpen(conference: {
-    status: ConferenceStatus;
-    organization: { status: string };
-    settings: Pick<
-      ConferenceSetting,
-      'registrationEnabled' | 'registrationStartDate' | 'registrationEndDate'
-    > | null;
-  }): void {
-    const { settings } = conference;
-    if (
-      conference.organization.status !== 'ACTIVE' ||
-      !REGISTRABLE_STATUSES.includes(conference.status) ||
-      !settings?.registrationEnabled
-    ) {
-      throw new BadRequestException(
-        'Registration is not open for this conference.',
-      );
-    }
-    const now = new Date();
-    if (settings.registrationStartDate && now < settings.registrationStartDate) {
-      throw new BadRequestException('Registration has not opened yet.');
-    }
-    if (settings.registrationEndDate && now > settings.registrationEndDate) {
-      throw new BadRequestException('Registration has closed.');
+  private assertRegistrationOpen(
+    conference: Parameters<typeof registrationClosedReason>[0],
+  ): void {
+    const reason = registrationClosedReason(conference, new Date());
+    if (reason) {
+      throw new BadRequestException(reason);
     }
   }
 

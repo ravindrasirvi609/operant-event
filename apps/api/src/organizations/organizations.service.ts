@@ -184,6 +184,9 @@ export class OrganizationsService {
   }
 
   async update(organizationId: string, dto: UpdateOrganizationDto) {
+    if (dto.logoFileId) {
+      await this.assertOwnImage(organizationId, dto.logoFileId);
+    }
     return this.prisma.organization.update({
       where: { id: organizationId },
       data: {
@@ -196,8 +199,31 @@ export class OrganizationsService {
         }),
         ...(dto.website !== undefined && { website: dto.website }),
         ...(dto.logoFileId !== undefined && { logoFileId: dto.logoFileId }),
+        ...(dto.brandColor !== undefined && {
+          brandColor: dto.brandColor?.toLowerCase() ?? null,
+        }),
       },
     });
+  }
+
+  /** The logo is shown to everyone, so it has to be a picture of their own. */
+  private async assertOwnImage(
+    organizationId: string,
+    fileId: string,
+  ): Promise<void> {
+    const file = await this.prisma.file.findFirst({
+      where: {
+        id: fileId,
+        organizationId,
+        mimeType: { in: ['image/png', 'image/jpeg', 'image/webp'] },
+      },
+      select: { id: true },
+    });
+    if (!file) {
+      throw new BadRequestException(
+        'The logo must be a PNG, JPG or WebP image uploaded here.',
+      );
+    }
   }
 
   /**

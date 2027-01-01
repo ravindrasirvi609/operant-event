@@ -10,6 +10,8 @@ export interface Organization {
   contactPhone: string | null;
   website: string | null;
   logoFileId: string | null;
+  /** "#rrggbb" */
+  brandColor: string | null;
 }
 
 /** Shape returned only by GET /organizations (Super Admin's all-organizations list). */

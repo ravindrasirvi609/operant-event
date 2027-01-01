@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { PUBLIC_CONFERENCE } from '../public-events/public-conference';
 import { PrismaService } from '../common/prisma/prisma.service';
 import type { CreateSponsorDto } from './dto/create-sponsor.dto';
 import type { UpdateSponsorDto } from './dto/update-sponsor.dto';
@@ -105,7 +106,7 @@ export class SponsorsService {
     const conference = await this.prisma.conference.findFirst({
       where: {
         id: conferenceId,
-        status: 'OPEN',
+        ...PUBLIC_CONFERENCE,
       },
       select: {
         id: true,
@@ -151,9 +152,7 @@ export class SponsorsService {
       where: {
         conferenceId,
         logoFileId: fileId,
-        conference: {
-          status: 'OPEN',
-        },
+        conference: PUBLIC_CONFERENCE,
       },
       select: {
         conference: {
