@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import * as bcrypt from 'bcrypt';
 import { PrismaClient } from '@operant-event/database';
 import { PrismaPg } from '@prisma/adapter-pg';
