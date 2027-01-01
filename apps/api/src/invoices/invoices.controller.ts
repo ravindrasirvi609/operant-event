@@ -9,6 +9,7 @@ import {
 } from '../common/decorators/current-user.decorator';
 import { CurrentOrganizationId } from '../common/decorators/current-organization.decorator';
 import { PERMISSIONS } from '../common/permissions/permissions.catalogue';
+import { ScopeTarget } from '../common/decorators/role-scope.decorator';
 
 @Controller()
 export class InvoicesController {
@@ -27,6 +28,7 @@ export class InvoicesController {
 
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(PERMISSIONS.PAYMENT_MANAGE)
+  @ScopeTarget('order', 'orderId')
   @Get('orders/:orderId/invoice/organizer')
   findForOrganizer(
     @CurrentOrganizationId() organizationId: string,

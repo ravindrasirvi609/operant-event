@@ -112,9 +112,30 @@ model MembershipRole {
   roleId       String
   membership   OrganizationMembership @relation(fields: [membershipId], references: [id])
   role         Role                   @relation(fields: [roleId], references: [id])
+  /// None means the role counts in the whole organization.
+  scopes       MembershipRoleScope[]
 
   @@id([membershipId, roleId])
   @@map("membership_roles")
+}
+
+/// Limits a member's role to one conference, or to one of its tracks.
+/// Conferences and tracks are Restrict: losing the last scope would silently
+/// widen the role to the whole organization.
+model MembershipRoleScope {
+  id             String           @id @default(cuid())
+  membershipId   String
+  roleId         String
+  conferenceId   String
+  trackId        String?
+  membershipRole MembershipRole   @relation(fields: [membershipId, roleId], references: [membershipId, roleId], onDelete: Cascade)
+  conference     Conference       @relation(fields: [conferenceId], references: [id], onDelete: Restrict)
+  track          ConferenceTrack? @relation(fields: [trackId], references: [id], onDelete: Restrict)
+
+  @@index([membershipId, roleId])
+  @@index([conferenceId])
+  @@index([trackId])
+  @@map("membership_role_scopes")
 }
 
 model Session {
@@ -186,6 +207,7 @@ model Conference {
   checkins               Checkin[]
   formFields             ConferenceFormField[]
   settings               ConferenceSetting?
+  roleScopes             MembershipRoleScope[]
   tracks                 ConferenceTrack[]
   organization           Organization           @relation(fields: [organizationId], references: [id])
   exhibitors             Exhibitor[]
@@ -243,6 +265,7 @@ model ConferenceTrack {
   abstracts    Abstract[]
   conference   Conference       @relation(fields: [conferenceId], references: [id])
   sessions     ProgramSession[]
+  roleScopes   MembershipRoleScope[]
 
   @@index([conferenceId])
   @@map("conference_tracks")

@@ -11,7 +11,9 @@ import {
 } from '../common/decorators/current-user.decorator';
 import { CurrentOrganizationId } from '../common/decorators/current-organization.decorator';
 import { PERMISSIONS } from '../common/permissions/permissions.catalogue';
+import { ScopeTarget } from '../common/decorators/role-scope.decorator';
 
+@ScopeTarget('abstract', 'abstractId')
 @Controller('abstracts/:abstractId')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 @RequirePermissions(PERMISSIONS.DECISION_RECORD)

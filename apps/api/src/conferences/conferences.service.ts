@@ -115,10 +115,12 @@ export class ConferencesService {
    */
   async findAll(
     organizationId: string,
+    conferenceIds?: string[],
   ) {
     return this.prisma.conference.findMany({
       where: {
         organizationId,
+        id: conferenceIds && { in: conferenceIds },
       },
 
       orderBy: {

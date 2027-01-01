@@ -17,6 +17,7 @@ import { PermissionsGuard } from '../common/guards/permissions.guard';
 import { RequirePermissions } from '../common/decorators/require-permissions.decorator';
 import { CurrentOrganizationId } from '../common/decorators/current-organization.decorator';
 import { PERMISSIONS } from '../common/permissions/permissions.catalogue';
+import { ScopeTarget } from '../common/decorators/role-scope.decorator';
 
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 @RequirePermissions(PERMISSIONS.EXHIBITOR_MANAGE)
@@ -41,6 +42,7 @@ export class ExhibitorsController {
     return this.exhibitorsService.findAll(organizationId, conferenceId);
   }
 
+  @ScopeTarget('exhibitor', 'id')
   @Patch('exhibitors/:id')
   update(
     @CurrentOrganizationId() organizationId: string,
@@ -50,6 +52,7 @@ export class ExhibitorsController {
     return this.exhibitorsService.update(organizationId, exhibitorId, dto);
   }
 
+  @ScopeTarget('exhibitor', 'id')
   @Post('exhibitors/:id/staff')
   addStaff(
     @CurrentOrganizationId() organizationId: string,
@@ -59,6 +62,7 @@ export class ExhibitorsController {
     return this.exhibitorsService.addStaff(organizationId, exhibitorId, dto);
   }
 
+  @ScopeTarget('exhibitorStaff', 'staffId')
   @Delete('exhibitor-staff/:staffId')
   removeStaff(
     @CurrentOrganizationId() organizationId: string,

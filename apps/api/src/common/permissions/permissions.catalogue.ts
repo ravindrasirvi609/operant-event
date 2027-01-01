@@ -28,6 +28,16 @@ export const PERMISSIONS = {
 
 export type PermissionKey = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
 
+/** All that a role limited to one track can do: work on its abstracts. */
+export const TRACK_PERMISSIONS: ReadonlySet<string> = new Set<PermissionKey>([
+  PERMISSIONS.CONFERENCE_READ,
+  PERMISSIONS.ABSTRACT_READ,
+  PERMISSIONS.ABSTRACT_OVERRIDE_DEADLINE,
+  PERMISSIONS.REVIEWER_MANAGE,
+  PERMISSIONS.REVIEW_ASSIGNMENT_MANAGE,
+  PERMISSIONS.DECISION_RECORD,
+]);
+
 /** Seed data: every (module, action) pair the platform recognizes so far. Extend as later phases add modules. */
 export const PERMISSION_CATALOGUE: Array<{ module: string; action: string }> = [
   { module: 'organization', action: 'update' },

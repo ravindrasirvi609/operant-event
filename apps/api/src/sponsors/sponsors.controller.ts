@@ -43,17 +43,19 @@ export class SponsorsController {
   @Patch(':id')
   update(
     @CurrentOrganizationId() organizationId: string,
+    @Param('conferenceId') conferenceId: string,
     @Param('id') sponsorId: string,
     @Body() dto: UpdateSponsorDto,
   ) {
-    return this.sponsorsService.update(organizationId, sponsorId, dto);
+    return this.sponsorsService.update(organizationId, conferenceId, sponsorId, dto);
   }
 
   @Delete(':id')
   remove(
     @CurrentOrganizationId() organizationId: string,
+    @Param('conferenceId') conferenceId: string,
     @Param('id') sponsorId: string,
   ) {
-    return this.sponsorsService.remove(organizationId, sponsorId);
+    return this.sponsorsService.remove(organizationId, conferenceId, sponsorId);
   }
 }

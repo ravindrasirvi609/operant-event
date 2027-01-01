@@ -80,6 +80,7 @@ export class AbstractsService {
   async findAllForOrganizer(
     organizationId: string,
     conferenceId: string,
+    trackIds?: string[],
   ) {
     const conference = await this.prisma.conference.findFirst({
       where: {
@@ -93,7 +94,7 @@ export class AbstractsService {
     }
 
     return this.prisma.abstract.findMany({
-      where: { conferenceId },
+      where: { conferenceId, trackId: trackIds && { in: trackIds } },
     });
   }
 

@@ -24,15 +24,18 @@ import {
   type AuthenticatedUser,
 } from '../common/decorators/current-user.decorator';
 
+import { CurrentEffectivePermissions } from '../common/decorators/current-effective-permissions.decorator';
 import { CurrentOrganizationId } from '../common/decorators/current-organization.decorator';
 
 import { PERMISSIONS } from '../common/permissions/permissions.catalogue';
+import { AllowAnyScope, AllowTrackScope, AllowedConferenceIds, ScopeTarget } from '../common/decorators/role-scope.decorator';
 
 
 /**
  * Public/authenticated conference discovery and
  * organization-scoped conference management.
  */
+@ScopeTarget('conference', 'id')
 @Controller('conferences')
 export class ConferencesController {
   constructor(
@@ -88,6 +91,7 @@ export class ConferencesController {
   /**
    * Organization admin conference list.
    */
+  @AllowAnyScope()
   @Get()
   @UseGuards(
     JwtAuthGuard,
@@ -99,16 +103,38 @@ export class ConferencesController {
   findAll(
     @CurrentOrganizationId()
     organizationId: string,
+
+    @AllowedConferenceIds()
+    conferenceIds: string[] | undefined,
   ) {
     return this.conferencesService.findAll(
       organizationId,
+      conferenceIds,
     );
+  }
+
+  /**
+   * What the caller may do in this conference, counting roles limited to it
+   * or to one of its tracks.
+   */
+  @Get(':id/my-permissions')
+  @UseGuards(
+    JwtAuthGuard,
+    PermissionsGuard,
+  )
+  @AllowTrackScope()
+  myPermissions(
+    @CurrentEffectivePermissions()
+    effectivePermissions: Set<string>,
+  ) {
+    return [...effectivePermissions];
   }
 
 
   /**
    * Organization admin conference details.
    */
+  @AllowTrackScope()
   @Get(':id')
   @UseGuards(
     JwtAuthGuard,

@@ -121,6 +121,7 @@ export class ReviewAssignmentsService {
     conferenceId: string,
     reviewersPerAbstract: number = 1,
     dueDate?: Date,
+    trackIds?: string[],
   ) {
     await this.assertConferenceInOrganization(
       organizationId,
@@ -168,6 +169,7 @@ export class ReviewAssignmentsService {
       await this.prisma.abstract.findMany({
         where: {
           conferenceId,
+          trackId: trackIds && { in: trackIds },
           status: {
             notIn: [
               'DRAFT',
@@ -797,11 +799,17 @@ export class ReviewAssignmentsService {
   async dashboard(
     organizationId: string,
     conferenceId: string,
+    trackIds?: string[],
   ): Promise<DashboardCounts> {
     await this.assertConferenceInOrganization(
       organizationId,
       conferenceId,
     );
+
+    const where = {
+      conferenceId,
+      abstract: trackIds && { trackId: { in: trackIds } },
+    };
 
     const [
       assigned,
@@ -809,21 +817,19 @@ export class ReviewAssignmentsService {
       overdue,
     ] = await Promise.all([
       this.prisma.reviewAssignment.count({
-        where: {
-          conferenceId,
-        },
+        where,
       }),
 
       this.prisma.reviewAssignment.count({
         where: {
-          conferenceId,
+          ...where,
           status: 'COMPLETED',
         },
       }),
 
       this.prisma.reviewAssignment.count({
         where: {
-          conferenceId,
+          ...where,
           status: 'OVERDUE',
         },
       }),

@@ -112,7 +112,7 @@ describe('Organizations', () => {
           email,
           firstName: 'In',
           lastName: 'Vitee',
-          roleIds: [platform.roleIds['Track Chair']],
+          roles: [{ roleId: platform.roleIds['Track Chair'] }],
         }),
       );
     const invitations = async (token: string) =>

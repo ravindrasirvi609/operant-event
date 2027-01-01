@@ -17,6 +17,7 @@ import { PermissionsGuard } from '../common/guards/permissions.guard';
 import { RequirePermissions } from '../common/decorators/require-permissions.decorator';
 import { CurrentOrganizationId } from '../common/decorators/current-organization.decorator';
 import { PERMISSIONS } from '../common/permissions/permissions.catalogue';
+import { ScopeTarget } from '../common/decorators/role-scope.decorator';
 
 @Controller()
 export class SessionsController {
@@ -54,6 +55,7 @@ export class SessionsController {
 
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(PERMISSIONS.PROGRAM_MANAGE)
+  @ScopeTarget('session', 'id')
   @Get('sessions/:id')
   findOneForOrganizer(
     @CurrentOrganizationId() organizationId: string,
@@ -64,6 +66,7 @@ export class SessionsController {
 
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(PERMISSIONS.PROGRAM_MANAGE)
+  @ScopeTarget('session', 'id')
   @Patch('sessions/:id')
   update(
     @CurrentOrganizationId() organizationId: string,
@@ -75,6 +78,7 @@ export class SessionsController {
 
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(PERMISSIONS.PROGRAM_MANAGE)
+  @ScopeTarget('session', 'id')
   @Post('sessions/:id/publish')
   publish(
     @CurrentOrganizationId() organizationId: string,
@@ -85,6 +89,7 @@ export class SessionsController {
 
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(PERMISSIONS.PROGRAM_MANAGE)
+  @ScopeTarget('session', 'id')
   @Put('sessions/:id/speakers')
   assignSpeakers(
     @CurrentOrganizationId() organizationId: string,

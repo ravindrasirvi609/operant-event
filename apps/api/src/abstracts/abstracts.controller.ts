@@ -24,6 +24,7 @@ import {
 } from '../common/decorators/current-user.decorator';
 import { CurrentOrganizationId } from '../common/decorators/current-organization.decorator';
 import { PERMISSIONS } from '../common/permissions/permissions.catalogue';
+import { AllowTrackScope, AllowedTrackIds, ScopeTarget } from '../common/decorators/role-scope.decorator';
 
 // Author-facing: any authenticated user acting on their own submissions.
 // There is no organization context here — an author is not necessarily a
@@ -101,19 +102,23 @@ export class AbstractsController {
   // Organizer-facing: requires organization membership + permissions.
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(PERMISSIONS.ABSTRACT_READ)
+  @AllowTrackScope()
   @Get('conferences/:conferenceId/abstracts')
   findAllForOrganizer(
     @CurrentOrganizationId() organizationId: string,
     @Param('conferenceId') conferenceId: string,
+    @AllowedTrackIds() trackIds: string[] | undefined,
   ) {
     return this.abstractsService.findAllForOrganizer(
       organizationId,
       conferenceId,
+      trackIds,
     );
   }
 
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(PERMISSIONS.ABSTRACT_READ)
+  @ScopeTarget('abstract', 'id')
   @Get('conferences/:conferenceId/abstracts/:id')
   findContentForOrganizer(
     @CurrentOrganizationId() organizationId: string,
@@ -129,6 +134,7 @@ export class AbstractsController {
 
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(PERMISSIONS.ABSTRACT_READ)
+  @ScopeTarget('abstract', 'id')
   @Get('conferences/:conferenceId/abstracts/:id/files/:fieldKey')
   async downloadForOrganizer(
     @CurrentOrganizationId() organizationId: string,
@@ -179,6 +185,7 @@ export class AbstractsController {
 
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(PERMISSIONS.ABSTRACT_OVERRIDE_DEADLINE)
+  @ScopeTarget('abstract', 'id')
   @Post('conferences/:conferenceId/abstracts/:id/force-submit')
   forceSubmit(
     @CurrentOrganizationId() organizationId: string,

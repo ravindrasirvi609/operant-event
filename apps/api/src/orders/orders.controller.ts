@@ -19,6 +19,7 @@ import {
 } from '../common/decorators/current-user.decorator';
 import { CurrentOrganizationId } from '../common/decorators/current-organization.decorator';
 import { PERMISSIONS } from '../common/permissions/permissions.catalogue';
+import { ScopeTarget } from '../common/decorators/role-scope.decorator';
 
 // Registrant-facing: creates an order (and, in GATEWAY mode, a checkout
 // session) for the caller's own registration.
@@ -68,6 +69,7 @@ export class OrderDetailController {
 
   @UseGuards(PermissionsGuard)
   @RequirePermissions(PERMISSIONS.PAYMENT_MANAGE)
+  @ScopeTarget('order', 'orderId')
   @Get('organizer')
   findForOrganizer(
     @CurrentOrganizationId() organizationId: string,

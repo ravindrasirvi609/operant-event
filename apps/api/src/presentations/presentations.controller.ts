@@ -16,6 +16,7 @@ import { PermissionsGuard } from '../common/guards/permissions.guard';
 import { RequirePermissions } from '../common/decorators/require-permissions.decorator';
 import { CurrentOrganizationId } from '../common/decorators/current-organization.decorator';
 import { PERMISSIONS } from '../common/permissions/permissions.catalogue';
+import { ScopeTarget } from '../common/decorators/role-scope.decorator';
 
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 @RequirePermissions(PERMISSIONS.PROGRAM_MANAGE)
@@ -23,6 +24,7 @@ import { PERMISSIONS } from '../common/permissions/permissions.catalogue';
 export class PresentationsController {
   constructor(private readonly presentationsService: PresentationsService) {}
 
+  @ScopeTarget('session', 'sessionId')
   @Post('sessions/:sessionId/presentations')
   assign(
     @CurrentOrganizationId() organizationId: string,
@@ -32,6 +34,7 @@ export class PresentationsController {
     return this.presentationsService.assign(organizationId, sessionId, dto);
   }
 
+  @ScopeTarget('session', 'sessionId')
   @Get('sessions/:sessionId/presentations')
   findAllForSession(
     @CurrentOrganizationId() organizationId: string,
@@ -43,6 +46,7 @@ export class PresentationsController {
     );
   }
 
+  @ScopeTarget('presentation', 'id')
   @Patch('presentations/:id')
   update(
     @CurrentOrganizationId() organizationId: string,
@@ -56,6 +60,7 @@ export class PresentationsController {
     );
   }
 
+  @ScopeTarget('presentation', 'id')
   @Delete('presentations/:id')
   remove(
     @CurrentOrganizationId() organizationId: string,

@@ -28,6 +28,7 @@ import { CurrentOrganizationId } from '../common/decorators/current-organization
 import { PERMISSIONS } from '../common/permissions/permissions.catalogue';
 
 import { FilesService } from '../files/files.service';
+import { ScopeTarget } from '../common/decorators/role-scope.decorator';
 
 @Controller()
 export class PaymentsController {
@@ -73,6 +74,7 @@ export class PaymentsController {
   // Organizer downloads a payment proof belonging to their organization.
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(PERMISSIONS.PAYMENT_MANAGE)
+  @ScopeTarget('order', 'orderId')
   @Get('orders/:orderId/payments/:paymentId/proof')
   async downloadManualPaymentProof(
     @CurrentOrganizationId() organizationId: string,
@@ -107,6 +109,7 @@ export class PaymentsController {
   // Organizer approves a manual payment.
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(PERMISSIONS.PAYMENT_MANAGE)
+  @ScopeTarget('order', 'orderId')
   @Post('orders/:orderId/approve-payment')
   approveManualPayment(
     @CurrentOrganizationId() organizationId: string,
@@ -123,6 +126,7 @@ export class PaymentsController {
   // Organizer rejects a manual payment.
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(PERMISSIONS.PAYMENT_MANAGE)
+  @ScopeTarget('order', 'orderId')
   @Post('orders/:orderId/reject-payment')
   rejectManualPayment(
     @CurrentOrganizationId() organizationId: string,
@@ -141,6 +145,7 @@ export class PaymentsController {
   // Organizer refunds a paid order.
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(PERMISSIONS.PAYMENT_REFUND)
+  @ScopeTarget('order', 'orderId')
   @Post('orders/:orderId/refund')
   refund(
     @CurrentOrganizationId() organizationId: string,

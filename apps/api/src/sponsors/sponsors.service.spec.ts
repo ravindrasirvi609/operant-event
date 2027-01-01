@@ -118,7 +118,7 @@ describe('SponsorsService.update', () => {
     const service = new SponsorsService(prisma);
 
     await expect(
-      service.update('org-1', 'sponsor-x', { name: 'New Name' }),
+      service.update('org-1', 'conf-1', 'sponsor-x', { name: 'New Name' }),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 
@@ -135,7 +135,7 @@ describe('SponsorsService.update', () => {
     });
     const service = new SponsorsService(prisma);
 
-    await service.update('org-1', 'sponsor-1', { paymentStatus: 'PAID' });
+    await service.update('org-1', 'conf-1', 'sponsor-1', { paymentStatus: 'PAID' });
 
     expect(update).toHaveBeenCalledWith({
       where: { id: 'sponsor-1' },
@@ -157,7 +157,7 @@ describe('SponsorsService.remove', () => {
     });
     const service = new SponsorsService(prisma);
 
-    await expect(service.remove('org-1', 'sponsor-x')).rejects.toBeInstanceOf(
+    await expect(service.remove('org-1', 'conf-1', 'sponsor-x')).rejects.toBeInstanceOf(
       NotFoundException,
     );
   });
@@ -175,7 +175,7 @@ describe('SponsorsService.remove', () => {
     });
     const service = new SponsorsService(prisma);
 
-    await service.remove('org-1', 'sponsor-1');
+    await service.remove('org-1', 'conf-1', 'sponsor-1');
 
     expect(deleteFn).toHaveBeenCalledWith({ where: { id: 'sponsor-1' } });
   });

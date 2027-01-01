@@ -30,6 +30,7 @@ import {
 import { CurrentOrganizationId } from '../common/decorators/current-organization.decorator';
 
 import { PERMISSIONS } from '../common/permissions/permissions.catalogue';
+import { AllowTrackScope, AllowedTrackIds, ScopeTarget } from '../common/decorators/role-scope.decorator';
 
 @Controller()
 export class ReviewAssignmentsController {
@@ -48,6 +49,7 @@ export class ReviewAssignmentsController {
   @RequirePermissions(
     PERMISSIONS.REVIEW_ASSIGNMENT_MANAGE,
   )
+  @ScopeTarget('abstract', 'abstractId', 'body')
   @Post(
     'conferences/:conferenceId/review-assignments',
   )
@@ -83,6 +85,7 @@ export class ReviewAssignmentsController {
   @RequirePermissions(
     PERMISSIONS.REVIEW_ASSIGNMENT_MANAGE,
   )
+  @AllowTrackScope()
   @Post(
     'conferences/:conferenceId/review-assignments/auto',
   )
@@ -92,6 +95,8 @@ export class ReviewAssignmentsController {
 
     @Param('conferenceId')
     conferenceId: string,
+    @AllowedTrackIds()
+    trackIds: string[] | undefined,
 
     @Body()
     dto: AutoAssignDto,
@@ -103,6 +108,7 @@ export class ReviewAssignmentsController {
       dto.dueDate
         ? new Date(dto.dueDate)
         : undefined,
+      trackIds,
     );
   }
 
@@ -117,6 +123,7 @@ export class ReviewAssignmentsController {
   @RequirePermissions(
     PERMISSIONS.REVIEW_ASSIGNMENT_MANAGE,
   )
+  @ScopeTarget('reviewAssignment', 'id')
   @Post(
     'review-assignments/:id/reassign',
   )
@@ -151,6 +158,7 @@ export class ReviewAssignmentsController {
   @RequirePermissions(
     PERMISSIONS.ABSTRACT_READ,
   )
+  @AllowTrackScope()
   @Get(
     'conferences/:conferenceId/review-assignments/dashboard',
   )
@@ -160,10 +168,13 @@ export class ReviewAssignmentsController {
 
     @Param('conferenceId')
     conferenceId: string,
+    @AllowedTrackIds()
+    trackIds: string[] | undefined,
   ) {
     return this.reviewAssignmentsService.dashboard(
       organizationId,
       conferenceId,
+      trackIds,
     );
   }
 
@@ -178,6 +189,7 @@ export class ReviewAssignmentsController {
   @RequirePermissions(
     PERMISSIONS.ABSTRACT_READ,
   )
+  @ScopeTarget('abstract', 'abstractId')
   @Get(
     'conferences/:conferenceId/abstracts/:abstractId/reviews',
   )
@@ -209,6 +221,7 @@ export class ReviewAssignmentsController {
   @RequirePermissions(
     PERMISSIONS.REVIEW_ASSIGNMENT_MANAGE,
   )
+  @ScopeTarget('abstract', 'abstractId', 'query')
   @Get(
     'conferences/:conferenceId/reviewers/:reviewerId/conflict-check',
   )

@@ -172,11 +172,13 @@ export class SponsorsService {
 
   async update(
     organizationId: string,
+    conferenceId: string,
     sponsorId: string,
     dto: UpdateSponsorDto,
   ) {
-    await this.assertSponsorInOrganization(
+    await this.assertSponsorInConference(
       organizationId,
+      conferenceId,
       sponsorId,
     );
 
@@ -216,10 +218,12 @@ export class SponsorsService {
 
   async remove(
     organizationId: string,
+    conferenceId: string,
     sponsorId: string,
   ): Promise<void> {
-    await this.assertSponsorInOrganization(
+    await this.assertSponsorInConference(
       organizationId,
+      conferenceId,
       sponsorId,
     );
 
@@ -241,13 +245,15 @@ export class SponsorsService {
     }
   }
 
-  private async assertSponsorInOrganization(
+  private async assertSponsorInConference(
     organizationId: string,
+    conferenceId: string,
     sponsorId: string,
   ) {
     const sponsor = await this.prisma.sponsor.findFirst({
       where: {
         id: sponsorId,
+        conferenceId,
         conference: { organizationId },
       },
     });

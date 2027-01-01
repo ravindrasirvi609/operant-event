@@ -22,15 +22,18 @@ export interface Member {
   token: string;
 }
 
-export interface Tenant {
-  organizationId: string;
+export interface TestEvent {
   conferenceId: string;
   trackId: string;
   sessionId: string;
   speakerId: string;
-  reviewerId: string;
   categoryId: string;
   registrationTypeId: string;
+}
+
+export interface Tenant extends TestEvent {
+  organizationId: string;
+  reviewerId: string;
   owner: Member;
   admin: Member;
   chair: Member;
@@ -92,7 +95,7 @@ export class TestPlatform {
 
   /** One API call, optionally as a user and within an organization. */
   call(
-    method: 'get' | 'post' | 'put' | 'patch',
+    method: 'get' | 'post' | 'put' | 'patch' | 'delete',
     path: string,
     options: { token?: string; organizationId?: string; body?: object } = {},
   ) {
@@ -158,16 +161,37 @@ export class TestPlatform {
       this.createMember(organizationId, 'Organization Admin'),
       this.createMember(organizationId, 'Track Chair'),
     ]);
+    const event = await this.createEvent(organizationId, owner.userId, name);
+    const reviewer = await this.prisma.reviewer.create({
+      data: { organizationId, userId: chair.userId },
+    });
+    return {
+      ...event,
+      organizationId,
+      reviewerId: reviewer.id,
+      owner,
+      admin,
+      chair,
+    };
+  }
+
+  /** An open conference with one track, session, speaker and price. */
+  async createEvent(
+    organizationId: string,
+    createdBy: string,
+    name: string,
+    slug = 'main',
+  ): Promise<TestEvent> {
     const conference = await this.prisma.conference.create({
       data: {
         organizationId,
         name: `${name} conference`,
-        slug: 'main',
+        slug,
         startDate: daysFromNow(30),
         endDate: daysFromNow(32),
         timezone: 'Asia/Kolkata',
         status: 'OPEN',
-        createdBy: owner.userId,
+        createdBy,
         settings: {
           create: { registrationEnabled: true, abstractEnabled: true },
         },
@@ -189,9 +213,6 @@ export class TestPlatform {
     const speaker = await this.prisma.speaker.create({
       data: { conferenceId, name: `${name} speaker` },
     });
-    const reviewer = await this.prisma.reviewer.create({
-      data: { organizationId, userId: chair.userId },
-    });
     const category = await this.prisma.registrationCategory.create({
       data: {
         conferenceId,
@@ -209,27 +230,22 @@ export class TestPlatform {
       include: { types: true },
     });
     return {
-      organizationId,
       conferenceId,
       trackId: track.id,
       sessionId: session.id,
       speakerId: speaker.id,
-      reviewerId: reviewer.id,
       categoryId: category.id,
       registrationTypeId: category.types[0].id,
-      owner,
-      admin,
-      chair,
     };
   }
 
-  createRegistration(tenant: Tenant, userId: string) {
+  createRegistration(event: TestEvent, userId: string) {
     return this.prisma.registration.create({
       data: {
-        conferenceId: tenant.conferenceId,
+        conferenceId: event.conferenceId,
         registrationNumber: `TEST-${randomUUID()}`,
         userId,
-        registrationTypeId: tenant.registrationTypeId,
+        registrationTypeId: event.registrationTypeId,
         status: 'CONFIRMED',
         totalAmount: '100.00',
         currency: 'INR',
@@ -238,10 +254,15 @@ export class TestPlatform {
     });
   }
 
-  createAbstract(tenant: Tenant, submittedBy: string) {
+  createAbstract(
+    { conferenceId }: TestEvent,
+    submittedBy: string,
+    trackId?: string,
+  ) {
     return this.prisma.abstract.create({
       data: {
-        conferenceId: tenant.conferenceId,
+        conferenceId,
+        trackId,
         title: 'An abstract',
         submissionType: 'ORAL',
         status: 'SUBMITTED',

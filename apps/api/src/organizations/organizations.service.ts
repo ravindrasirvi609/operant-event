@@ -11,10 +11,12 @@ import { PrismaService } from '../common/prisma/prisma.service';
 import { TokenService } from '../common/tokens/token.service';
 import { AUTH_MAILER, type AuthMailer } from '../auth/auth-mailer.interface';
 import { toPermissionKey } from '../common/permissions/permission-resolver';
+import { TRACK_PERMISSIONS } from '../common/permissions/permissions.catalogue';
 import { slugify } from '../common/utils/slugify';
 import type { CreateOrganizationDto } from './dto/create-organization.dto';
 import type { UpdateOrganizationDto } from './dto/update-organization.dto';
 import type { InviteMemberDto } from './dto/invite-member.dto';
+import type { RoleGrantDto } from './dto/role-grant.dto';
 import type { UpdateMembershipDto } from './dto/update-membership.dto';
 
 const WITH_PERMISSIONS = {
@@ -23,6 +25,14 @@ const WITH_PERMISSIONS = {
 
 interface RoleWithPermissions {
   permissions: Array<{ permission: { module: string; action: string } }>;
+}
+
+/** The narrowest place a role can be limited to. */
+type RoleLimit = 'NONE' | 'EVENT' | 'TRACK';
+
+interface RoleScope {
+  conferenceId: string;
+  trackId: string | null;
 }
 
 const OWNER_ROLE_NAME = 'Organization Owner';
@@ -138,15 +148,15 @@ export class OrganizationsService {
     // Send invite after the transaction commits so a mailer failure doesn't
     // roll back the already-created org.
     if (newOwnerCreated && inviteToken) {
-  await this.mailer.sendOrganizationInvitation(
-    { email: dto.ownerEmail, firstName: dto.ownerFirstName },
-    inviteToken,
-    {
-      organizationName: organization.name,
-      roleName: OWNER_ROLE_NAME,
-    },
-  );
-}
+      await this.mailer.sendOrganizationInvitation(
+        { email: dto.ownerEmail, firstName: dto.ownerFirstName },
+        inviteToken,
+        {
+          organizationName: organization.name,
+          roleName: OWNER_ROLE_NAME,
+        },
+      );
+    }
 
     return organization;
   }
@@ -238,10 +248,10 @@ export class OrganizationsService {
     actorPermissions: Set<string>,
     dto: InviteMemberDto,
   ) {
-    const roles = await this.resolveAssignableRoles(
+    const grants = await this.resolveGrants(
       organizationId,
       actorPermissions,
-      dto.roleIds,
+      dto.roles,
     );
 
     const organization = await this.prisma.organization.findUniqueOrThrow({
@@ -282,14 +292,14 @@ export class OrganizationsService {
         organizationId,
         userId: user.id,
         status: 'INVITED',
-        roles: { create: roles.map((role) => ({ roleId: role.id })) },
+        roles: { create: this.toMembershipRoles(grants) },
       },
     });
 
     const recipient = { email: user.email, firstName: user.firstName };
     const details = {
       organizationName: organization.name,
-      roleName: roles.map((role) => role.name).join(', '),
+      roleName: grants.map(({ role }) => role.name).join(', '),
     };
 
     // INVITED means they have never chosen a password, whichever organization
@@ -404,7 +414,9 @@ export class OrganizationsService {
 
       const membership = await tx.organizationMembership.findFirst({
         where: { id: membershipId, organizationId },
-        include: { roles: { include: { role: { include: WITH_PERMISSIONS } } } },
+        include: {
+          roles: { include: { role: { include: WITH_PERMISSIONS } } },
+        },
       });
       if (!membership) {
         throw new NotFoundException('Member not found.');
@@ -421,16 +433,18 @@ export class OrganizationsService {
           data: { status: dto.status },
         });
       }
-      if (dto.roleIds !== undefined) {
-        const roles = await this.resolveAssignableRoles(
+      if (dto.roles !== undefined) {
+        const grants = await this.resolveGrants(
           organizationId,
           actorPermissions,
-          dto.roleIds,
+          dto.roles,
           tx,
         );
-        await tx.membershipRole.deleteMany({ where: { membershipId } });
-        await tx.membershipRole.createMany({
-          data: roles.map((role) => ({ membershipId, roleId: role.id })),
+        await tx.organizationMembership.update({
+          where: { id: membershipId },
+          data: {
+            roles: { deleteMany: {}, create: this.toMembershipRoles(grants) },
+          },
         });
       }
 
@@ -456,22 +470,28 @@ export class OrganizationsService {
     });
   }
 
-  /** Roles must be built-in or belong to this organization, and stay within the caller's own permissions. */
-  private async resolveAssignableRoles(
+  /**
+   * Roles must be built-in or belong to this organization, and stay within the
+   * caller's own permissions. A limit must be one of its conferences or tracks.
+   */
+  private async resolveGrants(
     organizationId: string,
     actorPermissions: Set<string>,
-    roleIds: string[],
-    client: Pick<PrismaService, 'role'> = this.prisma,
+    requested: RoleGrantDto[],
+    client: Pick<
+      PrismaService,
+      'role' | 'conference' | 'conferenceTrack'
+    > = this.prisma,
   ) {
-    const uniqueIds = [...new Set(roleIds)];
+    const roleIds = [...new Set(requested.map(({ roleId }) => roleId))];
     const roles = await client.role.findMany({
       where: {
-        id: { in: uniqueIds },
+        id: { in: roleIds },
         OR: [{ organizationId: null }, { organizationId }],
       },
       include: WITH_PERMISSIONS,
     });
-    if (roles.length !== uniqueIds.length) {
+    if (roles.length !== roleIds.length) {
       throw new BadRequestException(
         'One or more roles do not exist in this organization.',
       );
@@ -481,7 +501,114 @@ export class OrganizationsService {
       roles,
       'You cannot assign a role with more access than your own.',
     );
-    return roles;
+
+    const grants = roles.map((role) => ({
+      role,
+      scopes: this.scopesOf(
+        role,
+        requested.filter(({ roleId }) => roleId === role.id),
+      ),
+    }));
+    await this.assertScopesExist(
+      organizationId,
+      grants.flatMap(({ scopes }) => scopes),
+      client,
+    );
+    return grants;
+  }
+
+  /** No scopes means the whole organization. */
+  private scopesOf(
+    role: RoleWithPermissions & { organizationId: string | null; name: string },
+    grants: RoleGrantDto[],
+  ): RoleScope[] {
+    const scopes = new Map<string, RoleScope>();
+    for (const { conferenceId, trackId } of grants) {
+      if (conferenceId) {
+        const scope = { conferenceId, trackId: trackId ?? null };
+        scopes.set(JSON.stringify(scope), scope);
+      } else if (trackId) {
+        throw new BadRequestException('Choose the event this track is in.');
+      }
+    }
+    if (scopes.size === 0) {
+      return [];
+    }
+
+    if (grants.some(({ conferenceId }) => !conferenceId)) {
+      throw new BadRequestException(
+        `Give the role "${role.name}" for the whole organization or for chosen events, not both.`,
+      );
+    }
+    const limit = this.limitOf(role);
+    if (limit === 'NONE') {
+      throw new BadRequestException(
+        `The role "${role.name}" always covers the whole organization.`,
+      );
+    }
+    const result = [...scopes.values()];
+    if (limit === 'EVENT' && result.some(({ trackId }) => trackId !== null)) {
+      throw new BadRequestException(
+        `The role "${role.name}" covers more than abstracts, so it cannot be limited to a track.`,
+      );
+    }
+    return result;
+  }
+
+  private async assertScopesExist(
+    organizationId: string,
+    scopes: RoleScope[],
+    client: Pick<PrismaService, 'conference' | 'conferenceTrack'>,
+  ): Promise<void> {
+    if (scopes.length === 0) {
+      return;
+    }
+    const conferenceIds = [
+      ...new Set(scopes.map(({ conferenceId }) => conferenceId)),
+    ];
+    const conferences = await client.conference.count({
+      where: { id: { in: conferenceIds }, organizationId },
+    });
+    const trackScopes = scopes.filter(({ trackId }) => trackId !== null);
+    const tracks = await client.conferenceTrack.findMany({
+      where: { id: { in: trackScopes.map(({ trackId }) => trackId!) } },
+      select: { id: true, conferenceId: true },
+    });
+    const conferenceOfTrack = new Map(
+      tracks.map(({ id, conferenceId }) => [id, conferenceId]),
+    );
+    if (
+      conferences !== conferenceIds.length ||
+      trackScopes.some(
+        ({ trackId, conferenceId }) =>
+          conferenceOfTrack.get(trackId!) !== conferenceId,
+      )
+    ) {
+      throw new BadRequestException(
+        'One or more events or tracks do not exist in this organization.',
+      );
+    }
+  }
+
+  private limitOf(
+    role: RoleWithPermissions & { organizationId: string | null; name: string },
+  ): RoleLimit {
+    if (this.isOwnerRole(role)) {
+      return 'NONE';
+    }
+    const onlyAbstracts = role.permissions.every(({ permission }) =>
+      TRACK_PERMISSIONS.has(toPermissionKey(permission)),
+    );
+    return onlyAbstracts ? 'TRACK' : 'EVENT';
+  }
+
+  private toMembershipRoles(
+    grants: Array<{ role: { id: string }; scopes: RoleScope[] }>,
+  ) {
+    return grants.map(({ role, scopes }) => ({
+      roleId: role.id,
+      ...(scopes.length > 0 && { scopes: { create: scopes } }),
+    }));
   }
 
   private assertWithinPermissions(
@@ -521,15 +648,31 @@ export class OrganizationsService {
             createdAt: true,
           },
         },
-        roles: { include: { role: true } },
+        roles: {
+          include: {
+            role: true,
+            scopes: {
+              select: {
+                conference: { select: { id: true, name: true } },
+                track: { select: { id: true, name: true } },
+              },
+            },
+          },
+        },
       },
     });
   }
 
+  /** With the narrowest place each role can be limited to. */
   async listRoles(organizationId: string) {
-    return this.prisma.role.findMany({
+    const roles = await this.prisma.role.findMany({
       where: { OR: [{ organizationId: null }, { organizationId }] },
+      include: WITH_PERMISSIONS,
     });
+    return roles.map(({ permissions, ...role }) => ({
+      ...role,
+      limit: this.limitOf({ ...role, permissions }),
+    }));
   }
 
   /** A password nobody could ever type: PasswordService.compare() will always return false against it. */

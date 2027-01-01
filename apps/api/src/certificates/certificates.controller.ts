@@ -21,6 +21,7 @@ import {
 } from '../common/decorators/current-user.decorator';
 import { CurrentOrganizationId } from '../common/decorators/current-organization.decorator';
 import { PERMISSIONS } from '../common/permissions/permissions.catalogue';
+import { ScopeTarget } from '../common/decorators/role-scope.decorator';
 
 @Controller()
 export class CertificatesController {
@@ -131,6 +132,7 @@ export class CertificatesController {
   // Issue a certificate
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(PERMISSIONS.CERTIFICATE_MANAGE)
+  @ScopeTarget('certificate', 'id')
   @Post('certificates/:id/issue')
   issue(
     @CurrentOrganizationId() organizationId: string,
@@ -145,6 +147,7 @@ export class CertificatesController {
   // Regenerate an issued certificate using the latest uploaded template
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(PERMISSIONS.CERTIFICATE_MANAGE)
+  @ScopeTarget('certificate', 'id')
   @Post('certificates/:id/regenerate-pdf')
   regeneratePdf(
     @CurrentOrganizationId() organizationId: string,
@@ -159,6 +162,7 @@ export class CertificatesController {
   // Revoke a certificate
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(PERMISSIONS.CERTIFICATE_MANAGE)
+  @ScopeTarget('certificate', 'id')
   @Post('certificates/:id/revoke')
   revoke(
     @CurrentOrganizationId() organizationId: string,
@@ -186,6 +190,7 @@ export class CertificatesController {
   // Get a certificate for an authorized organizer
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(PERMISSIONS.CERTIFICATE_MANAGE)
+  @ScopeTarget('certificate', 'id')
   @Get('certificates/:id/organizer')
   findForOrganizer(
     @CurrentOrganizationId() organizationId: string,

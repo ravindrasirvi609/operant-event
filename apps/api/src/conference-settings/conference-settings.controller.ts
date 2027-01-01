@@ -29,6 +29,7 @@ import {
 } from '../common/decorators/current-user.decorator';
 
 import { PERMISSIONS } from '../common/permissions/permissions.catalogue';
+import { AllowTrackScope } from '../common/decorators/role-scope.decorator';
 
 interface UploadedTemplate {
   originalname: string;
@@ -52,6 +53,7 @@ export class ConferenceSettingsController {
   ) {}
 
   @RequirePermissions(PERMISSIONS.CONFERENCE_READ)
+  @AllowTrackScope()
   @Get()
   get(
     @CurrentOrganizationId() organizationId: string,

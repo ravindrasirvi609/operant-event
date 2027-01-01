@@ -1,4 +1,6 @@
-import { IsArray, IsIn, IsOptional, IsString } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsArray, IsIn, IsOptional, ValidateNested } from 'class-validator';
+import { RoleGrantDto } from './role-grant.dto';
 
 export class UpdateMembershipDto {
   @IsOptional()
@@ -7,6 +9,7 @@ export class UpdateMembershipDto {
 
   @IsOptional()
   @IsArray()
-  @IsString({ each: true })
-  roleIds?: string[];
+  @ValidateNested({ each: true })
+  @Type(() => RoleGrantDto)
+  roles?: RoleGrantDto[];
 }
