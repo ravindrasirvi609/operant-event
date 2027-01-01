@@ -21,31 +21,11 @@ function makeAssignment(overrides: Partial<ReviewAssignmentProjection> = {}): Re
 }
 
 describe('ReviewerAssignmentCard', () => {
-  it('renders zero author-identity DOM nodes when submittedBy is absent (blind mode)', () => {
-    const assignment = makeAssignment();
-    // Explicitly confirm the fixture matches the real blind-mode API contract: the key is absent, not undefined-valued.
-    expect('submittedBy' in assignment.abstract).toBe(false);
+  it('never shows an author, not even the account id an open review includes', () => {
+    const { abstract } = makeAssignment();
+    render(<ReviewerAssignmentCard assignment={makeAssignment({ abstract: { ...abstract, submittedBy: 'user-42' } })} />);
 
-    render(<ReviewerAssignmentCard assignment={assignment} />);
-
-    expect(screen.queryByText(/author/i)).not.toBeInTheDocument();
-    expect(screen.queryByTestId('assignment-author')).not.toBeInTheDocument();
-  });
-
-  it('renders the author identity when submittedBy is present (OPEN review mode)', () => {
-    const assignment = makeAssignment({
-      abstract: {
-        id: 'abs-1',
-        title: 'A Study of Something',
-        submissionType: 'ORAL',
-        status: 'UNDER_REVIEW',
-        submittedBy: 'user-42',
-      },
-    });
-
-    render(<ReviewerAssignmentCard assignment={assignment} />);
-
-    expect(screen.getByTestId('assignment-author')).toBeInTheDocument();
+    expect(screen.queryByText(/author|user-42/i)).not.toBeInTheDocument();
   });
 
   it('always shows the abstract title, status, and due date regardless of review mode', () => {

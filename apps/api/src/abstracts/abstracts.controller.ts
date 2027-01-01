@@ -5,8 +5,12 @@ import {
   Param,
   Post,
   Put,
+  Res,
+  StreamableFile,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
+import { AbstractContentService } from './abstract-content.service';
 import { AbstractsService } from './abstracts.service';
 import { CreateAbstractDto } from './dto/create-abstract.dto';
 import { SaveVersionDto } from './dto/save-version.dto';
@@ -26,7 +30,10 @@ import { PERMISSIONS } from '../common/permissions/permissions.catalogue';
 // member of the organization running the conference they're submitting to.
 @Controller()
 export class AbstractsController {
-  constructor(private readonly abstractsService: AbstractsService) {}
+  constructor(
+    private readonly abstractsService: AbstractsService,
+    private readonly abstractContent: AbstractContentService,
+  ) {}
 
   @UseGuards(JwtAuthGuard)
   @Post('conferences/:conferenceId/abstracts')
@@ -106,6 +113,71 @@ export class AbstractsController {
   }
 
   @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(PERMISSIONS.ABSTRACT_READ)
+  @Get('conferences/:conferenceId/abstracts/:id')
+  findContentForOrganizer(
+    @CurrentOrganizationId() organizationId: string,
+    @Param('conferenceId') conferenceId: string,
+    @Param('id') abstractId: string,
+  ) {
+    return this.abstractContent.forOrganizer(
+      organizationId,
+      conferenceId,
+      abstractId,
+    );
+  }
+
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(PERMISSIONS.ABSTRACT_READ)
+  @Get('conferences/:conferenceId/abstracts/:id/files/:fieldKey')
+  async downloadForOrganizer(
+    @CurrentOrganizationId() organizationId: string,
+    @Param('conferenceId') conferenceId: string,
+    @Param('id') abstractId: string,
+    @Param('fieldKey') fieldKey: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    return sendDownload(
+      response,
+      await this.abstractContent.fileForOrganizer(
+        organizationId,
+        conferenceId,
+        abstractId,
+        fieldKey,
+      ),
+    );
+  }
+
+  // Reviewer-facing: the abstract behind one of the user's own assignments.
+
+  @UseGuards(JwtAuthGuard)
+  @Get('review-assignments/:id/abstract')
+  findContentForReviewer(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') assignmentId: string,
+  ) {
+    return this.abstractContent.forReviewer(user.id, assignmentId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('review-assignments/:id/abstract/files/:fieldKey')
+  async downloadForReviewer(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') assignmentId: string,
+    @Param('fieldKey') fieldKey: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    return sendDownload(
+      response,
+      await this.abstractContent.fileForReviewer(
+        user.id,
+        assignmentId,
+        fieldKey,
+      ),
+    );
+  }
+
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(PERMISSIONS.ABSTRACT_OVERRIDE_DEADLINE)
   @Post('conferences/:conferenceId/abstracts/:id/force-submit')
   forceSubmit(
@@ -119,4 +191,14 @@ export class AbstractsController {
       abstractId,
     );
   }
+}
+
+/** Always a download, never opened in the page: the file comes from the public. */
+function sendDownload(
+  response: Response,
+  { fileName, buffer }: { fileName: string; buffer: Buffer },
+) {
+  response.attachment(fileName);
+  response.setHeader('Cache-Control', 'private, no-store');
+  return new StreamableFile(buffer, { type: 'application/octet-stream' });
 }

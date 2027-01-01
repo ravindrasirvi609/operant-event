@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiGet, apiPost } from '@/lib/api/client';
-import type { Abstract } from '@/lib/abstracts/types';
+import type { Abstract, AbstractContentData } from '@/lib/abstracts/types';
 
 function organizerAbstractsQueryKey(conferenceId: string) {
   return ['conferences', conferenceId, 'abstracts'];
@@ -25,13 +25,12 @@ export function useOrganizerAbstracts(conferenceId: string) {
   });
 }
 
-/** Derived from the same unbounded list — see useOrganizerAbstracts' note; there's no `GET .../abstracts/:id` either. */
+/** One abstract with its content and authors. */
 export function useOrganizerAbstract(conferenceId: string, abstractId: string) {
   return useQuery({
-    queryKey: organizerAbstractsQueryKey(conferenceId),
-    queryFn: () => apiGet<Abstract[]>(`conferences/${conferenceId}/abstracts`),
+    queryKey: [...organizerAbstractsQueryKey(conferenceId), abstractId],
+    queryFn: () => apiGet<Abstract & AbstractContentData>(`conferences/${conferenceId}/abstracts/${abstractId}`),
     enabled: Boolean(conferenceId),
-    select: (abstracts) => abstracts.find((abstract) => abstract.id === abstractId),
   });
 }
 

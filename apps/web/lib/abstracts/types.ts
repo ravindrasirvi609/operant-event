@@ -1,3 +1,5 @@
+import type { FormFieldType } from '@/lib/conferences/form-field-types';
+
 export const ABSTRACT_STATUSES = [
   'DRAFT',
   'SUBMITTED',
@@ -64,4 +66,26 @@ export interface AuthorInput {
   country?: string;
   isCorresponding?: boolean;
   isPresenting?: boolean;
+}
+
+export interface AbstractContentField {
+  key: string;
+  label: string;
+  type: FormFieldType;
+  /** `null` for a FILE, which is downloaded by its key. */
+  value: string | number | boolean | string[] | null;
+}
+
+export interface AbstractContentData {
+  track: { id: string; name: string } | null;
+  fields: AbstractContentField[];
+  /** Left out unless the viewer may know who wrote it. */
+  authors?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    institution: string | null;
+    isCorresponding: boolean;
+    isPresenting: boolean;
+  }[];
 }

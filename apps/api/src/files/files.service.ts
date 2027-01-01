@@ -137,6 +137,15 @@ export class FilesService {
     }
   }
 
+  /** Downloads a self-serve file, only when `uploadedBy` uploaded it. */
+  async downloadSelfOwned(fileId: string, uploadedBy: string) {
+    await this.assertSelfOwnedFile(fileId, uploadedBy);
+    const file = await this.prisma.file.findUniqueOrThrow({
+      where: { id: fileId },
+    });
+    return { file, buffer: await this.storage.download(file.storageKey) };
+  }
+
   /**
    * Downloads a payment proof only when it belongs to the specified user.
    */

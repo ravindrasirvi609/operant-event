@@ -44,9 +44,12 @@ export class ReviewsService {
       );
     }
 
-    if (assignment.status === 'DECLINED') {
+    if (
+      assignment.status === 'DECLINED' ||
+      assignment.status === 'CANCELLED'
+    ) {
       throw new BadRequestException(
-        'A declined review assignment cannot be reviewed.',
+        'A declined or cancelled review assignment cannot be reviewed.',
       );
     }
 
@@ -115,9 +118,12 @@ export class ReviewsService {
       );
     }
 
-    if (assignment.status === 'DECLINED') {
+    if (
+      assignment.status === 'DECLINED' ||
+      assignment.status === 'CANCELLED'
+    ) {
       throw new BadRequestException(
-        'A declined review assignment cannot be reviewed.',
+        'A declined or cancelled review assignment cannot be reviewed.',
       );
     }
 
