@@ -219,8 +219,11 @@ export const useIssueCertificate = (conferenceId: string) =>
 
 /* Check-in */
 
+/** Gives up early: at the door it is better to save the scan and let the next person through. */
+const CHECKIN_TIMEOUT_MS = 6_000;
+
 export const sendCheckin = (organizationId: string, input: CheckinInput) =>
-  api.post<CheckinResult>('checkins', { organizationId, body: input });
+  api.post<CheckinResult>('checkins', { organizationId, body: input, timeoutMs: CHECKIN_TIMEOUT_MS });
 
 export const useCheckins = (conferenceId: string) =>
   useOrganizerQuery<ListedCheckin[]>(

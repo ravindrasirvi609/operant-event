@@ -5,8 +5,9 @@ import type { AuthSession, Invitation, Me, Notification, Organization } from './
 
 export const useMe = () => useQuery({ queryKey: ['me'], queryFn: () => api.get<Me>('auth/me'), ...OFFLINE });
 
-export const useOrganizations = () =>
+export const useOrganizations = (enabled = true) =>
   useQuery({
+    enabled,
     queryKey: ['organizations'],
     queryFn: () => api.get<Organization[]>('organizations/me'),
     select: (organizations) => organizations.filter(({ status }) => status === 'ACTIVE'),

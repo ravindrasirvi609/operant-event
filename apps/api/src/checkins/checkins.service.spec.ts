@@ -29,6 +29,7 @@ function fakePrisma(
       findMany: jest.fn(),
     },
     attendance: {
+      findFirst: jest.fn().mockResolvedValue(null),
       create: jest.fn(),
     },
     $queryRaw: queryRaw,
@@ -53,6 +54,15 @@ const confirmedRegistration = {
   id: 'reg-1',
   status: 'CONFIRMED',
   conferenceId: 'conf-1',
+  registrationNumber: 'REG-000001',
+  user: { firstName: 'Asha', lastName: 'Rao' },
+  registrationType: { category: { name: 'Delegate' } },
+};
+
+const attendee = {
+  name: 'Asha Rao',
+  registrationNumber: 'REG-000001',
+  category: 'Delegate',
 };
 
 describe('CheckinsService.checkin', () => {
@@ -86,9 +96,11 @@ describe('CheckinsService.checkin', () => {
       checkinType: 'MAIN_EVENT',
     });
 
-    expect(findFirst).toHaveBeenCalledWith({
-      where: { conferenceId: 'conf-1', qrCode: 'ABC123' },
-    });
+    expect(findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { conferenceId: 'conf-1', qrCode: 'ABC123' },
+      }),
+    );
   });
 
   it('resolves a registration by registrationNumber as a manual fallback', async () => {
@@ -104,9 +116,11 @@ describe('CheckinsService.checkin', () => {
       checkinType: 'MAIN_EVENT',
     });
 
-    expect(findFirst).toHaveBeenCalledWith({
-      where: { conferenceId: 'conf-1', registrationNumber: 'REG-000001' },
-    });
+    expect(findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { conferenceId: 'conf-1', registrationNumber: 'REG-000001' },
+      }),
+    );
   });
 
   it('resolves a registration by email as a manual fallback', async () => {
@@ -122,9 +136,11 @@ describe('CheckinsService.checkin', () => {
       checkinType: 'MAIN_EVENT',
     });
 
-    expect(findFirst).toHaveBeenCalledWith({
-      where: { conferenceId: 'conf-1', user: { email: 'jane@example.com' } },
-    });
+    expect(findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { conferenceId: 'conf-1', user: { email: 'jane@example.com' } },
+      }),
+    );
   });
 
   it('throws BadRequestException when no lookup key is provided', async () => {
@@ -217,6 +233,7 @@ describe('CheckinsService.checkin', () => {
     expect(result).toEqual({
       checkin: existingCheckin,
       reused: true,
+      attendee,
     });
     expect(create).not.toHaveBeenCalled();
   });
@@ -273,7 +290,35 @@ describe('CheckinsService.checkin', () => {
     expect(result).toEqual({
       checkin: createdCheckin,
       reused: false,
+      attendee,
     });
+  });
+
+  it.each([
+    ['records a check-in for another session', null, false],
+    ['reuses the check-in for the same session', { id: 'attendance-1' }, true],
+  ])('%s', async (_, attendance, reused) => {
+    const create = jest.fn().mockResolvedValue({ id: 'new' });
+    const prisma = fakePrisma({
+      registration: {
+        findFirst: jest.fn().mockResolvedValue(confirmedRegistration),
+      },
+      checkin: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'existing' }),
+        create,
+      },
+      attendance: { findFirst: jest.fn().mockResolvedValue(attendance) },
+    });
+
+    const result = await new CheckinsService(prisma).checkin('org-1', {
+      conferenceId: 'conf-1',
+      qrCode: 'ABC123',
+      checkinType: 'SESSION',
+      sessionId: 'session-2',
+    });
+
+    expect(result.reused).toBe(reused);
+    expect(create).toHaveBeenCalledTimes(reused ? 0 : 1);
   });
 
   it('reuses an existing MAIN_EVENT check-in even when allowReentry is true', async () => {
@@ -315,6 +360,7 @@ describe('CheckinsService.checkin', () => {
   expect(result).toEqual({
     checkin: existingCheckin,
     reused: true,
+    attendee,
   });
 });
 });

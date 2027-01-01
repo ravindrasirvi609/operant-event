@@ -12,6 +12,8 @@ export interface RequestOptions {
   /** Organizer calls work inside one organization. */
   organizationId?: string;
   signal?: AbortSignal;
+  /** For calls somebody stands waiting for. */
+  timeoutMs?: number;
 }
 
 interface ClientOptions {
@@ -129,13 +131,13 @@ export class ApiClient {
   private async send(
     method: Method,
     path: string,
-    { body, organizationId, signal }: RequestOptions,
+    { body, organizationId, signal, timeoutMs }: RequestOptions,
     tokens: Tokens | null,
   ): Promise<Response> {
     const isForm = body instanceof FormData;
     const controller = new AbortController();
     const abort = () => controller.abort();
-    const timer = setTimeout(abort, isForm ? UPLOAD_TIMEOUT_MS : TIMEOUT_MS);
+    const timer = setTimeout(abort, timeoutMs ?? (isForm ? UPLOAD_TIMEOUT_MS : TIMEOUT_MS));
     signal?.addEventListener('abort', abort);
     try {
       const response = await (this.options.fetch ?? fetch)(this.url(path), {

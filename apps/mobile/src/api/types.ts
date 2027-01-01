@@ -191,6 +191,7 @@ export interface Payment {
   status: PaymentStatus;
   reference: string | null;
   proofFileId: string | null;
+  rejectionReason: string | null;
   paidAt: string | null;
 }
 
@@ -468,4 +469,5 @@ export interface CheckinResult {
   checkin: Checkin;
   /** They were already checked in, so nothing new was recorded. */
   reused: boolean;
+  attendee: { name: string; registrationNumber: string; category: string };
 }

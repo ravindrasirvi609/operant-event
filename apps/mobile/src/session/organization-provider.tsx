@@ -1,7 +1,9 @@
+import { useIsRestoring } from '@tanstack/react-query';
 import { createContext, use, useEffect, useState, type PropsWithChildren } from 'react';
 import { useOrganizations } from '@/api/account';
 import type { Organization } from '@/api/types';
 import { storage } from '@/lib/storage';
+import { useSession } from './session-provider';
 
 const KEY = 'active-organization';
 
@@ -25,7 +27,9 @@ export function useOrganization(): Value {
 
 /** Which organization the Organize tab works in. Attendee, author and reviewer screens do not need one. */
 export function OrganizationProvider({ children }: PropsWithChildren) {
-  const { data: organizations = [], isPending, fetchStatus } = useOrganizations();
+  const signedIn = useSession().status === 'signedIn';
+  const isRestoring = useIsRestoring();
+  const { data: organizations = [], isPending, fetchStatus } = useOrganizations(signedIn);
   const [saved, setSaved] = useState<string | null>();
 
   useEffect(() => {
@@ -40,7 +44,8 @@ export function OrganizationProvider({ children }: PropsWithChildren) {
   return (
     <OrganizationContext
       value={{
-        ready: saved !== undefined && !(isPending && fetchStatus === 'fetching'),
+        // Without a connection there may never be an answer, and the rest of the app works without one.
+        ready: saved !== undefined && !isRestoring && !(signedIn && isPending && fetchStatus !== 'paused'),
         organizations,
         // A saved choice may be of somebody else, or of an organization they have left.
         active: organizations.find(({ id }) => id === saved) ?? organizations[0],

@@ -1,5 +1,6 @@
 /** The permissions this app asks about; mirrors apps/api/src/common/permissions/permissions.catalogue.ts. */
 export const PERMISSIONS = {
+  CONFERENCE_READ: 'conference.read',
   CONFERENCE_UPDATE: 'conference.update',
   ABSTRACT_READ: 'abstract.read',
   REVIEWER_MANAGE: 'reviewer.manage',
