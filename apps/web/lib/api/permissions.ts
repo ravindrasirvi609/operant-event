@@ -15,6 +15,7 @@ export const PERMISSIONS = {
   REVIEWER_MANAGE: 'reviewer.manage',
   REVIEW_ASSIGNMENT_MANAGE: 'review_assignment.manage',
   DECISION_RECORD: 'decision.record',
+  REGISTRATION_READ: 'registration.read',
   REGISTRATION_MANAGE: 'registration.manage',
   PAYMENT_MANAGE: 'payment.manage',
   PAYMENT_REFUND: 'payment.refund',
@@ -27,6 +28,7 @@ export const PERMISSIONS = {
   REPORT_VIEW: 'report.view',
   EXPORT_MANAGE: 'export.manage',
   IMPORT_MANAGE: 'import.manage',
+  AUDIT_VIEW: 'audit.view',
 } as const;
 
 export type PermissionKey = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

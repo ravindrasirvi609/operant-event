@@ -47,6 +47,7 @@ const TABS = [
     label: 'Registration',
     icon: Ticket,
   },
+  { href: '/registrations', label: 'Registrants', icon: Users },
   { href: '/payments', label: 'Payments', icon: WalletCards },
   { href: '/program', label: 'Program', icon: Presentation },
   { href: '/speakers', label: 'Speakers', icon: Mic2 },

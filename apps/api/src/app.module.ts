@@ -6,6 +6,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { PrismaModule } from './common/prisma/prisma.module';
 import { EnvModule, ENV } from './common/env/env.module';
+import { AuditModule } from './common/audit/audit.module';
 import { AuthModule } from './auth/auth.module';
 import { OrganizationsModule } from './organizations/organizations.module';
 import { RolesModule } from './roles/roles.module';
@@ -51,6 +52,7 @@ import { ImportsModule } from './imports/imports.module';
         },
       }),
     }),
+    AuditModule,
     AuthModule,
     OrganizationsModule,
     RolesModule,

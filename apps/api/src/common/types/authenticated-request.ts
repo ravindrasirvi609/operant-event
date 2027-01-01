@@ -11,4 +11,6 @@ export interface AuthenticatedRequest extends Request {
   user?: AuthenticatedUser;
   organizationId?: string;
   effectivePermissions?: Set<string>;
+  /** Set by SuperAdminGuard, whose routes have no organization context. */
+  isPlatformAdminRequest?: boolean;
 }

@@ -10,10 +10,6 @@ import {
 } from '../src/auth/auth-mailer.interface';
 import { configureApp } from '../src/configure-app';
 import { PrismaService } from '../src/common/prisma/prisma.service';
-import {
-  PERMISSION_CATALOGUE,
-  SYSTEM_ROLES,
-} from '../src/common/permissions/permissions.catalogue';
 
 export const PASSWORD = 'isolation-password';
 const DAY = 86_400_000;
@@ -87,7 +83,7 @@ export class TestPlatform {
     // One listening server: otherwise every parallel request starts its own.
     await app.listen(0);
     const prisma = app.get(PrismaService);
-    return new TestPlatform(app, prisma, await seedSystemRoles(prisma), sent);
+    return new TestPlatform(app, prisma, await builtInRoleIds(prisma), sent);
   }
 
   stop() {
@@ -261,37 +257,10 @@ export class TestPlatform {
   }
 }
 
-/** Same catalogue prisma/seed.ts writes, without its Super Admin bootstrap. */
-async function seedSystemRoles(
+/** Ids of the built-in roles, which global-setup.ts seeds. */
+async function builtInRoleIds(
   prisma: PrismaService,
 ): Promise<Record<string, string>> {
-  const permissionIds = new Map<string, string>();
-  for (const permission of PERMISSION_CATALOGUE) {
-    const { id } = await prisma.permission.upsert({
-      where: { module_action: permission },
-      update: {},
-      create: permission,
-    });
-    permissionIds.set(`${permission.module}.${permission.action}`, id);
-  }
-  const roleIds: Record<string, string> = {};
-  for (const definition of SYSTEM_ROLES) {
-    const role =
-      (await prisma.role.findFirst({
-        where: { organizationId: null, name: definition.name },
-      })) ??
-      (await prisma.role.create({
-        data: {
-          name: definition.name,
-          isSystem: true,
-          permissions: {
-            create: definition.permissions.map((key) => ({
-              permissionId: permissionIds.get(key)!,
-            })),
-          },
-        },
-      }));
-    roleIds[definition.name] = role.id;
-  }
-  return roleIds;
+  const roles = await prisma.role.findMany({ where: { organizationId: null } });
+  return Object.fromEntries(roles.map(({ id, name }) => [name, id]));
 }

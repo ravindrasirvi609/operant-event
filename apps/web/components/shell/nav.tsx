@@ -7,7 +7,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { useActiveOrganization } from '@/hooks/use-active-organization';
 import { useCurrentUser } from '@/hooks/use-current-user';
 import { cn } from '@/lib/utils';
-import { Building2, CalendarDays, LogOut, Monitor, Settings, ShieldCheck, Users, Mail } from 'lucide-react';
+import { Building2, CalendarDays, History, LogOut, Monitor, Settings, ShieldCheck, Ticket, Users, Mail } from 'lucide-react';
 
 export function Nav() {
   const pathname = usePathname();
@@ -52,6 +52,9 @@ export function Nav() {
             <DropdownMenuItem render={<Link href={`/organizations/${activeOrgId}/email-templates`} />}>
               <Mail className="size-4" /> Email templates
             </DropdownMenuItem>
+            <DropdownMenuItem render={<Link href={`/organizations/${activeOrgId}/audit-log`} />}>
+              <History className="size-4" /> Audit log
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       ) : null}
@@ -69,6 +72,12 @@ export function Nav() {
           All organizations
         </Link>
       ) : null}
+      <Link
+        href="/registrations"
+        className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm text-muted-foreground hover:text-foreground"
+      >
+        <Ticket className="size-4" /> My registrations
+      </Link>
       <Link
         href="/account/sessions"
         className={cn(

@@ -12,8 +12,13 @@ import {
   type Prisma,
 } from '@operant-event/database';
 import { PrismaService } from '../common/prisma/prisma.service';
+import { PAGE_SIZE, pageWindow } from '../common/pagination/page';
+import type { ListRegistrationsDto } from './dto/list-registrations.dto';
 import { resolveEffectivePricingWindow } from './pricing.util';
 
+const TYPE_NAMES = {
+  select: { name: true, category: { select: { name: true } } },
+} as const;
 const NON_ACTIVE_STATUSES = ['CANCELLED', 'REFUNDED'] as const;
 const REGISTRABLE_STATUSES: ConferenceStatus[] = [
   'OPEN',
@@ -181,5 +186,66 @@ export class RegistrationsService {
     }
 
     return registration;
+  }
+
+  /** Everything the person registered for, in any organization. */
+  findMine(userId: string) {
+    return this.prisma.registration.findMany({
+      where: { userId },
+      orderBy: { registeredAt: 'desc' },
+      omit: { qrCode: true },
+      include: {
+        conference: { select: { id: true, name: true, startDate: true } },
+        registrationType: TYPE_NAMES,
+      },
+    });
+  }
+
+  async findAllForOrganizer(
+    organizationId: string,
+    conferenceId: string,
+    query: ListRegistrationsDto,
+  ) {
+    const conference = await this.prisma.conference.findFirst({
+      where: { id: conferenceId, organizationId },
+      select: { id: true },
+    });
+    if (!conference) {
+      throw new NotFoundException('Conference not found.');
+    }
+
+    // Every word has to match something, so "asha rao" finds Asha Rao.
+    const words = query.search?.split(/\s+/).filter(Boolean) ?? [];
+    const where: Prisma.RegistrationWhereInput = {
+      conferenceId,
+      status: query.status,
+      AND: words.map((word) => {
+        const contains = { contains: word, mode: 'insensitive' as const };
+        return {
+          OR: [
+            { registrationNumber: contains },
+            { user: { firstName: contains } },
+            { user: { lastName: contains } },
+            { user: { email: contains } },
+          ],
+        };
+      }),
+    };
+    const [items, total] = await Promise.all([
+      this.prisma.registration.findMany({
+        where,
+        orderBy: [{ registeredAt: 'desc' }, { id: 'desc' }],
+        omit: { qrCode: true },
+        include: {
+          user: {
+            select: { id: true, firstName: true, lastName: true, email: true },
+          },
+          registrationType: TYPE_NAMES,
+        },
+        ...pageWindow(query),
+      }),
+      this.prisma.registration.count({ where }),
+    ]);
+    return { items, total, page: query.page, pageSize: PAGE_SIZE };
   }
 }
