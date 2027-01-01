@@ -18,6 +18,15 @@ function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
       findMany: jest.fn().mockResolvedValue([]),
     },
     conferenceSetting: { findUnique: jest.fn().mockResolvedValue(null) },
+    conferenceTrack: {
+      findFirst: jest.fn().mockResolvedValue({ id: 'track-1' }),
+    },
+    // Every requested speaker belongs to the conference.
+    speaker: {
+      count: jest.fn(({ where }: { where: { id: { in: string[] } } }) =>
+        Promise.resolve(where.id.in.length),
+      ),
+    },
     sessionSpeaker: { deleteMany: jest.fn(), createMany: jest.fn() },
     $transaction: jest.fn((callback: (transaction: unknown) => unknown) =>
       callback(base),

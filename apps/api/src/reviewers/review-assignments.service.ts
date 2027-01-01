@@ -69,6 +69,11 @@ export class ReviewAssignmentsService {
       );
     }
 
+    await this.assertActiveReviewerInOrganization(
+      organizationId,
+      reviewerId,
+    );
+
     const conflict =
       await this.conflictOfInterest.check(
         reviewerId,
@@ -449,6 +454,11 @@ export class ReviewAssignmentsService {
     await this.assertConferenceInOrganization(
       organizationId,
       oldAssignment.conferenceId,
+    );
+
+    await this.assertActiveReviewerInOrganization(
+      organizationId,
+      newReviewerId,
     );
 
     const conflict =
@@ -887,13 +897,59 @@ return assignments.map((assignment) => ({
 }));
   }
 
+  private async assertActiveReviewerInOrganization(
+    organizationId: string,
+    reviewerId: string,
+  ): Promise<void> {
+    const reviewer = await this.prisma.reviewer.findFirst({
+      where: {
+        id: reviewerId,
+        organizationId,
+        status: 'ACTIVE',
+      },
+      select: { id: true },
+    });
+
+    if (!reviewer) {
+      throw new NotFoundException(
+        'Reviewer not found.',
+      );
+    }
+  }
+
   /**
    * Preview conflict check.
    */
-  checkConflict(
+  async checkConflict(
+    organizationId: string,
+    conferenceId: string,
     reviewerId: string,
     abstractId: string,
   ) {
+    await this.assertConferenceInOrganization(
+      organizationId,
+      conferenceId,
+    );
+
+    await this.assertActiveReviewerInOrganization(
+      organizationId,
+      reviewerId,
+    );
+
+    const abstract = await this.prisma.abstract.findFirst({
+      where: {
+        id: abstractId,
+        conferenceId,
+      },
+      select: { id: true },
+    });
+
+    if (!abstract) {
+      throw new NotFoundException(
+        'Abstract not found.',
+      );
+    }
+
     return this.conflictOfInterest.check(
       reviewerId,
       abstractId,

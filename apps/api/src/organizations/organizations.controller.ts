@@ -104,10 +104,15 @@ export class OrganizationsController {
   inviteMember(
     @Param('id') id: string,
     @CurrentOrganizationId() organizationId: string,
+    @CurrentEffectivePermissions() actorPermissions: Set<string>,
     @Body() dto: InviteMemberDto,
   ) {
     assertMatchingOrganizationId(id, organizationId);
-    return this.organizationsService.inviteMember(organizationId, dto);
+    return this.organizationsService.inviteMember(
+      organizationId,
+      actorPermissions,
+      dto,
+    );
   }
 
   /**
@@ -121,11 +126,13 @@ export class OrganizationsController {
     @Param('id') id: string,
     @Param('membershipId') membershipId: string,
     @CurrentOrganizationId() organizationId: string,
+    @CurrentEffectivePermissions() actorPermissions: Set<string>,
     @Body() dto: UpdateMembershipDto,
   ) {
     assertMatchingOrganizationId(id, organizationId);
     return this.organizationsService.updateMembership(
       organizationId,
+      actorPermissions,
       membershipId,
       dto,
     );

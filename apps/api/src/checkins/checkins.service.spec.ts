@@ -16,6 +16,9 @@ function fakePrisma(
     conference: {
       findFirst: jest.fn().mockResolvedValue({ id: 'conf-1' }),
     },
+    programSession: {
+      findFirst: jest.fn().mockResolvedValue({ id: 'session-1' }),
+    },
     registration: {
       findFirst: jest.fn(),
       update: jest.fn(),

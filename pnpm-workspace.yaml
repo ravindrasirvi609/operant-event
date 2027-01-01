@@ -9,3 +9,9 @@ allowBuilds:
   prisma: true
   sharp: false
   unrs-resolver: false
+# Patched versions of packages NestJS 11 pulls in with known vulnerabilities.
+# Remove each line once Nest depends on a fixed version itself.
+overrides:
+  body-parser@2: ^2.4.0
+  multer@2: ^2.5.0
+  proxy-addr@2: ^2.0.8

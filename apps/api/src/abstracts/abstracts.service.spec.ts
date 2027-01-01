@@ -11,6 +11,9 @@ function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
   const base = {
     conference: { findUnique: jest.fn(), findFirst: jest.fn() },
     conferenceSetting: { findUnique: jest.fn() },
+    conferenceTrack: {
+      findFirst: jest.fn().mockResolvedValue({ id: 'track-1' }),
+    },
     conferenceFormField: { findMany: jest.fn().mockResolvedValue([]) },
     abstract: {
       create: jest.fn(),
@@ -20,7 +23,6 @@ function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
       count: jest.fn().mockResolvedValue(0),
     },
     abstractVersion: { create: jest.fn(), findFirst: jest.fn() },
-    author: { findFirst: jest.fn(), create: jest.fn() },
     abstractAuthor: {
       deleteMany: jest.fn(),
       createMany: jest.fn(),
@@ -802,50 +804,6 @@ describe('AbstractsService.setAuthors', () => {
         [{ firstName: 'Ada', lastName: 'Lovelace' }],
       ),
     ).rejects.toBeInstanceOf(BadRequestException);
-  });
-
-  it('reuses an existing Author by email and creates a new one otherwise', async () => {
-    const authorFindFirst = jest
-      .fn()
-      .mockResolvedValue({ id: 'author-existing' });
-    const authorCreate = jest.fn().mockResolvedValue({ id: 'author-new' });
-    const deleteMany = jest.fn();
-    const createMany = jest.fn();
-    const prisma = fakePrisma({
-      abstract: { findFirst: jest.fn().mockResolvedValue(abstract) },
-      author: { findFirst: authorFindFirst, create: authorCreate },
-      abstractAuthor: { deleteMany, createMany },
-    });
-
-    await new AbstractsService(prisma, fakeEventEmitter()).setAuthors(
-      'user-1',
-      'abs-1',
-      validAuthors,
-    );
-
-    expect(authorFindFirst).toHaveBeenCalledWith({
-      where: { email: 'ada@example.com' },
-    });
-    expect(authorCreate).toHaveBeenCalledTimes(1); // Alan has no email, always created fresh
-    expect(deleteMany).toHaveBeenCalledWith({ where: { abstractId: 'abs-1' } });
-    expect(createMany).toHaveBeenCalledWith({
-      data: [
-        {
-          abstractId: 'abs-1',
-          authorId: 'author-existing',
-          authorOrder: 0,
-          isCorresponding: false,
-          isPresenting: true,
-        },
-        {
-          abstractId: 'abs-1',
-          authorId: 'author-new',
-          authorOrder: 1,
-          isCorresponding: false,
-          isPresenting: false,
-        },
-      ],
-    });
   });
 
   it('throws NotFoundException when the caller does not own the abstract', async () => {

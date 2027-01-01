@@ -14,6 +14,7 @@ import {
   hasPermission,
   resolveEffectivePermissions,
 } from '../permissions/permission-resolver';
+import { PERMISSIONS } from '../permissions/permissions.catalogue';
 import type { AuthenticatedRequest } from '../types/authenticated-request';
 
 export const ORGANIZATION_HEADER = 'x-organization-id';
@@ -73,7 +74,10 @@ const allowSuperAdmin = this.reflector.getAllAndOverride<boolean>(
         }
 
         request.organizationId = organizationId;
-        request.effectivePermissions = new Set<string>();
+        // A Super Admin may do anything an organization owner could here.
+        request.effectivePermissions = new Set<string>(
+          Object.values(PERMISSIONS),
+        );
 
         return true;
       }

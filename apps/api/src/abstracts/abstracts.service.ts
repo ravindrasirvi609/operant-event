@@ -61,6 +61,8 @@ export class AbstractsService {
       throw new NotFoundException('Conference not found.');
     }
 
+    await this.assertTrackInConference(conferenceId, dto.trackId);
+
     return this.prisma.abstract.create({
       data: {
         conferenceId,
@@ -131,6 +133,11 @@ export class AbstractsService {
     if (errors.length > 0) {
       throw new BadRequestException(errors);
     }
+
+    await this.assertTrackInConference(
+      abstract.conferenceId,
+      dto.trackId,
+    );
 
     const lastVersion =
       await this.prisma.abstractVersion.findFirst({
@@ -453,7 +460,7 @@ export class AbstractsService {
     abstractId: string,
     authors: AuthorInputDto[],
   ) {
-    await this.findOwned(
+    const abstract = await this.findOwned(
       submittedBy,
       abstractId,
     );
@@ -467,33 +474,46 @@ export class AbstractsService {
       );
     }
 
-    const authorIds =
-      await Promise.all(
-        authors.map((author) =>
-          this.findOrCreateAuthor(author),
-        ),
-      );
+    const { organizationId } =
+      await this.prisma.conference.findUniqueOrThrow({
+        where: { id: abstract.conferenceId },
+        select: { organizationId: true },
+      });
 
-    await this.prisma.abstractAuthor.deleteMany({
-      where: {
-        abstractId,
-      },
-    });
+    // Every abstract owns its author rows. Looking an author up by email
+    // would hand this submitter details someone else entered.
+    await this.prisma.$transaction(async (tx) => {
+      const previous = await tx.abstractAuthor.findMany({
+        where: { abstractId },
+        select: { authorId: true },
+      });
 
-    await this.prisma.abstractAuthor.createMany({
-      data: authorIds.map(
-        (authorId, index) => ({
-          abstractId,
-          authorId,
-          authorOrder: index,
-          isCorresponding:
-            authors[index].isCorresponding ??
-            false,
-          isPresenting:
-            authors[index].isPresenting ??
-            false,
-        }),
-      ),
+      await tx.abstractAuthor.deleteMany({ where: { abstractId } });
+
+      await tx.author.deleteMany({
+        where: {
+          id: { in: previous.map(({ authorId }) => authorId) },
+          abstracts: { none: {} },
+        },
+      });
+
+      for (const [authorOrder, author] of authors.entries()) {
+        const { isCorresponding, isPresenting, ...details } = author;
+        await tx.abstractAuthor.create({
+          data: {
+            abstract: { connect: { id: abstractId } },
+            author: {
+              create: {
+                ...details,
+                organization: { connect: { id: organizationId } },
+              },
+            },
+            authorOrder,
+            isCorresponding: isCorresponding ?? false,
+            isPresenting: isPresenting ?? false,
+          },
+        });
+      }
     });
   }
 
@@ -583,38 +603,22 @@ export class AbstractsService {
     });
   }
 
-  private async findOrCreateAuthor(
-    input: AuthorInputDto,
-  ): Promise<string> {
-    if (input.email) {
-      const existing =
-        await this.prisma.author.findFirst({
-          where: {
-            email: input.email,
-          },
-        });
-
-      if (existing) {
-        return existing.id;
-      }
+  private async assertTrackInConference(
+    conferenceId: string,
+    trackId: string | undefined,
+  ): Promise<void> {
+    if (!trackId) {
+      return;
     }
-
-    const created =
-      await this.prisma.author.create({
-        data: {
-          firstName: input.firstName,
-          lastName: input.lastName,
-          email: input.email,
-          mobile: input.mobile,
-          designation: input.designation,
-          institution: input.institution,
-          department: input.department,
-          city: input.city,
-          country: input.country,
-        },
-      });
-
-    return created.id;
+    const track = await this.prisma.conferenceTrack.findFirst({
+      where: { id: trackId, conferenceId },
+      select: { id: true },
+    });
+    if (!track) {
+      throw new BadRequestException(
+        'The selected track does not belong to this conference.',
+      );
+    }
   }
 
   /**

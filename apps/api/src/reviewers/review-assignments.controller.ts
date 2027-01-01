@@ -213,6 +213,12 @@ export class ReviewAssignmentsController {
     'conferences/:conferenceId/reviewers/:reviewerId/conflict-check',
   )
   checkConflict(
+    @CurrentOrganizationId()
+    organizationId: string,
+
+    @Param('conferenceId')
+    conferenceId: string,
+
     @Param('reviewerId')
     reviewerId: string,
 
@@ -220,6 +226,8 @@ export class ReviewAssignmentsController {
     abstractId: string,
   ) {
     return this.reviewAssignmentsService.checkConflict(
+      organizationId,
+      conferenceId,
       reviewerId,
       abstractId,
     );

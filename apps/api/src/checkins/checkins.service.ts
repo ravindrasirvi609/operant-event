@@ -20,6 +20,8 @@ export class CheckinsService {
       dto.conferenceId,
     );
 
+    await this.assertSessionInConference(dto.conferenceId, dto.sessionId);
+
     const registration = await this.resolveRegistration(dto);
 
     if (!registration) {
@@ -120,6 +122,24 @@ export class CheckinsService {
       orderBy: { checkedInAt: 'desc' },
       include: { registration: true },
     });
+  }
+
+  private async assertSessionInConference(
+    conferenceId: string,
+    sessionId: string | undefined,
+  ): Promise<void> {
+    if (!sessionId) {
+      return;
+    }
+    const session = await this.prisma.programSession.findFirst({
+      where: { id: sessionId, conferenceId },
+      select: { id: true },
+    });
+    if (!session) {
+      throw new BadRequestException(
+        'The selected session does not belong to this conference.',
+      );
+    }
   }
 
   private async resolveRegistration(dto: CheckinDto) {

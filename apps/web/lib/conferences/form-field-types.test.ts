@@ -15,6 +15,7 @@ describe('FORM_FIELD_TYPES', () => {
       'CHECKBOX',
       'FILE',
       'URL',
+      'AUTHOR_BLOCK',
     ]);
   });
 

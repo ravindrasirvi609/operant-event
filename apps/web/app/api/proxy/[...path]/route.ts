@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers';
 import { NextResponse, type NextRequest } from 'next/server';
 import { loadEnv } from '@/lib/env';
-import { proxyRequest } from '@/lib/api/proxy-logic';
+import { buildTargetPath, proxyRequest } from '@/lib/api/proxy-logic';
 import { applyTokenCookies } from '@/lib/auth/apply-token-cookies';
 import { ACCESS_TOKEN_COOKIE, ACTIVE_ORG_COOKIE, REFRESH_TOKEN_COOKIE } from '@/lib/auth/cookies';
 import { UNREACHABLE_BACKEND_STATUS, unreachableBackendBody } from '@/lib/api/unreachable-backend';
@@ -27,7 +27,10 @@ async function handle(request: NextRequest, { params }: RouteContext): Promise<N
 
   const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
   const body = hasBody ? await request.arrayBuffer() : null;
-  const targetPath = path.join('/') + request.nextUrl.search;
+  const targetPath = buildTargetPath(path, request.nextUrl.search);
+  if (targetPath === null) {
+    return NextResponse.json({ message: 'Invalid path.' }, { status: 400 });
+  }
 
   let backendResponse: Response;
   let refreshedTokens: Awaited<ReturnType<typeof proxyRequest>>['refreshedTokens'];

@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { BullModule } from '@nestjs/bullmq';
-import Redis from 'ioredis';
 import type { Env } from '@operant-event/config';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -43,10 +42,13 @@ import { ImportsModule } from './imports/imports.module';
     BullModule.forRootAsync({
       inject: [ENV],
       useFactory: (env: Env) => ({
-        connection: new Redis(env.REDIS_URL, {
+        // Options rather than a client: each queue then closes its own
+        // connection when the app shuts down.
+        connection: {
+          url: env.REDIS_URL,
           maxRetriesPerRequest: null,
           lazyConnect: true,
-        }),
+        },
       }),
     }),
     AuthModule,

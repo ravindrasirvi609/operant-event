@@ -38,10 +38,10 @@ describe('parseApiResponse', () => {
     await expect(parseApiResponse(response)).rejects.toBeInstanceOf(ApiError);
   });
 
-  it('returns undefined for a 201 response with an empty body (Nest void-returning controller methods)', async () => {
+  it('returns null, which TanStack Query can cache, for a 201 response with an empty body', async () => {
     const response = new Response('', { status: 201 });
 
-    await expect(parseApiResponse(response)).resolves.toBeUndefined();
+    await expect(parseApiResponse(response)).resolves.toBeNull();
   });
 
   it('falls back to the response statusText when the error body is not valid JSON', async () => {
