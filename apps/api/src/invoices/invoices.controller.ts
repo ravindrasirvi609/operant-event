@@ -1,4 +1,10 @@
-import { Controller, Get, Param, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Param,
+  StreamableFile,
+  UseGuards,
+} from '@nestjs/common';
 import { InvoicesService } from './invoices.service';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../common/guards/permissions.guard';
@@ -24,6 +30,23 @@ export class InvoicesController {
     @Param('orderId') orderId: string,
   ) {
     return this.invoicesService.findOwned(user.id, orderId);
+  }
+
+  /** The registrant has no organization, so files/:id/download is closed to them. */
+  @UseGuards(JwtAuthGuard)
+  @Get('orders/:orderId/invoice/download')
+  async downloadOwned(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('orderId') orderId: string,
+  ) {
+    const { file, buffer } = await this.invoicesService.downloadOwned(
+      user.id,
+      orderId,
+    );
+    return new StreamableFile(buffer, {
+      type: file.mimeType,
+      disposition: `attachment; filename="${file.fileName}"`,
+    });
   }
 
   @UseGuards(JwtAuthGuard, PermissionsGuard)

@@ -170,7 +170,22 @@ export class RegistrationsService {
       orderBy: { registeredAt: 'desc' },
       omit: { qrCode: true },
       include: {
-        conference: { select: { id: true, name: true, startDate: true } },
+        conference: {
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+            startDate: true,
+            endDate: true,
+            timezone: true,
+            venueName: true,
+            city: true,
+            country: true,
+            organization: {
+              select: { name: true, slug: true, brandColor: true },
+            },
+          },
+        },
         registrationType: TYPE_NAMES,
       },
     });

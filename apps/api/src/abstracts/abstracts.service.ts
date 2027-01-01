@@ -74,6 +74,8 @@ export class AbstractsService {
   findMine(submittedBy: string) {
     return this.prisma.abstract.findMany({
       where: { submittedBy },
+      orderBy: { updatedAt: 'desc' },
+      include: { conference: { select: { name: true } } },
     });
   }
 
