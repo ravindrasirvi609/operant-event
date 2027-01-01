@@ -1,0 +1,111 @@
+import { randomInt, randomUUID } from 'node:crypto';
+import { PASSWORD, TestPlatform } from './tenant-fixtures';
+
+describe('Account security', () => {
+  let platform: TestPlatform;
+  let ip: string;
+
+  beforeAll(async () => {
+    platform = await TestPlatform.start();
+  });
+  // The web app runs beside the API and passes the visitor's address along.
+  // A fresh address per test keeps counters from earlier runs out of the way.
+  beforeEach(() => {
+    ip = `10.${randomInt(256)}.${randomInt(256)}.${randomInt(256)}`;
+  });
+  afterAll(() => platform.stop());
+
+  const login = (email: string, password: string, from = ip) =>
+    platform
+      .call('post', '/auth/login', { body: { email, password } })
+      .set('x-forwarded-for', from);
+
+  const repeat = async (times: number, attempt: () => PromiseLike<unknown>) => {
+    for (let i = 0; i < times; i++) {
+      await attempt();
+    }
+  };
+
+  it('leaves password hashes out of every user query by default', async () => {
+    const { userId } = await platform.createUser('anyone');
+    const user = await platform.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+    });
+    expect(user).not.toHaveProperty('passwordHash');
+  });
+
+  it.each(['SUSPENDED', 'DEACTIVATED'] as const)(
+    'does not renew the session of a %s account',
+    async (status) => {
+      const user = await platform.createUser('blocked');
+      await platform.prisma.user.update({
+        where: { id: user.userId },
+        data: { status },
+      });
+      await platform
+        .call('post', '/auth/refresh', {
+          body: { refreshToken: user.refreshToken },
+        })
+        .expect(401);
+    },
+  );
+
+  it('renews the session of an active account', async () => {
+    const user = await platform.createUser('active');
+    await platform
+      .call('post', '/auth/refresh', {
+        body: { refreshToken: user.refreshToken },
+      })
+      .expect(201);
+  });
+
+  it('blocks repeated wrong passwords for one account', async () => {
+    const { email } = await platform.createUser('target');
+    await repeat(10, () => login(email, 'wrong').expect(401));
+    await login(email, 'wrong').expect(429);
+    await login(email.toUpperCase(), 'wrong').expect(429);
+  });
+
+  it('counts simultaneous wrong passwords', async () => {
+    const { email } = await platform.createUser('target');
+    const responses = await Promise.all(
+      Array.from({ length: 20 }, () => login(email, 'wrong')),
+    );
+    expect(responses.filter(({ status }) => status === 401)).toHaveLength(10);
+    expect(responses.filter(({ status }) => status === 429)).toHaveLength(10);
+  });
+
+  it('does not lock the owner out when someone else guesses their password', async () => {
+    const { email } = await platform.createUser('target');
+    await repeat(11, () => login(email, 'wrong', '203.0.113.7'));
+    await login(email, PASSWORD).expect(201);
+  });
+
+  it('does not lock the owner out when one stranger keeps trying while blocked', async () => {
+    const { email } = await platform.createUser('target');
+    await repeat(110, () => login(email, 'wrong', '203.0.113.8'));
+    await login(email, PASSWORD).expect(201);
+  });
+
+  it('does not count successful logins', async () => {
+    const { email } = await platform.createUser('regular');
+    await repeat(12, () => login(email, PASSWORD).expect(201));
+  });
+
+  it('blocks one address that tries many accounts', async () => {
+    await repeat(50, () =>
+      login(`${randomUUID()}@example.com`, 'wrong').expect(401),
+    );
+    await login(`${randomUUID()}@example.com`, 'wrong').expect(429);
+  });
+
+  it('limits password reset emails per account', async () => {
+    const { email } = await platform.createUser('reset');
+    const reset = () =>
+      platform
+        .call('post', '/auth/password-reset/request', { body: { email } })
+        .set('x-forwarded-for', ip);
+    await repeat(5, () => reset().expect(204));
+    await reset().expect(429);
+  });
+});

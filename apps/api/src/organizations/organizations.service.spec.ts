@@ -32,7 +32,20 @@ function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
       findMany: jest.fn(),
     },
     user: { findUnique: jest.fn(), create: jest.fn() },
-    role: { findUnique: jest.fn(), findFirst: jest.fn(), findMany: jest.fn() },
+    role: {
+      findUnique: jest.fn(),
+      findFirst: jest.fn(),
+      // Every requested role exists and grants nothing beyond the caller's own.
+      findMany: jest.fn(({ where }: { where: { id: { in: string[] } } }) =>
+        Promise.resolve(
+          where.id.in.map((id) => ({
+            id,
+            name: 'Conference Admin',
+            permissions: [],
+          })),
+        ),
+      ),
+    },
     membershipRole: {
       create: jest.fn(),
       createMany: jest.fn(),
@@ -295,7 +308,7 @@ describe('OrganizationsService.inviteMember', () => {
       },
     });
 
-    await buildService(prisma, mailer).inviteMember('org-1', {
+    await buildService(prisma, mailer).inviteMember('org-1', new Set(), {
       email: 'reviewer@example.com',
       firstName: 'Reviewer',
       lastName: 'One',
@@ -349,14 +362,9 @@ describe('OrganizationsService.inviteMember', () => {
           name: 'APTICON',
         }),
       },
-      role: {
-        findMany: jest.fn().mockResolvedValue([
-          { name: 'Conference Admin' },
-        ]),
-      },
     });
 
-    await buildService(prisma, mailer).inviteMember('org-1', {
+    await buildService(prisma, mailer).inviteMember('org-1', new Set(), {
       email: 'new@example.com',
       firstName: 'New',
       lastName: 'Person',
@@ -391,96 +399,6 @@ describe('OrganizationsService.inviteMember', () => {
   });
 });
 
-
-describe('OrganizationsService.updateMembershipStatus', () => {
-  it('updates the membership status', async () => {
-    const update = jest
-      .fn()
-      .mockResolvedValue({ id: 'membership-1', status: 'DEACTIVATED' });
-    const prisma = fakePrisma({ organizationMembership: { update } });
-
-    await buildService(prisma).updateMembershipStatus(
-      'org-1',
-      'membership-1',
-      'DEACTIVATED',
-    );
-
-    expect(update).toHaveBeenCalledWith({
-      where: { id: 'membership-1', organizationId: 'org-1' },
-      data: { status: 'DEACTIVATED' },
-    });
-  });
-});
-
-describe('OrganizationsService.assignMembershipRoles', () => {
-  it('replaces the membership role set', async () => {
-    const deleteMany = jest.fn().mockResolvedValue({ count: 2 });
-    const membershipRoleCreateMany = jest.fn().mockResolvedValue({ count: 2 });
-    const prisma = fakePrisma({
-      membershipRole: { deleteMany, createMany: membershipRoleCreateMany },
-    });
-
-    await buildService(prisma).assignMembershipRoles('membership-1', [
-      'role-a',
-      'role-b',
-    ]);
-
-    expect(deleteMany).toHaveBeenCalledWith({
-      where: { membershipId: 'membership-1' },
-    });
-    expect(membershipRoleCreateMany).toHaveBeenCalledWith({
-      data: [
-        { membershipId: 'membership-1', roleId: 'role-a' },
-        { membershipId: 'membership-1', roleId: 'role-b' },
-      ],
-    });
-  });
-});
-
-describe('OrganizationsService.updateMembership', () => {
-  it('only touches status when roleIds is not provided', async () => {
-    const membershipUpdate = jest
-      .fn()
-      .mockResolvedValue({ id: 'membership-1' });
-    const roleDeleteMany = jest.fn();
-    const prisma = fakePrisma({
-      organizationMembership: { update: membershipUpdate },
-      membershipRole: { deleteMany: roleDeleteMany },
-    });
-
-    await buildService(prisma).updateMembership('org-1', 'membership-1', {
-      status: 'ACTIVE',
-    });
-
-    expect(membershipUpdate).toHaveBeenCalledWith({
-      where: { id: 'membership-1', organizationId: 'org-1' },
-      data: { status: 'ACTIVE' },
-    });
-    expect(roleDeleteMany).not.toHaveBeenCalled();
-  });
-
-  it('only touches roles when status is not provided', async () => {
-    const membershipUpdate = jest.fn();
-    const roleDeleteMany = jest.fn().mockResolvedValue({ count: 0 });
-    const roleCreateMany = jest.fn().mockResolvedValue({ count: 1 });
-    const prisma = fakePrisma({
-      organizationMembership: { update: membershipUpdate },
-      membershipRole: {
-        deleteMany: roleDeleteMany,
-        createMany: roleCreateMany,
-      },
-    });
-
-    await buildService(prisma).updateMembership('org-1', 'membership-1', {
-      roleIds: ['role-a'],
-    });
-
-    expect(membershipUpdate).not.toHaveBeenCalled();
-    expect(roleDeleteMany).toHaveBeenCalledWith({
-      where: { membershipId: 'membership-1' },
-    });
-  });
-});
 
 describe('OrganizationsService.listMembers', () => {
   it('lists memberships with their user (excluding passwordHash) and roles', async () => {

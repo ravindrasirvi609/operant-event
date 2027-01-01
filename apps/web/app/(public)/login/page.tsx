@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { apiGet } from "@/lib/api/client";
+import { safeReturnTo } from "@/lib/auth/safe-return-to";
 
 // -----------------------------------------------------------------------------
 // Login schema
@@ -93,15 +94,9 @@ function LoginForm() {
   // Decide where the authenticated user should go.
   async function redirectAfterLogin(currentUser: CurrentUser) {
     // 1. Return to the page that originally required login.
-    const returnTo = searchParams.get("returnTo");
+    const returnTo = safeReturnTo(searchParams.get("returnTo"));
 
-    if (
-      returnTo &&
-      returnTo !== "/" &&
-      returnTo !== "/login" &&
-      returnTo.startsWith("/") &&
-      !returnTo.startsWith("//")
-    ) {
+    if (returnTo) {
       router.replace(returnTo);
       router.refresh();
       return;

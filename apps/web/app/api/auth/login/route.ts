@@ -14,12 +14,17 @@ import type { LoginResult, OrganizationSummary } from '@/lib/auth/types';
 export async function POST(request: Request) {
   const env = loadEnv();
   const credentials = await request.json();
+  // Lets the API rate-limit per visitor instead of per web server.
+  const forwardedFor = request.headers.get('x-forwarded-for');
 
   let tokens: LoginResult;
   try {
     const loginResponse = await fetch(`${env.BACKEND_API_URL}/auth/login`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: {
+        'content-type': 'application/json',
+        ...(forwardedFor && { 'x-forwarded-for': forwardedFor }),
+      },
       body: JSON.stringify(credentials),
     });
     tokens = await parseApiResponse<LoginResult>(loginResponse);

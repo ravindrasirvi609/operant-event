@@ -63,6 +63,8 @@ export class SessionsService {
 
     this.scheduleConflictService.assertValidWindow(startTime, endTime);
 
+    await this.assertTrackInConference(conferenceId, dto.trackId);
+
     return this.prisma.programSession.create({
       data: {
         conferenceId,
@@ -112,6 +114,8 @@ export class SessionsService {
 
     this.scheduleConflictService.assertValidWindow(startTime, endTime);
 
+    await this.assertTrackInConference(session.conferenceId, dto.trackId);
+
     const updated = await this.prisma.programSession.update({
       where: { id: sessionId },
       data: {
@@ -158,6 +162,11 @@ export class SessionsService {
       sessionId,
     );
 
+    await this.assertSpeakersInConference(
+      session.conferenceId,
+      assignments.map(({ speakerId }) => speakerId),
+    );
+
     const settings = await this.prisma.conferenceSetting.findUnique({
       where: { conferenceId: session.conferenceId },
     });
@@ -202,6 +211,42 @@ export class SessionsService {
         },
       });
     });
+  }
+
+  private async assertTrackInConference(
+    conferenceId: string,
+    trackId: string | undefined,
+  ): Promise<void> {
+    if (!trackId) {
+      return;
+    }
+    const track = await this.prisma.conferenceTrack.findFirst({
+      where: { id: trackId, conferenceId },
+      select: { id: true },
+    });
+    if (!track) {
+      throw new BadRequestException(
+        'The selected track does not belong to this conference.',
+      );
+    }
+  }
+
+  private async assertSpeakersInConference(
+    conferenceId: string,
+    speakerIds: string[],
+  ): Promise<void> {
+    const uniqueIds = [...new Set(speakerIds)];
+    if (uniqueIds.length === 0) {
+      return;
+    }
+    const found = await this.prisma.speaker.count({
+      where: { id: { in: uniqueIds }, conferenceId },
+    });
+    if (found !== uniqueIds.length) {
+      throw new BadRequestException(
+        'One or more speakers do not belong to this conference.',
+      );
+    }
   }
 
   findAllPublished(conferenceId: string) {

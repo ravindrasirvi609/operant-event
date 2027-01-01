@@ -1,7 +1,37 @@
 import { describe, expect, it, vi } from 'vitest';
-import { buildForwardRequest, proxyRequest } from './proxy-logic';
+import { buildForwardRequest, buildTargetPath, proxyRequest } from './proxy-logic';
+
+describe('buildTargetPath', () => {
+  it('joins the path and query', () => {
+    expect(buildTargetPath(['conferences', 'c1', 'sessions'], '?page=2')).toBe('conferences/c1/sessions?page=2');
+  });
+
+  it.each([[['x', '..', '..', 'health']], [['..', 'health']], [['.', 'health']]])('rejects %j, which would leave the API prefix', (path) => {
+    expect(buildTargetPath(path, '')).toBeNull();
+  });
+
+  it('keeps an encoded slash inside its own segment', () => {
+    const path = buildTargetPath(['x/../../health'], '');
+    expect(new URL(`http://backend/api/v1/${path}`).pathname).toMatch(/^\/api\/v1\/x/);
+  });
+});
 
 describe('buildForwardRequest', () => {
+  it("passes on the visitor's address, which the API needs for rate limiting", () => {
+    const { init } = buildForwardRequest({
+      backendApiUrl: 'http://backend/api/v1',
+      path: 'auth/register',
+      method: 'POST',
+      headers: new Headers({ 'x-forwarded-for': '203.0.113.7', cookie: 'secret=1' }),
+      body: null,
+      accessToken: undefined,
+      activeOrgId: undefined,
+    });
+
+    expect((init.headers as Headers).get('x-forwarded-for')).toBe('203.0.113.7');
+    expect((init.headers as Headers).has('cookie')).toBe(false);
+  });
+
   it('builds the backend URL from the base URL and path', () => {
     const { url } = buildForwardRequest({
       backendApiUrl: 'http://backend/api/v1',

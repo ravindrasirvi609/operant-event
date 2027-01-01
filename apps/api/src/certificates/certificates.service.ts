@@ -669,7 +669,12 @@ async submitConferenceFeedback(
       },
       include: {
         registration: {
-          include: { user: true },
+          // This object is returned to organizers: names and email only.
+          include: {
+            user: {
+              select: { id: true, firstName: true, lastName: true, email: true },
+            },
+          },
         },
         conference: true,
       },

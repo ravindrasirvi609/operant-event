@@ -5,6 +5,8 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { PermissionsGuard, ORGANIZATION_HEADER } from './permissions.guard';
+import { RequirePermissions } from '../decorators/require-permissions.decorator';
+import type { PermissionKey } from '../permissions/permissions.catalogue';
 import type { PrismaService } from '../prisma/prisma.service';
 
 function buildGuard(
@@ -12,14 +14,28 @@ function buildGuard(
   request: Record<string, unknown>,
   requiredPermissions?: string[],
 ) {
-  const reflector = {
-    get: jest.fn().mockReturnValue(requiredPermissions),
-  } as unknown as Reflector;
+  // The real decorator and Reflector, so this fails if the guard ever stops
+  // reading what @RequirePermissions writes.
+  class Controller {
+    handler() {}
+  }
+  if (requiredPermissions) {
+    const descriptor = Object.getOwnPropertyDescriptor(
+      Controller.prototype,
+      'handler',
+    )!;
+    RequirePermissions(...(requiredPermissions as PermissionKey[]))(
+      Controller.prototype,
+      'handler',
+      descriptor,
+    );
+  }
   const context = {
-    getHandler: () => ({}),
+    getHandler: () => Controller.prototype.handler,
+    getClass: () => Controller,
     switchToHttp: () => ({ getRequest: () => request }),
   } as unknown as ExecutionContext;
-  const guard = new PermissionsGuard(reflector, prisma);
+  const guard = new PermissionsGuard(new Reflector(), prisma);
   return { guard, context };
 }
 

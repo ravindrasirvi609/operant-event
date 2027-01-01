@@ -18,6 +18,7 @@ model Organization {
   createdAt      DateTime                 @default(now())
   updatedAt      DateTime                 @updatedAt
   auditLogs      AuditLog[]
+  authors        Author[]
   conferences    Conference[]
   emailTemplates EmailTemplate[]
   exportJobs     ExportJob[]
@@ -343,8 +344,11 @@ model AbstractVersion {
   @@map("abstract_versions")
 }
 
+/// One row per abstract (or per imported directory entry). Never shared
+/// between organizations, and never matched by email when submitting.
 model Author {
   id          String           @id @default(cuid())
+  organizationId String?
   firstName   String
   lastName    String
   email       String?
@@ -356,7 +360,9 @@ model Author {
   country     String?
   createdAt   DateTime         @default(now())
   abstracts   AbstractAuthor[]
+  organization Organization?   @relation(fields: [organizationId], references: [id])
 
+  @@index([organizationId, email])
   @@map("authors")
 }
 

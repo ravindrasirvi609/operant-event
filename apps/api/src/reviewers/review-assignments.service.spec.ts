@@ -13,7 +13,11 @@ function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
   const base = {
     conference: { findFirst: jest.fn() },
     abstract: { findFirst: jest.fn(), findUnique: jest.fn() },
-    reviewer: { findMany: jest.fn(), findUnique: jest.fn() },
+    reviewer: {
+      findMany: jest.fn(),
+      findUnique: jest.fn(),
+      findFirst: jest.fn().mockResolvedValue({ id: 'reviewer-1' }),
+    },
     user: { findMany: jest.fn() },
     reviewAssignment: {
       create: jest.fn(),
@@ -509,15 +513,25 @@ expect(result).toEqual([
 });
 
 describe('ReviewAssignmentsService.checkConflict', () => {
-  it('delegates to ConflictOfInterestService.check with the same arguments', async () => {
-    const prisma = fakePrisma();
+  it('returns the conflict check for a reviewer and abstract in the organization', async () => {
+    const prisma = fakePrisma({
+      conference: { findFirst: jest.fn().mockResolvedValue(conferenceInOrg) },
+      abstract: {
+        findFirst: jest.fn().mockResolvedValue(abstractInConference),
+      },
+    });
     const coiResult = {
       hasConflict: true,
       reasons: ['Reviewer is a co-author on this abstract.'],
     };
     const service = buildService(prisma, coiResult);
 
-    const result = await service.checkConflict('reviewer-1', 'abstract-1');
+    const result = await service.checkConflict(
+      'org-1',
+      'conf-1',
+      'reviewer-1',
+      'abstract-1',
+    );
 
     expect(result).toEqual(coiResult);
   });

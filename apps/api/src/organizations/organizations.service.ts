@@ -1,6 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import {
+  BadRequestException,
   ConflictException,
+  ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
@@ -8,11 +10,20 @@ import {
 import { PrismaService } from '../common/prisma/prisma.service';
 import { TokenService } from '../common/tokens/token.service';
 import { AUTH_MAILER, type AuthMailer } from '../auth/auth-mailer.interface';
+import { toPermissionKey } from '../common/permissions/permission-resolver';
 import { slugify } from '../common/utils/slugify';
 import type { CreateOrganizationDto } from './dto/create-organization.dto';
 import type { UpdateOrganizationDto } from './dto/update-organization.dto';
 import type { InviteMemberDto } from './dto/invite-member.dto';
 import type { UpdateMembershipDto } from './dto/update-membership.dto';
+
+const WITH_PERMISSIONS = {
+  permissions: { include: { permission: true } },
+} as const;
+
+interface RoleWithPermissions {
+  permissions: Array<{ permission: { module: string; action: string } }>;
+}
 
 const OWNER_ROLE_NAME = 'Organization Owner';
 const INVITE_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
@@ -196,7 +207,17 @@ export class OrganizationsService {
    * action, and it avoids inventing a second token type + email template
    * for what is functionally identical flow.
    */
-  async inviteMember(organizationId: string, dto: InviteMemberDto) {
+  async inviteMember(
+    organizationId: string,
+    actorPermissions: Set<string>,
+    dto: InviteMemberDto,
+  ) {
+    const roles = await this.resolveAssignableRoles(
+      organizationId,
+      actorPermissions,
+      dto.roleIds,
+    );
+
     let invitationToken: string | undefined;
     let user = await this.prisma.user.findUnique({
 
@@ -249,18 +270,13 @@ if (existingMembership) {
     organizationId,
     userId: user.id,
     status: 'INVITED',
-    roles: { create: dto.roleIds.map((roleId) => ({ roleId })) },
+    roles: { create: roles.map((role) => ({ roleId: role.id })) },
   },
 });
 
 if (invitationToken) {
   const organization = await this.prisma.organization.findUnique({
     where: { id: organizationId },
-    select: { name: true },
-  });
-
-  const roles = await this.prisma.role.findMany({
-    where: { id: { in: dto.roleIds } },
     select: { name: true },
   });
 
@@ -277,43 +293,125 @@ if (invitationToken) {
 return membership;
   }
 
-  async updateMembershipStatus(
-    organizationId: string,
-    membershipId: string,
-    status: 'ACTIVE' | 'DEACTIVATED',
-  ) {
-    return this.prisma.organizationMembership.update({
-      where: { id: membershipId, organizationId },
-      data: { status },
-    });
-  }
-
-  /** Dispatches to whichever of status/roleIds the caller actually sent. */
+  /**
+   * Changes a member's status and/or roles.
+   *
+   * The caller may only touch members, and only grant roles, whose
+   * permissions they already hold themselves — so an Organization Admin can
+   * neither become an owner nor remove one. The organization row is locked
+   * so two concurrent changes cannot both remove the "other" last owner.
+   */
   async updateMembership(
     organizationId: string,
+    actorPermissions: Set<string>,
     membershipId: string,
     dto: UpdateMembershipDto,
+  ): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "organizations" WHERE "id" = ${organizationId} FOR UPDATE`;
+
+      const membership = await tx.organizationMembership.findFirst({
+        where: { id: membershipId, organizationId },
+        include: { roles: { include: { role: { include: WITH_PERMISSIONS } } } },
+      });
+      if (!membership) {
+        throw new NotFoundException('Member not found.');
+      }
+      this.assertWithinPermissions(
+        actorPermissions,
+        membership.roles.map(({ role }) => role),
+        'You cannot change a member who has more access than you.',
+      );
+
+      if (dto.status !== undefined) {
+        await tx.organizationMembership.update({
+          where: { id: membershipId },
+          data: { status: dto.status },
+        });
+      }
+      if (dto.roleIds !== undefined) {
+        const roles = await this.resolveAssignableRoles(
+          organizationId,
+          actorPermissions,
+          dto.roleIds,
+          tx,
+        );
+        await tx.membershipRole.deleteMany({ where: { membershipId } });
+        await tx.membershipRole.createMany({
+          data: roles.map((role) => ({ membershipId, roleId: role.id })),
+        });
+      }
+
+      const wasActiveOwner =
+        membership.status === 'ACTIVE' &&
+        membership.roles.some(({ role }) => this.isOwnerRole(role));
+      if (wasActiveOwner) {
+        const activeOwners = await tx.organizationMembership.count({
+          where: {
+            organizationId,
+            status: 'ACTIVE',
+            roles: {
+              some: { role: { organizationId: null, name: OWNER_ROLE_NAME } },
+            },
+          },
+        });
+        if (activeOwners === 0) {
+          throw new ConflictException(
+            'An organization must keep at least one active owner.',
+          );
+        }
+      }
+    });
+  }
+
+  /** Roles must be built-in or belong to this organization, and stay within the caller's own permissions. */
+  private async resolveAssignableRoles(
+    organizationId: string,
+    actorPermissions: Set<string>,
+    roleIds: string[],
+    client: Pick<PrismaService, 'role'> = this.prisma,
   ) {
-    if (dto.status !== undefined) {
-      await this.updateMembershipStatus(
-        organizationId,
-        membershipId,
-        dto.status,
+    const uniqueIds = [...new Set(roleIds)];
+    const roles = await client.role.findMany({
+      where: {
+        id: { in: uniqueIds },
+        OR: [{ organizationId: null }, { organizationId }],
+      },
+      include: WITH_PERMISSIONS,
+    });
+    if (roles.length !== uniqueIds.length) {
+      throw new BadRequestException(
+        'One or more roles do not exist in this organization.',
       );
     }
-    if (dto.roleIds !== undefined) {
-      await this.assignMembershipRoles(membershipId, dto.roleIds);
+    this.assertWithinPermissions(
+      actorPermissions,
+      roles,
+      'You cannot assign a role with more access than your own.',
+    );
+    return roles;
+  }
+
+  private assertWithinPermissions(
+    actorPermissions: Set<string>,
+    roles: RoleWithPermissions[],
+    message: string,
+  ): void {
+    const exceeds = roles.some((role) =>
+      role.permissions.some(
+        ({ permission }) => !actorPermissions.has(toPermissionKey(permission)),
+      ),
+    );
+    if (exceeds) {
+      throw new ForbiddenException(message);
     }
   }
 
-  async assignMembershipRoles(
-    membershipId: string,
-    roleIds: string[],
-  ): Promise<void> {
-    await this.prisma.membershipRole.deleteMany({ where: { membershipId } });
-    await this.prisma.membershipRole.createMany({
-      data: roleIds.map((roleId) => ({ membershipId, roleId })),
-    });
+  private isOwnerRole(role: {
+    organizationId: string | null;
+    name: string;
+  }): boolean {
+    return role.organizationId === null && role.name === OWNER_ROLE_NAME;
   }
 
   /** Any ACTIVE member can see the roster — only mutating membership routes are permission-gated. */

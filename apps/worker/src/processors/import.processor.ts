@@ -13,20 +13,24 @@ export interface ImportProcessorDeps {
 const NON_ACTIVE_REGISTRATION_STATUSES: RegistrationStatus[] = ['CANCELLED', 'REFUNDED'];
 const MAX_REGISTRATION_NUMBER_ATTEMPTS = 5;
 
-async function processAuthorRow(prisma: PrismaClient, row: Record<string, string>): Promise<void> {
+async function processAuthorRow(prisma: PrismaClient, organizationId: string, row: Record<string, string>): Promise<void> {
   const validated = validateAuthorRow(row);
   if (!validated.ok) {
     throw new Error(validated.error);
   }
   const { email, ...rest } = validated.value;
   if (email) {
-    const existing = await prisma.author.findFirst({ where: { email } });
+    // Only this organization's own imported entries: an author on a submitted
+    // abstract belongs to that abstract, and other organizations' are off limits.
+    const existing = await prisma.author.findFirst({
+      where: { email, organizationId, abstracts: { none: {} } },
+    });
     if (existing) {
       await prisma.author.update({ where: { id: existing.id }, data: { ...rest, email } });
       return;
     }
   }
-  await prisma.author.create({ data: { ...rest, email } });
+  await prisma.author.create({ data: { ...rest, email, organizationId } });
 }
 
 async function processReviewerRow(prisma: PrismaClient, organizationId: string, row: Record<string, string>): Promise<void> {
@@ -125,7 +129,7 @@ async function processRow(
 ): Promise<void> {
   switch (type) {
     case 'AUTHORS':
-      return processAuthorRow(prisma, row);
+      return processAuthorRow(prisma, organizationId, row);
     case 'REVIEWERS':
       return processReviewerRow(prisma, organizationId, row);
     case 'REGISTRATIONS':

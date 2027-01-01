@@ -11,6 +11,7 @@ import { JwtStrategy } from './strategies/jwt.strategy';
 import { AUTH_MAILER, type AuthMailer } from './auth-mailer.interface';
 import { ConsoleAuthMailer } from './console-auth-mailer';
 import { ResendAuthMailer } from './resend-auth-mailer';
+import { RateLimiterService } from '../common/rate-limit/rate-limiter.service';
 import { ENV } from '../common/env/env.module';
 
 @Module({
@@ -20,6 +21,7 @@ import { ENV } from '../common/env/env.module';
     AuthService,
     PasswordService,
     TokenService,
+    RateLimiterService,
     JwtStrategy,
     {
       provide: AUTH_MAILER,

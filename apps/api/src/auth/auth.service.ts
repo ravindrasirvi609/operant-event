@@ -90,6 +90,8 @@ export class AuthService {
   ): Promise<TokenPair> {
     const user = await this.prisma.user.findUnique({
       where: { email: dto.email },
+      // The one query that needs it — PrismaService omits it everywhere else.
+      omit: { passwordHash: false },
     });
 
     if (!user) {
@@ -105,10 +107,7 @@ export class AuthService {
       throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
     }
 
-    if (
-      user.status === 'SUSPENDED' ||
-      user.status === 'DEACTIVATED'
-    ) {
+    if (this.isBlocked(user)) {
       throw new ForbiddenException('This account is not active.');
     }
 
@@ -158,7 +157,7 @@ export class AuthService {
       },
     });
 
-    if (!user) {
+    if (!user || this.isBlocked(user)) {
       throw new UnauthorizedException(
         'Refresh token is invalid or has expired.',
       );
@@ -429,6 +428,10 @@ export class AuthService {
         'This session does not belong to you.',
       );
     }
+  }
+
+  private isBlocked(user: { status: string }): boolean {
+    return user.status === 'SUSPENDED' || user.status === 'DEACTIVATED';
   }
 
   private async issueEmailVerification(user: {

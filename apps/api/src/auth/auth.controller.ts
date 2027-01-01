@@ -18,6 +18,12 @@ import { RefreshDto } from './dto/refresh.dto';
 import { VerifyEmailDto } from './dto/verify-email.dto';
 import { RequestPasswordResetDto } from './dto/request-password-reset.dto';
 import { ConfirmPasswordResetDto } from './dto/confirm-password-reset.dto';
+import { RateLimiterService } from '../common/rate-limit/rate-limiter.service';
+import {
+  loginLimits,
+  passwordResetLimits,
+  registrationLimits,
+} from './auth-rate-limits';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import {
   CurrentUser,
@@ -26,16 +32,29 @@ import {
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly rateLimiter: RateLimiterService,
+  ) {}
 
   @Post('register')
-  register(@Body() dto: RegisterDto) {
+  async register(@Body() dto: RegisterDto, @Req() request: Request) {
+    await this.rateLimiter.consume(registrationLimits(this.clientIp(request)));
     return this.authService.register(dto);
   }
 
   @Post('login')
-  login(@Body() dto: LoginDto, @Req() request: Request) {
-    return this.authService.login(dto, this.requestContext(request));
+  async login(@Body() dto: LoginDto, @Req() request: Request) {
+    // Counted before the password is checked, so simultaneous guesses can't
+    // slip past the limit together.
+    const limits = loginLimits(dto.email, this.clientIp(request));
+    await this.rateLimiter.consume(limits);
+    const result = await this.authService.login(
+      dto,
+      this.requestContext(request),
+    );
+    await this.rateLimiter.refund(limits);
+    return result;
   }
 
   @Post('refresh')
@@ -57,7 +76,13 @@ export class AuthController {
 
   @Post('password-reset/request')
   @HttpCode(HttpStatus.NO_CONTENT)
-  requestPasswordReset(@Body() dto: RequestPasswordResetDto) {
+  async requestPasswordReset(
+    @Body() dto: RequestPasswordResetDto,
+    @Req() request: Request,
+  ) {
+    await this.rateLimiter.consume(
+      passwordResetLimits(dto.email, this.clientIp(request)),
+    );
     return this.authService.requestPasswordReset(dto);
   }
 
@@ -89,6 +114,10 @@ export class AuthController {
     @Param('id') sessionId: string,
   ) {
     return this.authService.revokeSession(user.id, sessionId);
+  }
+
+  private clientIp(request: Request): string {
+    return request.ip ?? 'unknown';
   }
 
   private requestContext(request: Request): {
