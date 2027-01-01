@@ -13,25 +13,39 @@ export function NotificationList() {
   const markRead = useMarkNotificationRead();
 
   return (
-    <div className="flex items-center justify-between gap-3">
-  <h1 className="text-xl font-semibold">Notifications</h1>
-
-  <Button
-    size="sm"
-    variant="outline"
-    disabled={
-      !notificationsQuery.data?.length ||
-      clearNotifications.isPending
-    }
-    onClick={() => {
-      if (window.confirm('Clear all notifications from this list?')) {
-        clearNotifications.mutate();
-      }
-    }}
-  >
-    {clearNotifications.isPending ? 'Clearing...' : 'Clear All'}
-  </Button>
-</div>
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-xl font-semibold">Notifications</h1>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={!notificationsQuery.data?.length || clearNotifications.isPending}
+          onClick={() => {
+            if (window.confirm('Clear all notifications from this list?')) {
+              clearNotifications.mutate();
+            }
+          }}
+        >
+          {clearNotifications.isPending ? 'Clearing…' : 'Clear all'}
+        </Button>
+      </div>
+      <AsyncBoundary
+        query={notificationsQuery}
+        empty={<p className="text-sm text-muted-foreground">You have no notifications.</p>}
+      >
+        {(notifications) => (
+          <ul className="divide-y rounded-lg border">
+            {notifications.map((notification) => (
+              <NotificationRow
+                key={notification.id}
+                notification={notification}
+                onMarkRead={() => markRead.mutate(notification.id)}
+              />
+            ))}
+          </ul>
+        )}
+      </AsyncBoundary>
+    </div>
   );
 }
 
@@ -40,7 +54,7 @@ function NotificationRow({ notification, onMarkRead }: { notification: Notificat
   const body = (
     <div>
       <p className="text-sm font-medium">{notification.title}</p>
-      <p className="text-sm text-muted-foreground">{notification.message}</p>
+      <p className="whitespace-pre-line text-sm text-muted-foreground">{notification.message}</p>
       <p className="text-xs text-muted-foreground">{new Date(notification.createdAt).toLocaleString()}</p>
     </div>
   );

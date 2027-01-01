@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { useUpdateRegistrationType } from "@/hooks/use-registration-categories";
+import { endOfDayIso, startOfDayIso, toDateInputValue } from "@/lib/dates/date-input";
 import type { RegistrationType } from "@/lib/registrations/types";
 
 interface RegistrationTypeCardProps {
@@ -20,20 +21,6 @@ interface EditValues {
   capacity: string;
 }
 
-function dateInputValue(value: string) {
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return "";
-  }
-
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-
-  return `${year}-${month}-${day}`;
-}
-
 export function RegistrationTypeCard({
   conferenceId,
   categoryName,
@@ -46,8 +33,8 @@ export function RegistrationTypeCard({
     name: type.name,
     price: String(type.price),
     currency: type.currency,
-    startDate: dateInputValue(type.startDate),
-    endDate: dateInputValue(type.endDate),
+    startDate: toDateInputValue(type.startDate),
+    endDate: toDateInputValue(type.endDate),
     capacity: type.capacity == null ? "" : String(type.capacity),
   }));
 
@@ -59,8 +46,8 @@ export function RegistrationTypeCard({
       name: type.name,
       price: String(type.price),
       currency: type.currency,
-      startDate: dateInputValue(type.startDate),
-      endDate: dateInputValue(type.endDate),
+      startDate: toDateInputValue(type.startDate),
+      endDate: toDateInputValue(type.endDate),
       capacity: type.capacity == null ? "" : String(type.capacity),
     });
     setEditing(true);
@@ -118,8 +105,8 @@ export function RegistrationTypeCard({
         name: values.name.trim(),
         price: Number(values.price),
         currency: values.currency.trim().toUpperCase(),
-        startDate: values.startDate,
-        endDate: values.endDate,
+        startDate: startOfDayIso(values.startDate)!,
+        endDate: endOfDayIso(values.endDate)!,
         capacity: values.capacity === "" ? null : Number(values.capacity),
       });
 
