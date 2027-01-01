@@ -1,5 +1,11 @@
+import { randomUUID } from 'node:crypto';
 import { FilesService } from '../src/files/files.service';
 import { TestPlatform, type Tenant } from './tenant-fixtures';
+
+// Earlier runs leave their organizations behind, and a search would find those too.
+const run = randomUUID().slice(0, 8);
+const ONE = `mobileone${run}`;
+const TWO = `mobiletwo${run}`;
 
 /** What the mobile app needs beyond the routes the website uses. */
 describe('Mobile app routes (e2e)', () => {
@@ -11,8 +17,8 @@ describe('Mobile app routes (e2e)', () => {
   beforeAll(async () => {
     platform = await TestPlatform.start();
     [tenant, other] = await Promise.all([
-      platform.createTenant('mobileone'),
-      platform.createTenant('mobiletwo'),
+      platform.createTenant(ONE),
+      platform.createTenant(TWO),
     ]);
     asha = await platform.createUser('asha');
   });
@@ -34,7 +40,7 @@ describe('Mobile app routes (e2e)', () => {
 
   it('lists events of every organization to anyone signed in', async () => {
     await platform.call('get', '/events').expect(401);
-    const body = await directory('conference mobile');
+    const body = await directory(`conference ${run}`);
     const ids = body.items.map(({ id }: { id: string }) => id);
     expect(ids).toEqual(
       expect.arrayContaining([tenant.conferenceId, other.conferenceId]),
@@ -51,15 +57,15 @@ describe('Mobile app routes (e2e)', () => {
 
   it('finds an event by several words, in any order', async () => {
     await update({ city: 'Pune' });
-    const names = (await directory('pune mobileone')).items.map(
+    const names = (await directory(`pune ${ONE}`)).items.map(
       ({ name }: { name: string }) => name,
     );
-    expect(names).toEqual(['mobileone conference']);
-    expect((await directory('mobileone delhi')).items).toEqual([]);
+    expect(names).toEqual([`${ONE} conference`]);
+    expect((await directory(`${ONE} delhi`)).items).toEqual([]);
   });
 
   it('leaves out drafts, past events and suspended organizations', async () => {
-    const found = async () => (await directory('mobileone')).total;
+    const found = async () => (await directory(ONE)).total;
     await update({ status: 'DRAFT' });
     expect(await found()).toBe(0);
     await update({ status: 'OPEN' });
@@ -92,7 +98,7 @@ describe('Mobile app routes (e2e)', () => {
       id: tenant.conferenceId,
       slug: 'main',
       timezone: 'Asia/Kolkata',
-      organization: { name: 'mobileone' },
+      organization: { name: ONE },
     });
     expect(body[0].conference.endDate).toBeDefined();
     expect(body[0]).not.toHaveProperty('qrCode');
@@ -110,12 +116,12 @@ describe('Mobile app routes (e2e)', () => {
     const mine = await platform
       .call('get', '/abstracts/mine', { token: asha.token })
       .expect(200);
-    expect(mine.body[0].conference).toEqual({ name: 'mobileone conference' });
+    expect(mine.body[0].conference).toEqual({ name: `${ONE} conference` });
     const reviews = await platform
       .call('get', '/review-assignments/mine', { token: tenant.chair.token })
       .expect(200);
     expect(reviews.body[0]).toMatchObject({
-      conferenceName: 'mobileone conference',
+      conferenceName: `${ONE} conference`,
     });
     expect(reviews.body[0].abstract).not.toHaveProperty('submittedBy');
   });
