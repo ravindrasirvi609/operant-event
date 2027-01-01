@@ -120,3 +120,11 @@ export function usePublishConference(conferenceId: string) {
     },
   });
 }
+
+/** What the signed-in member may do here, counting roles limited to this event or its tracks. */
+export function useMyConferencePermissions(conferenceId: string) {
+  return useQuery({
+    queryKey: ['conferences', conferenceId, 'my-permissions'],
+    queryFn: () => apiGet<string[]>(`conferences/${conferenceId}/my-permissions`),
+  });
+}

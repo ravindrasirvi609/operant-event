@@ -7,7 +7,15 @@ import { Button } from '@/components/ui/button';
 import { AsyncBoundary } from '@/components/query/async-boundary';
 import { useMembers, useUpdateMember } from '@/hooks/use-members';
 import { useRoles } from '@/hooks/use-roles';
-import type { OrganizationMember } from '@/lib/organizations/types';
+import {
+  describeMemberRole,
+  roleChoicesError,
+  toRoleChoices,
+  toRoleGrants,
+  type RoleChoice,
+} from '@/lib/organizations/role-choices';
+import type { OrganizationMember, Role } from '@/lib/organizations/types';
+import { RolePicker } from './role-picker';
 
 function MemberRow({
   member,
@@ -17,22 +25,22 @@ function MemberRow({
 }: {
   member: OrganizationMember;
   organizationId: string;
-  availableRoles: { id: string; name: string }[];
+  availableRoles: Role[];
   currentUserId?: string;
 }) {
   const [editing, setEditing] = useState(false);
-  const [selectedRoleIds, setSelectedRoleIds] = useState(
-    member.roles.map((item) => item.role.id),
-  );
+  const [roleChoices, setRoleChoices] = useState<RoleChoice[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const updateMember = useUpdateMember(organizationId, member.id);
 
   async function saveRoles() {
-    setError(null);
+    const rolesError = roleChoicesError(roleChoices);
+    setError(rolesError);
+    if (rolesError) return;
 
     try {
-      await updateMember.mutateAsync({ roleIds: selectedRoleIds });
+      await updateMember.mutateAsync({ roles: toRoleGrants(roleChoices) });
       setEditing(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to update roles.');
@@ -74,29 +82,13 @@ function MemberRow({
       <td className="py-3 pr-3">
         {editing ? (
           <div className="min-w-44 space-y-2">
-            {availableRoles.map((role) => (
-              <label key={role.id} className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  className="size-4"
-                  checked={selectedRoleIds.includes(role.id)}
-                  onChange={(event) => {
-                    setSelectedRoleIds((previous) =>
-                      event.target.checked
-                        ? [...previous, role.id]
-                        : previous.filter((id) => id !== role.id),
-                    );
-                  }}
-                />
-                <span>{role.name}</span>
-              </label>
-            ))}
+            <RolePicker roles={availableRoles} value={roleChoices} onChange={setRoleChoices} />
 
             <div className="flex flex-wrap gap-2 pt-2">
               <Button
                 type="button"
                 size="sm"
-                disabled={updateMember.isPending || selectedRoleIds.length === 0}
+                disabled={updateMember.isPending}
                 onClick={saveRoles}
               >
                 Save roles
@@ -108,7 +100,6 @@ function MemberRow({
                 variant="outline"
                 disabled={updateMember.isPending}
                 onClick={() => {
-                  setSelectedRoleIds(member.roles.map((item) => item.role.id));
                   setEditing(false);
                   setError(null);
                 }}
@@ -119,14 +110,14 @@ function MemberRow({
           </div>
         ) : (
           <div className="space-y-2">
-            <p>{member.roles.map((item) => item.role.name).join(', ') || '—'}</p>
+            <p>{member.roles.map(describeMemberRole).join(', ') || '—'}</p>
 
             <Button
               type="button"
               size="sm"
               variant="outline"
               onClick={() => {
-                setSelectedRoleIds(member.roles.map((item) => item.role.id));
+                setRoleChoices(toRoleChoices(member.roles));
                 setEditing(true);
                 setError(null);
               }}

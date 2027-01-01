@@ -197,11 +197,11 @@ export class OrganizationsController {
   }
 
   /**
-   * Lists roles.
+   * Lists roles, for anyone who may hand them out.
    */
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @AllowSuperAdmin()
-  @RequirePermissions(PERMISSIONS.ORGANIZATION_MANAGE_ROLES)
+  @RequirePermissions(PERMISSIONS.ORGANIZATION_MANAGE_MEMBERS)
   @Get(':id/roles')
   listRoles(
     @Param('id') id: string,

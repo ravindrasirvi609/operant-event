@@ -7,8 +7,13 @@ import { ConferenceStatusBadge } from '@/components/conferences/conference-statu
 import { PublishConferenceButton } from '@/components/conferences/publish-conference-button';
 import { AsyncBoundary } from '@/components/query/async-boundary';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useChangeConferenceStatus, useConference, useUpdateConference } from '@/hooks/use-conferences';
-import { useMyPermissions, useOrganization } from '@/hooks/use-organizations';
+import {
+  useChangeConferenceStatus,
+  useConference,
+  useMyConferencePermissions,
+  useUpdateConference,
+} from '@/hooks/use-conferences';
+import { useOrganization } from '@/hooks/use-organizations';
 import { CONFERENCE_STATUSES, type ConferenceStatus } from '@/lib/conferences/types';
 import { ApiError } from '@/lib/api/backend';
 import { hasPermission, PERMISSIONS } from '@/lib/api/permissions';
@@ -28,7 +33,7 @@ export default function ConferenceOverviewPage({ params }: { params: Promise<{ c
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const organizationId = conferenceQuery.data?.organizationId ?? '';
-  const permissionsQuery = useMyPermissions(organizationId);
+  const permissionsQuery = useMyConferencePermissions(conferenceId);
   const organization = useOrganization(organizationId).data;
   const canUpdate = hasPermission(permissionsQuery.data ?? [], PERMISSIONS.CONFERENCE_UPDATE);
 
@@ -49,7 +54,7 @@ export default function ConferenceOverviewPage({ params }: { params: Promise<{ c
         <div className="space-y-6">
           <div className="flex items-center justify-between">
             <ConferenceStatusBadge status={conference.status} />
-            <PublishConferenceButton conferenceId={conferenceId} status={conference.status} />
+            {canUpdate ? <PublishConferenceButton conferenceId={conferenceId} status={conference.status} /> : null}
           </div>
 
           {organization && !['DRAFT', 'ARCHIVED'].includes(conference.status) ? (

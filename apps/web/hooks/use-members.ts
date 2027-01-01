@@ -3,7 +3,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiGet, apiPatch, apiPost } from '@/lib/api/client';
-import type { OrganizationMember } from '@/lib/organizations/types';
+import type { OrganizationMember, RoleGrant } from '@/lib/organizations/types';
 
 const membersQueryKey = (organizationId: string) => [
   'organizations',
@@ -13,14 +13,14 @@ const membersQueryKey = (organizationId: string) => [
 
 export interface UpdateMembershipInput {
   status?: 'ACTIVE' | 'DEACTIVATED';
-  roleIds?: string[];
+  roles?: RoleGrant[];
 }
 
 export interface InviteMemberInput {
   email: string;
   firstName: string;
   lastName: string;
-  roleIds: string[];
+  roles: RoleGrant[];
 }
 
 /** Fetch members belonging to the selected organization. */

@@ -103,6 +103,18 @@ describe('Organizations', () => {
     });
   });
 
+  it('shows the roles to an admin, who hands them out', async () => {
+    const { body } = await platform
+      .call('get', `/organizations/${a.organizationId}/roles`, {
+        token: a.admin.token,
+        organizationId: a.organizationId,
+      })
+      .expect(200);
+    expect(body.map(({ name }: { name: string }) => name)).toContain(
+      'Track Chair',
+    );
+  });
+
   describe('inviting someone who already has an account', () => {
     const invite = (tenant: Tenant, email: string) =>
       platform.call(
