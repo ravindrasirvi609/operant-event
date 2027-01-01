@@ -94,7 +94,7 @@ describe('EmailTemplatesService.resolve', () => {
     });
   });
 
-  it('returns null when neither a specific nor a default template exists', async () => {
+  it('falls back to the built-in text when the organization saved none', async () => {
     const prisma = fakePrisma({
       emailTemplate: {
         findFirst: jest.fn().mockResolvedValue(null),
@@ -107,6 +107,9 @@ describe('EmailTemplatesService.resolve', () => {
 
     await expect(
       service.resolve('org-1', 'conf-1', 'abstract.accepted'),
+    ).resolves.toMatchObject({ subject: expect.stringContaining('accepted') });
+    await expect(
+      service.resolve('org-1', 'conf-1', 'unknown.event'),
     ).resolves.toBeNull();
   });
 });
@@ -124,6 +127,7 @@ describe('EmailTemplatesService.findAll', () => {
 
     expect(findMany).toHaveBeenCalledWith({
       where: { organizationId: 'org-1' },
+      orderBy: { event: 'asc' },
     });
   });
 
@@ -142,6 +146,7 @@ describe('EmailTemplatesService.findAll', () => {
         organizationId: 'org-1',
         OR: [{ conferenceId: 'conf-1' }, { conferenceId: null }],
       },
+      orderBy: { event: 'asc' },
     });
   });
 });
@@ -182,84 +187,5 @@ describe('EmailTemplatesService.update', () => {
       where: { id: 'template-1' },
       data: { subject: 'New subject' },
     });
-  });
-});
-
-describe('EmailTemplatesService.ensureFeedbackCertificateTemplate', () => {
-  it('creates an organization-wide default template when it does not exist', async () => {
-    const create = jest.fn().mockResolvedValue({ id: 'template-new' });
-
-    const prisma = fakePrisma({
-      emailTemplate: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        findMany: jest.fn(),
-        create,
-        update: jest.fn(),
-      },
-    });
-    const service = new EmailTemplatesService(prisma);
-
-    const result = await service.ensureFeedbackCertificateTemplate('org-1');
-
-    expect(result).toEqual({
-      created: true,
-      template: { id: 'template-new' },
-    });
-
-    expect(create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        organizationId: 'org-1',
-        conferenceId: null,
-        event: 'conference.feedback_submitted',
-        subject: 'Your {{conferenceName}} Certificate Is Ready',
-        body: expect.stringContaining('{{certificatesUrl}}'),
-      }),
-    });
-  });
-
-  it('does not create a duplicate template when one already exists', async () => {
-    const existing = { id: 'template-existing' };
-    const create = jest.fn();
-
-    const prisma = fakePrisma({
-      emailTemplate: {
-        findFirst: jest.fn().mockResolvedValue(existing),
-        findMany: jest.fn(),
-        create,
-        update: jest.fn(),
-      },
-    });
-    const service = new EmailTemplatesService(prisma);
-
-    const result = await service.ensureFeedbackCertificateTemplate('org-1');
-
-    expect(result).toEqual({
-      created: false,
-      template: existing,
-    });
-    expect(create).not.toHaveBeenCalled();
-  });
-
-  it('rejects a conference that does not belong to the organization', async () => {
-    const create = jest.fn();
-
-    const prisma = fakePrisma({
-      conference: {
-        findFirst: jest.fn().mockResolvedValue(null),
-      },
-      emailTemplate: {
-        findFirst: jest.fn(),
-        findMany: jest.fn(),
-        create,
-        update: jest.fn(),
-      },
-    });
-    const service = new EmailTemplatesService(prisma);
-
-    await expect(
-      service.ensureFeedbackCertificateTemplate('org-1', 'conf-other'),
-    ).rejects.toBeInstanceOf(NotFoundException);
-
-    expect(create).not.toHaveBeenCalled();
   });
 });

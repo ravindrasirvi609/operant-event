@@ -1,38 +1,32 @@
-
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
+import {
+  defaultEmailTemplate,
+  eventVariables,
+  isNotificationEvent,
+  NOTIFICATION_EVENT_NAMES,
+} from './default-email-templates';
+import type { SaveEmailTemplateDto } from './dto/save-email-template.dto';
 import type { UpdateEmailTemplateDto } from './dto/update-email-template.dto';
-
-const FEEDBACK_SUBMITTED_EVENT = 'conference.feedback_submitted';
-
-const FEEDBACK_CERTIFICATE_SUBJECT =
-  'Your {{conferenceName}} Certificate Is Ready';
-
-const FEEDBACK_CERTIFICATE_BODY = [
-  'Hello,',
-  '',
-  'Thank you for submitting your feedback for {{conferenceName}}.',
-  '',
-  'You can visit the Certificates page to check your eligibility and download your certificate.',
-  '',
-  'Certificates page: {{certificatesUrl}}',
-  '',
-  'Regards,',
-  'Conference Organizing Team',
-].join('\n');
+import { templateVariables } from './template-renderer.service';
 
 @Injectable()
 export class EmailTemplatesService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * A conference-specific template takes priority over the organization default.
+   * The conference's own text, else the organization's, else the built-in one.
+   * `null` only for an event this application does not know.
    */
   async resolve(
     organizationId: string,
     conferenceId: string | null,
     event: string,
-  ) {
+  ): Promise<{ subject: string; body: string } | null> {
     if (conferenceId) {
       const specific = await this.prisma.emailTemplate.findFirst({
         where: { organizationId, conferenceId, event },
@@ -43,69 +37,70 @@ export class EmailTemplatesService {
       }
     }
 
-    return this.prisma.emailTemplate.findFirst({
+    const saved = await this.prisma.emailTemplate.findFirst({
       where: { organizationId, conferenceId: null, event },
     });
+
+    return (
+      saved ?? (isNotificationEvent(event) ? defaultEmailTemplate(event) : null)
+    );
   }
 
-  findAll(organizationId: string, conferenceId?: string) {
-    return this.prisma.emailTemplate.findMany({
+  /** Saved texts, plus the built-in one (`id: null`) for every event without an organization-wide text. */
+  async findAll(organizationId: string, conferenceId?: string) {
+    const saved = await this.prisma.emailTemplate.findMany({
       where: conferenceId
         ? { organizationId, OR: [{ conferenceId }, { conferenceId: null }] }
         : { organizationId },
+      orderBy: { event: 'asc' },
     });
+    const customized = new Set(
+      saved
+        .filter((template) => template.conferenceId === null)
+        .map(({ event }) => event),
+    );
+    const builtIn = NOTIFICATION_EVENT_NAMES.filter(
+      (event) => !customized.has(event),
+    ).map((event) => ({
+      id: null,
+      organizationId,
+      conferenceId: null,
+      event,
+      ...defaultEmailTemplate(event),
+    }));
+
+    return [...saved, ...builtIn].map((template) => ({
+      ...template,
+      variables: isNotificationEvent(template.event)
+        ? eventVariables(template.event)
+        : [],
+    }));
   }
 
-  /**
-   * Creates the feedback certificate email template if it does not exist.
-   * If conferenceId is omitted, creates an organization-wide default.
-   */
-  async ensureFeedbackCertificateTemplate(
+  /** Replaces the organization-wide text for one event. */
+  async saveForEvent(
     organizationId: string,
-    conferenceId?: string,
+    event: string,
+    { subject, body }: SaveEmailTemplateDto,
   ) {
-    if (conferenceId) {
-      const conference = await this.prisma.conference.findFirst({
-        where: { id: conferenceId, organizationId },
-        select: { id: true },
-      });
-
-      if (!conference) {
-        throw new NotFoundException(
-          'Conference not found in the current organization.',
-        );
-      }
+    if (!isNotificationEvent(event)) {
+      throw new NotFoundException('Email template not found.');
     }
+    this.assertKnownVariables(event, subject, body);
 
     const existing = await this.prisma.emailTemplate.findFirst({
-      where: {
-        organizationId,
-        conferenceId: conferenceId ?? null,
-        event: FEEDBACK_SUBMITTED_EVENT,
-      },
+      where: { organizationId, conferenceId: null, event },
+      select: { id: true },
     });
 
-    if (existing) {
-      return {
-        created: false,
-        template: existing,
-      };
-    }
-
-    const template = await this.prisma.emailTemplate.create({
-      data: {
-        organizationId,
-        conferenceId: conferenceId ?? null,
-        event: FEEDBACK_SUBMITTED_EVENT,
-        subject: FEEDBACK_CERTIFICATE_SUBJECT,
-        body: FEEDBACK_CERTIFICATE_BODY,
-      },
-    });
-
-    return {
-      created: true,
-      template,
-    };
+    return existing
+      ? this.prisma.emailTemplate.update({
+          where: { id: existing.id },
+          data: { subject, body },
+        })
+      : this.prisma.emailTemplate.create({
+          data: { organizationId, conferenceId: null, event, subject, body },
+        });
   }
 
   async update(
@@ -120,6 +115,7 @@ export class EmailTemplatesService {
     if (!template) {
       throw new NotFoundException('Email template not found.');
     }
+    this.assertKnownVariables(template.event, dto.subject, dto.body);
 
     return this.prisma.emailTemplate.update({
       where: { id: templateId },
@@ -128,5 +124,24 @@ export class EmailTemplatesService {
         ...(dto.body !== undefined && { body: dto.body }),
       },
     });
+  }
+
+  /** A variable the event does not provide would stop the email from being sent at all. */
+  private assertKnownVariables(
+    event: string,
+    ...texts: (string | undefined)[]
+  ): void {
+    if (!isNotificationEvent(event)) {
+      return;
+    }
+    const allowed = eventVariables(event);
+    const unknown = templateVariables(texts.join('\n')).filter(
+      (name) => !allowed.includes(name),
+    );
+    if (unknown.length > 0) {
+      throw new BadRequestException(
+        `This email cannot use ${unknown.join(', ')}. Available: ${allowed.join(', ')}.`,
+      );
+    }
   }
 }

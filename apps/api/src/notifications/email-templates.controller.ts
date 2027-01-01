@@ -4,7 +4,6 @@ import {
   Controller,
   Get,
   Param,
-  Post,
   Put,
   Query,
   UseGuards,
@@ -12,7 +11,7 @@ import {
 
 import { EmailTemplatesService } from './email-templates.service';
 import { UpdateEmailTemplateDto } from './dto/update-email-template.dto';
-import { EnsureFeedbackCertificateTemplateDto } from './dto/ensure-feedback-certificate-template.dto';
+import { SaveEmailTemplateDto } from './dto/save-email-template.dto';
 
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../common/guards/permissions.guard';
@@ -41,15 +40,13 @@ export class EmailTemplatesController {
     );
   }
 
-  @Post('feedback-certificate-default')
-  ensureFeedbackCertificateTemplate(
+  @Put('events/:event')
+  saveForEvent(
     @CurrentOrganizationId() organizationId: string,
-    @Body() dto: EnsureFeedbackCertificateTemplateDto,
+    @Param('event') event: string,
+    @Body() dto: SaveEmailTemplateDto,
   ) {
-    return this.emailTemplatesService.ensureFeedbackCertificateTemplate(
-      organizationId,
-      dto.conferenceId,
-    );
+    return this.emailTemplatesService.saveForEvent(organizationId, event, dto);
   }
 
   @Put(':id')
