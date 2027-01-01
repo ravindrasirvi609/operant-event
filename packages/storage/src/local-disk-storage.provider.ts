@@ -3,8 +3,7 @@ import { dirname, join } from 'node:path';
 import type { StorageProvider, UploadInput, UploadResult } from './storage-provider.interface';
 
 /**
- * Dev-only stopgap: writes to a local disk directory. Replace once
- * S3-vs-R2 (SRS §42.3) is decided.
+ * For development without Cloudflare R2: writes to a local disk directory.
  *
  * `baseDir` is passed in explicitly (from the shared `UPLOADS_DIR` env
  * var) rather than derived from `process.cwd()` — apps/api and

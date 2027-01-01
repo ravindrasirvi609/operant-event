@@ -1,7 +1,8 @@
-import { Module } from '@nestjs/common';
+import { Logger, Module } from '@nestjs/common';
 import type { Env } from '@operant-event/config';
 import {
-  LocalDiskStorageProvider,
+  createStorageProvider,
+  describeStorage,
   STORAGE_PROVIDER,
 } from '@operant-event/storage';
 import { ENV } from '../common/env/env.module';
@@ -14,7 +15,10 @@ import { FilesService } from './files.service';
     FilesService,
     {
       provide: STORAGE_PROVIDER,
-      useFactory: (env: Env) => new LocalDiskStorageProvider(env.UPLOADS_DIR),
+      useFactory: (env: Env) => {
+        new Logger(FilesModule.name).log(`Files: ${describeStorage(env)}.`);
+        return createStorageProvider(env);
+      },
       inject: [ENV],
     },
   ],

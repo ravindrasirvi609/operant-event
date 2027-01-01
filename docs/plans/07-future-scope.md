@@ -29,7 +29,7 @@ answered:
 | # | Decision | Affects |
 |---|---|---|
 | 1 | Custom auth vs. managed identity provider for enterprise customers | Enterprise SSO/SAML (§4 below) |
-| 2 | AWS S3 vs. Cloudflare R2 | All `File`/object-storage code from Phase 1 onward |
+| 2 | AWS S3 vs. Cloudflare R2 — **decided: R2** | All `File`/object-storage code from Phase 1 onward |
 | 3 | Vercel + managed backend vs. AWS from day one | Deployment/CI work started in Phase 0 |
 | 4 | Razorpay-first, Stripe-first, or both at launch | Phase 4's payment provider adapter |
 | 5 | Certificate template engine / PDF generation approach | Phase 5's certificate PDF job |

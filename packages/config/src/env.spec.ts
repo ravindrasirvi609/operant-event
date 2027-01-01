@@ -199,3 +199,27 @@ describe('production JWT secret validation', () => {
     ).not.toThrow();
   });
 });
+
+describe('Cloudflare R2 settings', () => {
+  const r2 = {
+    CLOUDFLARE_ACCOUNT_ID: 'account',
+    CLOUDFLARE_R2_ACCESS_KEY_ID: 'key-id',
+    CLOUDFLARE_R2_SECRET_ACCESS_KEY: 'secret',
+    CLOUDFLARE_R2_BUCKET_NAME: 'bucket',
+  };
+
+  it('accepts all of them', () => {
+    expect(loadEnv({ ...validBase, ...r2 })).toMatchObject(r2);
+  });
+
+  it('treats blank ones as not set', () => {
+    const blank = Object.fromEntries(Object.keys(r2).map((key) => [key, '']));
+    expect(loadEnv({ ...validBase, ...blank }).CLOUDFLARE_R2_BUCKET_NAME).toBeUndefined();
+  });
+
+  it('names what is missing when only some are set', () => {
+    expect(() =>
+      loadEnv({ ...validBase, ...r2, CLOUDFLARE_R2_SECRET_ACCESS_KEY: ' ' }),
+    ).toThrow(/CLOUDFLARE_R2_SECRET_ACCESS_KEY: .*R2/);
+  });
+});

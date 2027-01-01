@@ -80,6 +80,23 @@ aws ssm put-parameter --region "$REGION" --type SecureString \
   --name "${PREFIX}/UPLOADS_DIR" \
   --value "/home/ubuntu/operant-event-uploads"
 
+# Cloudflare R2 (file storage) — all four or none. Without them files go to
+# UPLOADS_DIR. Keep the bucket private; the API checks who may open a file.
+aws ssm put-parameter --region "$REGION" --type SecureString \
+  --name "${PREFIX}/CLOUDFLARE_ACCOUNT_ID" \
+  --value "<account id>"
+aws ssm put-parameter --region "$REGION" --type SecureString \
+  --name "${PREFIX}/CLOUDFLARE_R2_ACCESS_KEY_ID" \
+  --value "<access key id>"
+aws ssm put-parameter --region "$REGION" --type SecureString \
+  --name "${PREFIX}/CLOUDFLARE_R2_SECRET_ACCESS_KEY" \
+  --value "<secret access key>"
+aws ssm put-parameter --region "$REGION" --type SecureString \
+  --name "${PREFIX}/CLOUDFLARE_R2_BUCKET_NAME" \
+  --value "<bucket>"
+# After the first deploy with R2, copy the files uploaded before it:
+#   pnpm --filter api storage:copy-to-r2
+
 # Resend (email delivery) — only needed if sending real emails
 aws ssm put-parameter --region "$REGION" --type SecureString \
   --name "${PREFIX}/RESEND_API_KEY" \
