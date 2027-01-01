@@ -30,12 +30,13 @@ export function AbstractContent({
         {authors?.length ? (
           <Detail label="Authors">
             {authors
-              .map(
-                ({ firstName, lastName, institution, isPresenting, isCorresponding }) =>
+              .map(({ firstName, lastName, institution, isPresenting, isCorresponding }) => {
+                const roles = [isPresenting && 'presenting', isCorresponding && 'contact'].filter(Boolean);
+                return (
                   [`${firstName} ${lastName}`, institution].filter(Boolean).join(', ') +
-                  (isPresenting ? ' (presenting)' : '') +
-                  (isCorresponding ? ' (corresponding)' : ''),
-              )
+                  (roles.length ? ` (${roles.join(', ')})` : '')
+                );
+              })
               .join('\n')}
           </Detail>
         ) : null}
