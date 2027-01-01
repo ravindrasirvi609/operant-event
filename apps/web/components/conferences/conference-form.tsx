@@ -14,6 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
 import { listTimezones } from '@/lib/conferences/timezones';
 import type { Conference } from '@/lib/conferences/types';
 
@@ -118,7 +119,8 @@ export function ConferenceForm({
   return (
     <form
       onSubmit={handleSubmit(handleFormSubmit)}
-      className="w-full max-w-6xl space-y-6"      noValidate
+      className="w-full max-w-2xl space-y-6"
+      noValidate
     >
       <FormField
         label="Conference name"
@@ -136,7 +138,7 @@ export function ConferenceForm({
         <Input id="conf-short-name" {...register('shortName')} />
       </FormField>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid gap-6 sm:grid-cols-2 sm:gap-3">
         <FormField
           label="Start date"
           htmlFor="conf-start-date"
@@ -212,13 +214,14 @@ export function ConferenceForm({
         htmlFor="conf-description"
         error={errors.description?.message}
       >
-        <Input
+        <Textarea
           id="conf-description"
+          rows={5}
           {...register('description')}
         />
       </FormField>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid gap-6 sm:grid-cols-2 sm:gap-3">
         <FormField
           label="Venue name (optional)"
           htmlFor="conf-venue-name"
@@ -242,7 +245,7 @@ export function ConferenceForm({
         </FormField>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid gap-6 sm:grid-cols-2 sm:gap-3">
         <FormField
           label="City (optional)"
           htmlFor="conf-city"

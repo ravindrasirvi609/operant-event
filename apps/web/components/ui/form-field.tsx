@@ -19,13 +19,13 @@ export function FormField({ label, htmlFor, error, children, action }: FormField
     <div className="space-y-1.5">
       {action ? (
         <div className="flex items-center justify-between gap-2">
-          <label htmlFor={htmlFor} className="text-sm font-medium">
+          <label htmlFor={htmlFor} className="block text-sm font-medium">
             {label}
           </label>
           {action}
         </div>
       ) : (
-        <label htmlFor={htmlFor} className="text-sm font-medium">
+        <label htmlFor={htmlFor} className="block text-sm font-medium">
           {label}
         </label>
       )}

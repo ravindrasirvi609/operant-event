@@ -1,9 +1,23 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PrismaService } from '../common/prisma/prisma.service';
-import { NOTIFICATION_EVENTS } from '../notifications/notification.events';
+import {
+  NOTIFICATION_EVENTS,
+  type NotificationEventName,
+} from '../notifications/notification.events';
 import type { RecordDecisionDto } from './dto/record-decision.dto';
 import type { RequestRevisionDto } from './dto/request-revision.dto';
+
+/** Every decision is told to the author. */
+const DECISION_EVENTS: Record<
+  RecordDecisionDto['decision'],
+  NotificationEventName
+> = {
+  ACCEPTED: NOTIFICATION_EVENTS.ABSTRACT_ACCEPTED,
+  REJECTED: NOTIFICATION_EVENTS.ABSTRACT_REJECTED,
+  WAITLISTED: NOTIFICATION_EVENTS.ABSTRACT_WAITLISTED,
+  REVISION_REQUIRED: NOTIFICATION_EVENTS.ABSTRACT_REVISION_REQUIRED,
+};
 
 @Injectable()
 export class DecisionsService {
@@ -43,16 +57,18 @@ export class DecisionsService {
       data: { status: dto.decision },
     });
 
-    if (dto.decision === 'ACCEPTED') {
-      this.eventEmitter.emit(NOTIFICATION_EVENTS.ABSTRACT_ACCEPTED, {
-        organizationId,
-        conferenceId: abstract.conferenceId,
-        userId: abstract.submittedBy,
-        templateData: { abstractTitle: abstract.title },
-        entityType: 'abstract',
-        entityId: abstractId,
-      });
-    }
+    this.eventEmitter.emit(DECISION_EVENTS[dto.decision], {
+      organizationId,
+      conferenceId: abstract.conferenceId,
+      userId: abstract.submittedBy,
+      // An acceptance does not pass the reason on; the other messages do.
+      templateData: {
+        abstractTitle: abstract.title,
+        ...(dto.decision !== 'ACCEPTED' && { reason: dto.reason ?? '' }),
+      },
+      entityType: 'abstract',
+      entityId: abstractId,
+    });
 
     return decision;
   }

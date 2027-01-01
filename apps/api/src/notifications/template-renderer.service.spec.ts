@@ -54,4 +54,17 @@ describe('TemplateRendererService.render', () => {
 
     expect(result).toBe('Hello there!');
   });
+
+  it('leaves no gap where an optional text was left blank', () => {
+    expect(
+      new TemplateRendererService().render('Hello.\n\n{{reason}}\n\nBye.', {
+        reason: '',
+      }),
+    ).toBe('Hello.\n\nBye.');
+    expect(
+      new TemplateRendererService().render('Hello.\n\n{{reason}}', {
+        reason: '',
+      }),
+    ).toBe('Hello.');
+  });
 });

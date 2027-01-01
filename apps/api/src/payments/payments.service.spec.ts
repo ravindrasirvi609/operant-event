@@ -62,6 +62,15 @@ function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
 
 }
 
+/** An order as the service loads it: with the person it belongs to. */
+const registrantOrder = {
+  id: 'order-1',
+  orderNumber: 'ORD-1',
+  conferenceId: 'conf-1',
+  registrationId: 'reg-1',
+  registration: { userId: 'user-1' },
+};
+
 function fakeFilesService(): FilesService {
   return {
     assertSelfOwnedFile: jest.fn().mockResolvedValue(undefined),
@@ -1004,7 +1013,7 @@ describe('PaymentsService.rejectManualPayment', () => {
 
           .fn()
 
-          .mockResolvedValue({ id: 'order-1', status: 'PENDING' }),
+          .mockResolvedValue({ ...registrantOrder, status: 'PENDING' }),
 
         update: jest.fn(),
 
@@ -1054,7 +1063,7 @@ describe('PaymentsService.rejectManualPayment', () => {
 
           .fn()
 
-          .mockResolvedValue({ id: 'order-1', status: 'PENDING' }),
+          .mockResolvedValue({ ...registrantOrder, status: 'PENDING' }),
 
         update: jest.fn(),
 
@@ -1116,7 +1125,7 @@ describe('PaymentsService.rejectManualPayment', () => {
 
           .fn()
 
-          .mockResolvedValue({ id: 'order-1', status: 'PENDING' }),
+          .mockResolvedValue({ ...registrantOrder, status: 'PENDING' }),
 
         update: jest.fn(),
 
@@ -1190,7 +1199,7 @@ describe('PaymentsService.refund', () => {
 
           .fn()
 
-          .mockResolvedValue({ id: 'order-1', status: 'PENDING' }),
+          .mockResolvedValue({ ...registrantOrder, status: 'PENDING' }),
 
         update: jest.fn(),
 
@@ -1234,11 +1243,9 @@ describe('PaymentsService.refund', () => {
 
         findFirst: jest.fn().mockResolvedValue({
 
-          id: 'order-1',
+          ...registrantOrder,
 
           status: 'PAID',
-
-          registrationId: 'reg-1',
 
         }),
 
@@ -1300,4 +1307,76 @@ describe('PaymentsService.refund', () => {
 
   });
 
+});
+
+describe('PaymentsService messages to the registrant', () => {
+  const message = (templateData: object, entity: object) => ({
+    organizationId: 'org-1',
+    conferenceId: 'conf-1',
+    userId: 'user-1',
+    templateData,
+    ...entity,
+  });
+
+  function serviceFor(status: string, payment: object | null) {
+    const eventEmitter = fakeEventEmitter();
+    const service = new PaymentsService(
+      fakePrisma({
+        order: {
+          findFirst: jest.fn().mockResolvedValue({ ...registrantOrder, status }),
+        },
+        payment: { findFirst: jest.fn().mockResolvedValue(payment) },
+      }),
+      new Map(),
+      fakeInvoices(),
+      eventEmitter,
+      fakeFilesService(),
+    );
+    return { service, eventEmitter };
+  }
+
+  it('says why a payment was rejected and leads back to the payment step', async () => {
+    const { service, eventEmitter } = serviceFor('PENDING', { id: 'p-1' });
+    const entity = { entityType: 'registrationPayment', entityId: 'reg-1' };
+
+    await service.rejectManualPayment('org-1', 'order-1', 's-1', 'Unreadable.');
+    await service.rejectManualPayment('org-1', 'order-1', 's-1');
+
+    expect(eventEmitter.emit).toHaveBeenNthCalledWith(
+      1,
+      'payment.rejected',
+      message({ orderNumber: 'ORD-1', reason: 'Unreadable.' }, entity),
+    );
+    expect(eventEmitter.emit).toHaveBeenNthCalledWith(
+      2,
+      'payment.rejected',
+      message({ orderNumber: 'ORD-1', reason: '' }, entity),
+    );
+  });
+
+  it('says when an order was refunded', async () => {
+    const { service, eventEmitter } = serviceFor('PAID', { id: 'p-1' });
+
+    await service.refund('org-1', 'order-1', 's-1');
+
+    expect(eventEmitter.emit).toHaveBeenCalledWith(
+      'payment.refunded',
+      message(
+        { orderNumber: 'ORD-1' },
+        { entityType: 'order', entityId: 'order-1' },
+      ),
+    );
+  });
+
+  it('says nothing when there was nothing to reject or refund', async () => {
+    const pending = serviceFor('PENDING', null);
+    await expect(
+      pending.service.rejectManualPayment('org-1', 'order-1', 's-1'),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    await expect(
+      pending.service.refund('org-1', 'order-1', 's-1'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(pending.eventEmitter.emit).not.toHaveBeenCalled();
+  });
 });

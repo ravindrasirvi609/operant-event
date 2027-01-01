@@ -1,28 +1,8 @@
-'use client';
-
-import { useParams } from 'next/navigation';
-
+import type { Metadata } from 'next';
 import { ReviewerRoster } from '@/components/reviewers/reviewer-roster';
-import { useActiveOrganization } from '@/hooks/use-active-organization';
+
+export const metadata: Metadata = { title: 'Reviewers' };
 
 export default function ConferenceReviewersPage() {
-  const params = useParams<{ conferenceId: string }>();
-  const { activeOrgId } = useActiveOrganization();
-
-  const conferenceId = params?.conferenceId;
-
-  if (!activeOrgId || !conferenceId) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        Loading…
-      </p>
-    );
-  }
-
-  return (
-    <ReviewerRoster
-      organizationId={activeOrgId}
-      conferenceId={conferenceId}
-    />
-  );
+  return <ReviewerRoster />;
 }

@@ -19,6 +19,14 @@ export type AbstractStatus = (typeof ABSTRACT_STATUSES)[number];
 export const SUBMISSION_TYPES = ['ORAL', 'POSTER', 'E_POSTER', 'WORKSHOP', 'SYMPOSIUM'] as const;
 export type SubmissionType = (typeof SUBMISSION_TYPES)[number];
 
+/** Assigning reviewers does not change an abstract's status, so these cover everything still undecided. */
+export const AWAITING_DECISION_STATUSES: readonly AbstractStatus[] = [
+  'SUBMITTED',
+  'SCREENING',
+  'UNDER_REVIEW',
+  'RESUBMITTED',
+];
+
 /** Mirrors apps/api/src/abstracts/abstracts.service.ts's EDITABLE_STATUSES/WITHDRAWABLE_STATUSES exactly. */
 export const EDITABLE_STATUSES: readonly AbstractStatus[] = ['DRAFT', 'REVISION_REQUIRED'];
 export const WITHDRAWABLE_STATUSES: readonly AbstractStatus[] = [

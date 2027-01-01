@@ -1,10 +1,17 @@
-'use client';
-
-import { use } from 'react';
+import type { Metadata } from 'next';
 import { OrganizerAbstractsTable } from '@/components/abstracts/organizer-abstracts-table';
 
-export default function ConferenceAbstractsPage({ params }: { params: Promise<{ conferenceId: string }> }) {
-  const { conferenceId } = use(params);
+export const metadata: Metadata = { title: 'Abstracts' };
 
-  return <OrganizerAbstractsTable conferenceId={conferenceId} />;
+export default async function ConferenceAbstractsPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ conferenceId: string }>;
+  searchParams: Promise<{ status?: string }>;
+}) {
+  const { conferenceId } = await params;
+  const { status } = await searchParams;
+  const initialStatus = status === 'awaiting' ? 'AWAITING_DECISION' : 'ALL';
+  return <OrganizerAbstractsTable key={initialStatus} conferenceId={conferenceId} initialStatus={initialStatus} />;
 }

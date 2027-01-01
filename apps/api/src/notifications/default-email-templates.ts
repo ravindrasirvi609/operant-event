@@ -34,9 +34,25 @@ const DEFAULT_EMAIL_TEMPLATES: Record<NotificationEventName, EmailText> = {
     subject: 'Abstract accepted: {{abstractTitle}}',
     body: 'Congratulations! Your abstract "{{abstractTitle}}" has been accepted.',
   },
+  [NOTIFICATION_EVENTS.ABSTRACT_WAITLISTED]: {
+    subject: 'Abstract on the waiting list: {{abstractTitle}}',
+    body: 'Your abstract "{{abstractTitle}}" is on the waiting list. You will hear from us if it is accepted.\n\n{{reason}}',
+  },
+  [NOTIFICATION_EVENTS.ABSTRACT_REJECTED]: {
+    subject: 'Decision on your abstract: {{abstractTitle}}',
+    body: 'Thank you for submitting "{{abstractTitle}}". We are sorry to tell you that it has not been accepted.\n\n{{reason}}',
+  },
   [NOTIFICATION_EVENTS.PAYMENT_SUCCEEDED]: {
     subject: 'Payment received for order {{orderNumber}}',
     body: 'We have received your payment for order {{orderNumber}}. Thank you.',
+  },
+  [NOTIFICATION_EVENTS.PAYMENT_REJECTED]: {
+    subject: 'We could not confirm your payment for order {{orderNumber}}',
+    body: 'We could not confirm your payment for order {{orderNumber}}.\n\n{{reason}}\n\nOpen My registrations to check your payment details and send them again.',
+  },
+  [NOTIFICATION_EVENTS.PAYMENT_REFUNDED]: {
+    subject: 'Order {{orderNumber}} has been refunded',
+    body: 'Order {{orderNumber}} has been refunded and your registration is no longer active. Contact the organizers if the money has not reached you.',
   },
   [NOTIFICATION_EVENTS.CERTIFICATE_ISSUED]: {
     subject: 'Your certificate is ready',

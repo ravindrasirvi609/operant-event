@@ -3,7 +3,7 @@
 import { keepPreviousData, useMutation, useQuery, type UseQueryOptions, useQueryClient } from '@tanstack/react-query';
 import { apiGet, apiPost } from '@/lib/api/client';
 import type { Page } from '@/lib/api/page';
-import type { MyRegistration, Registrant, Registration } from '@/lib/registrations/types';
+import type { MyRegistration, Registrant, Registration, RegistrationStatus } from '@/lib/registrations/types';
 
 export function useMyRegistrations() {
   return useQuery({
@@ -13,10 +13,13 @@ export function useMyRegistrations() {
 }
 
 /** Organizer's list, searched and paged by the server. */
-export function useRegistrants(conferenceId: string, { search, page }: { search: string; page: number }) {
-  const query = new URLSearchParams({ page: String(page), ...(search && { search }) });
+export function useRegistrants(
+  conferenceId: string,
+  { search, status, page }: { search: string; status?: RegistrationStatus; page: number },
+) {
+  const query = new URLSearchParams({ page: String(page), ...(search && { search }), ...(status && { status }) });
   return useQuery({
-    queryKey: ['conferences', conferenceId, 'registrations', search, page],
+    queryKey: ['conferences', conferenceId, 'registrations', search, status ?? 'all', page],
     queryFn: () => apiGet<Page<Registrant>>(`conferences/${conferenceId}/registrations?${query}`),
     placeholderData: keepPreviousData,
   });

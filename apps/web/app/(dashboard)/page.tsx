@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { ButtonLink } from '@/components/ui/button-link';
 import { Input } from '@/components/ui/input';
 
 import {
@@ -170,6 +171,7 @@ function ConferenceList({
                 event.target.value,
               )
             }
+            aria-label="Search conferences"
             placeholder="Search conferences…"
             className="pl-8"
           />
@@ -186,8 +188,10 @@ function ConferenceList({
             )
           }
         >
-          <SelectTrigger className="sm:w-48">
-            <SelectValue placeholder="All statuses" />
+          <SelectTrigger aria-label="Status" className="sm:w-48">
+            <SelectValue>
+              {status === 'all' ? 'All statuses' : STATUS_LABELS[status]}
+            </SelectValue>
           </SelectTrigger>
 
           <SelectContent>
@@ -495,24 +499,15 @@ export default function DashboardHomePage() {
     </div>
 
     <div className="flex flex-wrap gap-3">
-      <Button
-        render={
-          <Link href="/organizations" />
-        }
-      >
+      <ButtonLink href="/organizations">
         <Building2 className="size-4" />
         Manage organizations
-      </Button>
+      </ButtonLink>
 
-      <Button
-        variant="outline"
-        render={
-          <Link href="/organizations/new" />
-        }
-      >
+      <ButtonLink variant="outline" href="/organizations/new">
         <Building2 className="size-4" />
         Create an organization
-      </Button>
+      </ButtonLink>
     </div>
   </div>
           ) : (
@@ -596,14 +591,10 @@ export default function DashboardHomePage() {
               </div>
 
 
-              <Button
-                render={
-                  <Link href="/conferences/new" />
-                }
-              >
+              <ButtonLink href="/conferences/new">
                 <CalendarPlus />
                 New conference
-              </Button>
+              </ButtonLink>
 
             </div>
 
@@ -621,13 +612,9 @@ export default function DashboardHomePage() {
                   title="No conferences yet"
                   description="Create your first conference to start accepting abstracts and registrations."
                   action={
-                    <Button
-                      render={
-                        <Link href="/conferences/new" />
-                      }
-                    >
+                    <ButtonLink href="/conferences/new">
                       Create your first conference
-                    </Button>
+                    </ButtonLink>
                   }
                 />
               }

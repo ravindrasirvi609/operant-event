@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ConfirmDialog } from './confirm-dialog';
@@ -94,5 +94,25 @@ describe('ConfirmDialog', () => {
     );
 
     expect(screen.queryByText('Withdraw abstract?')).not.toBeInTheDocument();
+  });
+
+  it('asks for the typed confirmation again after it was closed', async () => {
+    const dialog = (open: boolean) => (
+      <ConfirmDialog
+        open={open}
+        onOpenChange={() => {}}
+        title="Refund this order?"
+        confirmLabel="Refund"
+        onConfirm={() => {}}
+        requireTypedConfirmation="REFUND"
+      />
+    );
+    const { rerender } = render(dialog(true));
+    await userEvent.type(screen.getByRole('textbox'), 'REFUND');
+    expect(screen.getByRole('button', { name: 'Refund' })).toBeEnabled();
+    rerender(dialog(false));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    rerender(dialog(true));
+    expect(await screen.findByRole('button', { name: 'Refund' })).toBeDisabled();
   });
 });

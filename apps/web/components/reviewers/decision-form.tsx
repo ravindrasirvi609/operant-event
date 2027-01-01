@@ -1,165 +1,166 @@
 'use client';
 
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
-import { useState } from 'react';
-import { z } from 'zod';
-
+import { useState, type FormEvent } from 'react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Textarea } from '@/components/ui/textarea';
+import { useRecordDecision, useRequestRevision } from '@/hooks/use-decisions';
+import { errorMessage } from '@/lib/api/error-message';
+import type { DecisionType } from '@/lib/reviewers/types';
 
-import { useRecordDecision } from '@/hooks/use-decisions';
-import {
-  DECISION_TYPES,
-  type DecisionType,
-} from '@/lib/reviewers/types';
+/** The author is notified of every decision, with the reason unless the abstract is accepted. */
+const CHOICES: { value: DecisionType; label: string; hint: string; reasonLabel: string; action: string; done: string }[] = [
+  {
+    value: 'ACCEPTED',
+    label: 'Accept',
+    hint: 'The author is notified.',
+    reasonLabel: 'Private note (optional)',
+    action: 'Accept abstract',
+    done: 'Abstract accepted',
+  },
+  {
+    value: 'REVISION_REQUIRED',
+    label: 'Ask for a revision',
+    hint: 'The author is notified with your reason and can edit and resubmit.',
+    reasonLabel: 'What should change',
+    action: 'Ask for revision',
+    done: 'Revision requested',
+  },
+  {
+    value: 'WAITLISTED',
+    label: 'Waitlist',
+    hint: 'The author is notified, with your reason if you give one.',
+    reasonLabel: 'Reason for the author (optional)',
+    action: 'Waitlist abstract',
+    done: 'Abstract waitlisted',
+  },
+  {
+    value: 'REJECTED',
+    label: 'Reject',
+    hint: 'The author is notified, with your reason if you give one.',
+    reasonLabel: 'Reason for the author (optional)',
+    action: 'Reject abstract',
+    done: 'Abstract rejected',
+  },
+];
 
-const decisionSchema = z.object({
-  decision: z.enum(DECISION_TYPES),
-  reason: z.string().optional(),
-});
-
-type DecisionValues = z.infer<typeof decisionSchema>;
-
-export function DecisionForm({
-  conferenceId: _conferenceId,
-  abstractId,
-}: {
-  conferenceId: string;
-  abstractId: string;
-}) {
+export function DecisionForm({ abstractId, onDone }: { abstractId: string; onDone: () => void }) {
+  const [decision, setDecision] = useState<DecisionType | null>(null);
+  const [reason, setReason] = useState('');
+  const [dueDate, setDueDate] = useState('');
+  const [reasonError, setReasonError] = useState<string>();
   const recordDecision = useRecordDecision(abstractId);
+  const requestRevision = useRequestRevision(abstractId);
+  const choice = CHOICES.find(({ value }) => value === decision);
+  const isRevision = decision === 'REVISION_REQUIRED';
+  const isSaving = recordDecision.isPending || requestRevision.isPending;
 
-  const [submitError, setSubmitError] =
-    useState<string | null>(null);
-
-  const [recorded, setRecorded] =
-    useState(false);
-
-  const {
-    register,
-    handleSubmit,
-    watch,
-    setValue,
-    formState: { isSubmitting },
-  } = useForm<DecisionValues>({
-    resolver: zodResolver(decisionSchema),
-  });
-
-  const decision = watch('decision');
-
-  async function onSubmit(values: DecisionValues) {
-    setSubmitError(null);
-    setRecorded(false);
-
-    try {
-      await recordDecision.mutateAsync(values);
-      setRecorded(true);
-    } catch (error) {
-      setSubmitError(
-        error instanceof Error
-          ? error.message
-          : 'Failed to record decision.',
-      );
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (!choice) {
+      return;
+    }
+    const text = reason.trim();
+    if (isRevision && !text) {
+      setReasonError('Tell the author what to change.');
+      return;
+    }
+    const outcome = {
+      onSuccess: () => {
+        toast.success(choice.done);
+        onDone();
+      },
+      onError: (error: Error) => toast.error(errorMessage(error, 'The decision was not saved. Try again.')),
+    };
+    // Blank fields are left out: the API refuses an empty date.
+    if (isRevision) {
+      requestRevision.mutate({ reason: text, dueDate: dueDate || undefined }, outcome);
+    } else {
+      recordDecision.mutate({ decision: choice.value, reason: text || undefined }, outcome);
     }
   }
 
   return (
-    <div className="max-w-md">
-      <form
-        onSubmit={handleSubmit(onSubmit)}
-        className="space-y-5"
-        noValidate
-      >
-        {/* Decision */}
-        <FormField
-          label="Decision"
-          htmlFor="decision-type"
-        >
-          <Select
+    <Card>
+      <CardContent>
+        <form onSubmit={handleSubmit} className="space-y-6" noValidate>
+          <RadioGroup
+            aria-label="Decision"
+            className="gap-3"
             value={decision}
             onValueChange={(value) => {
-              if (value) {
-                setValue(
-                  'decision',
-                  value as DecisionType,
-                  {
-                    shouldValidate: true,
-                  },
-                );
-              }
+              setDecision(value as DecisionType);
+              setReasonError(undefined);
             }}
           >
-            <SelectTrigger
-              id="decision-type"
-              className="w-full"
-            >
-              <SelectValue placeholder="Select a decision" />
-            </SelectTrigger>
+            {CHOICES.map(({ value, label, hint }) => (
+              <label
+                key={value}
+                className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/50 has-data-checked:border-primary has-data-checked:bg-primary/5"
+              >
+                <RadioGroupItem
+                  value={value}
+                  aria-labelledby={`decision-${value}`}
+                  aria-describedby={`decision-${value}-hint`}
+                  className="mt-0.5"
+                />
+                <span>
+                  <span id={`decision-${value}`} className="block font-medium">
+                    {label}
+                  </span>
+                  <span id={`decision-${value}-hint`} className="block text-muted-foreground">
+                    {hint}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </RadioGroup>
 
-            <SelectContent>
-              {DECISION_TYPES.map((type) => (
-                <SelectItem
-                  key={type}
-                  value={type}
-                >
-                  {type}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </FormField>
+          {choice ? (
+            <>
+              <FormField
+                label={choice.reasonLabel}
+                htmlFor="decision-reason"
+                error={reasonError}
+              >
+                <Textarea
+                  id="decision-reason"
+                  rows={4}
+                  aria-invalid={Boolean(reasonError)}
+                  value={reason}
+                  onChange={(event) => {
+                    setReason(event.target.value);
+                    setReasonError(undefined);
+                  }}
+                />
+              </FormField>
+              {isRevision ? (
+                <FormField label="Resubmit by (optional)" htmlFor="revision-due-date">
+                  <Input
+                    id="revision-due-date"
+                    type="date"
+                    className="sm:w-48"
+                    value={dueDate}
+                    onChange={(event) => setDueDate(event.target.value)}
+                  />
+                </FormField>
+              ) : null}
+            </>
+          ) : null}
 
-        {/* Reason */}
-        <FormField
-          label="Reason (optional)"
-          htmlFor="decision-reason"
-        >
-          <Input
-            id="decision-reason"
-            placeholder="Enter a reason for this decision"
-            {...register('reason')}
-          />
-        </FormField>
-
-        {/* Error */}
-        {submitError ? (
-          <p
-            role="alert"
-            className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+          <Button
+            type="submit"
+            variant={decision === 'REJECTED' ? 'destructive' : 'default'}
+            disabled={!choice || isSaving}
           >
-            {submitError}
-          </p>
-        ) : null}
-
-        {/* Success */}
-        {recorded ? (
-          <p
-            role="status"
-            className="rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700"
-          >
-            Decision recorded successfully.
-          </p>
-        ) : null}
-
-        {/* Submit */}
-        <Button
-          type="submit"
-          disabled={isSubmitting || !decision}
-        >
-          {isSubmitting
-            ? 'Recording…'
-            : 'Record decision'}
-        </Button>
-      </form>
-    </div>
+            {isSaving ? 'Saving…' : (choice?.action ?? 'Choose a decision')}
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
   );
 }

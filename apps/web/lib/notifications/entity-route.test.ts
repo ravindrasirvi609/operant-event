@@ -24,6 +24,12 @@ describe('notificationEntityRoute', () => {
     expect(notificationEntityRoute({ entityType: 'order', entityId: 'order-1' })).toBe('/orders/order-1');
   });
 
+  it('maps a rejected payment to the step where it can be sent again', () => {
+    expect(notificationEntityRoute({ entityType: 'registrationPayment', entityId: 'reg-1' })).toBe(
+      '/registrations/reg-1/checkout',
+    );
+  });
+
   it('maps a certificate to its detail page', () => {
     expect(notificationEntityRoute({ entityType: 'certificate', entityId: 'cert-1' })).toBe('/certificates/cert-1');
   });

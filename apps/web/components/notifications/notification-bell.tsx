@@ -1,8 +1,8 @@
 
 'use client';
 
-import Link from 'next/link';
 import { useNotifications } from '@/hooks/use-notifications';
+import { ButtonLink } from '@/components/ui/button-link';
 import { Bell } from 'lucide-react';
 
 export function NotificationBell() {
@@ -13,26 +13,22 @@ export function NotificationBell() {
   ).length;
 
   return (
-    <Link
+    <ButtonLink
+      variant="ghost"
+      size="icon"
       href="/notifications"
-      className="relative inline-flex h-7 shrink-0 items-center justify-center gap-2 rounded-lg px-2.5 text-sm font-medium transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      aria-label={
-        unreadCount > 0
-          ? `Notifications, ${unreadCount} unread`
-          : 'Notifications'
-      }
+      aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+      className="relative max-md:size-9"
     >
-      <Bell className="size-4" aria-hidden="true" />
-      <span>Notifications</span>
-
-      {unreadCount > 0 && (
+      <Bell aria-hidden="true" />
+      {unreadCount > 0 ? (
         <span
-          className="ml-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-xs text-destructive-foreground"
-          aria-label={`${unreadCount} unread notifications`}
+          aria-hidden="true"
+          className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground tabular-nums"
         >
-          {unreadCount}
+          {unreadCount > 99 ? '99+' : unreadCount}
         </span>
-      )}
-    </Link>
+      ) : null}
+    </ButtonLink>
   );
 }

@@ -75,6 +75,9 @@ export interface Order {
   currency: string;
   status: OrderStatus;
   items?: OrderItem[];
+  /** Only on the organizer's list of orders, like `registration`. */
+  payments?: Payment[];
+  registration?: { registrationNumber: string; user: { firstName: string; lastName: string } };
 }
 
 export interface Payment {
