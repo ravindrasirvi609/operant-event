@@ -4,8 +4,6 @@ import { SessionsService } from './sessions.service';
 import type { PrismaService } from '../common/prisma/prisma.service';
 import type { ScheduleConflictService } from './schedule-conflict.service';
 
-const CONFERENCE_START = new Date('2027-01-01T00:00:00.000Z');
-const CONFERENCE_END = new Date('2027-03-03T00:00:00.000Z');
 const SESSION_DATE = new Date('2027-01-01T00:00:00.000Z');
 
 function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {

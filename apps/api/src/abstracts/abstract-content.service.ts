@@ -40,6 +40,8 @@ export class AbstractContentService {
       conferenceId,
       abstractId,
     );
+    // Taken out of the answer: it holds the settings and form fields.
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { conference, authors, ...details } = abstract;
     return {
       ...details,

@@ -283,7 +283,7 @@ describe('Roles limited to an event or a track (e2e)', () => {
 
     // As a whole row: Jest would take a missing body for its `done` callback.
     it.each(
-      ROUTES.map((route) => ({ name: route.slice(0, 2).join(' '), route })),
+      ROUTES.map((route) => ({ name: `${route[0]} ${route[1]}`, route })),
     )(
       '$name works for that event and no other',
       async ({ route: [method, , path, body] }) => {
