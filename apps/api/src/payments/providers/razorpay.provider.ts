@@ -16,6 +16,11 @@ interface RazorpayPaymentEntity {
   currency: string;
 }
 
+const PAYMENT_OUTCOME: Record<string, ParsedWebhookEvent['status']> = {
+  'payment.captured': 'SUCCESS',
+  'payment.failed': 'FAILED',
+};
+
 /**
  * `createCheckout` calls Razorpay's real Orders API — genuinely
  * untestable without live credentials/network, unlike the signature
@@ -80,21 +85,26 @@ export class RazorpayProvider implements PaymentProvider {
     );
   }
 
-  parseWebhookEvent(rawBody: string): ParsedWebhookEvent {
+  parseWebhookEvent(rawBody: string): ParsedWebhookEvent | null {
     const payload = JSON.parse(rawBody) as {
       event?: string;
       payload?: { payment?: { entity?: RazorpayPaymentEntity } };
     };
+    const status = payload.event && PAYMENT_OUTCOME[payload.event];
+    if (!status) {
+      return null;
+    }
     const entity = payload.payload?.payment?.entity;
     if (!entity?.id || !entity.order_id) {
       throw new Error('Unrecognized Razorpay webhook payload shape.');
     }
 
     return {
-      eventId: entity.id,
+      // One payment sends several events (authorized, captured, failed).
+      eventId: `${payload.event}:${entity.id}`,
       providerOrderId: entity.order_id,
       providerPaymentId: entity.id,
-      status: payload.event === 'payment.captured' ? 'SUCCESS' : 'FAILED',
+      status,
       amount: entity.amount / 100,
       currency: entity.currency,
     };

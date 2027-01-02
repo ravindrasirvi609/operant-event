@@ -1,19 +1,25 @@
-/** Minimal field subsets mirroring @operant-event/database's generated model shapes — only what each export column set needs. */
+/** What each export needs of the database rows, with the names that make an id readable. */
+export interface Person {
+  firstName: string;
+  lastName: string;
+  email: string;
+}
+
 export interface AbstractRow {
   id: string;
   submissionNumber: string | null;
   title: string;
   submissionType: string;
   status: string;
-  trackId: string | null;
-  submittedBy: string;
+  track: { name: string } | null;
+  submittedAt: Date | null;
 }
 
 export interface RegistrationRow {
   id: string;
   registrationNumber: string;
-  userId: string;
-  registrationTypeId: string;
+  user: Person;
+  registrationType: { name: string; category: { name: string } };
   status: string;
   totalAmount: { toString(): string };
   currency: string;
@@ -22,7 +28,7 @@ export interface RegistrationRow {
 
 export interface PaymentRow {
   id: string;
-  orderId: string;
+  order: { orderNumber: string; registration: { registrationNumber: string; user: Person } };
   provider: string;
   amount: { toString(): string };
   currency: string;
@@ -36,6 +42,5 @@ export interface AuditLogRow {
   action: string;
   entityType: string;
   entityId: string;
-  actorUserId: string | null;
   createdAt: Date;
 }

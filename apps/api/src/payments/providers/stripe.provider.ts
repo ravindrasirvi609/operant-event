@@ -17,6 +17,12 @@ interface StripeCheckoutSessionObject {
   payment_status: string;
 }
 
+const PAYMENT_OUTCOME: Record<string, ParsedWebhookEvent['status']> = {
+  'checkout.session.completed': 'SUCCESS',
+  'checkout.session.async_payment_succeeded': 'SUCCESS',
+  'checkout.session.async_payment_failed': 'FAILED',
+};
+
 /**
  * `createCheckout` calls Stripe's real Checkout Sessions API — genuinely
  * untestable without live credentials/network, unlike the signature
@@ -85,19 +91,24 @@ export class StripeProvider implements PaymentProvider {
     );
   }
 
-  parseWebhookEvent(rawBody: string): ParsedWebhookEvent {
+  parseWebhookEvent(rawBody: string): ParsedWebhookEvent | null {
     const payload = JSON.parse(rawBody) as {
       id?: string;
       type?: string;
       data?: { object?: StripeCheckoutSessionObject };
     };
+    const status = payload.type && PAYMENT_OUTCOME[payload.type];
     const object = payload.data?.object;
+    // A completed checkout can still be waiting for a bank transfer; Stripe
+    // sends another event when that money arrives or does not.
     if (
-      !payload.id ||
-      payload.type !== 'checkout.session.completed' ||
-      !object?.payment_intent ||
-      !object.id
+      !status ||
+      (payload.type === 'checkout.session.completed' &&
+        object?.payment_status !== 'paid')
     ) {
+      return null;
+    }
+    if (!payload.id || !object?.payment_intent || !object.id) {
       throw new Error('Unrecognized Stripe webhook payload shape.');
     }
 
@@ -105,7 +116,7 @@ export class StripeProvider implements PaymentProvider {
       eventId: payload.id,
       providerOrderId: object.id,
       providerPaymentId: object.payment_intent,
-      status: object.payment_status === 'paid' ? 'SUCCESS' : 'FAILED',
+      status,
       amount: object.amount_total / 100,
       currency: object.currency,
     };

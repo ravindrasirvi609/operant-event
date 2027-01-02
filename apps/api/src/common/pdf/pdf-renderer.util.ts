@@ -1,11 +1,7 @@
-
 import PDFDocument from 'pdfkit';
-import {
-  PDFDocument as PdfLibDocument,
-  StandardFonts,
-  rgb,
-} from 'pdf-lib';
+import { PDFDocument as PdfLibDocument } from 'pdf-lib';
 import QRCode from 'qrcode';
+import { useFontFor } from './pdf-fonts.util';
 
 export interface InvoicePdfItem {
   description: string;
@@ -53,9 +49,10 @@ export interface CertificatePdfData {
 
 function renderPdf(
   draw: (doc: PDFKit.PDFDocument) => void,
+  options: PDFKit.PDFDocumentOptions = { margin: 50 },
 ): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ margin: 50 });
+    const doc = new PDFDocument(options);
     const chunks: Buffer[] = [];
 
     doc.on('data', (chunk: Buffer) => chunks.push(chunk));
@@ -71,39 +68,43 @@ function renderPdf(
   });
 }
 
-export function renderInvoicePdf(
-  data: InvoicePdfData,
-): Promise<Buffer> {
+export function renderInvoicePdf(data: InvoicePdfData): Promise<Buffer> {
   return renderPdf((doc) => {
-    doc.fontSize(20).text('Invoice', { align: 'center' });
+    const write = (text: string, options?: PDFKit.Mixins.TextOptions) =>
+      doc.text(text, { ...options, ...useFontFor(doc, text) });
+
+    doc.fontSize(20);
+    write('Invoice', { align: 'center' });
     doc.moveDown();
 
     doc.fontSize(10);
-    doc.text(`Invoice Number: ${data.invoiceNumber}`);
-    doc.text(`Order Number: ${data.orderNumber}`);
-    doc.text(`Issued: ${data.issuedAt.toISOString().slice(0, 10)}`);
-    doc.text(`Conference: ${data.conferenceName}`);
+    write(`Invoice Number: ${data.invoiceNumber}`);
+    write(`Order Number: ${data.orderNumber}`);
+    write(`Issued: ${data.issuedAt.toISOString().slice(0, 10)}`);
+    write(`Conference: ${data.conferenceName}`);
     doc.moveDown();
 
-    doc.text(`Billed To: ${data.billedToName}`);
-    doc.text(data.billedToEmail);
+    write(`Billed To: ${data.billedToName}`);
+    write(data.billedToEmail);
     doc.moveDown();
 
-    doc.fontSize(11).text('Items', { underline: true });
+    doc.fontSize(11);
+    write('Items', { underline: true });
     doc.fontSize(10);
 
     for (const item of data.items) {
-      doc.text(
+      write(
         `${item.description} x${item.quantity} — ${data.currency} ${item.unitPrice} = ${data.currency} ${item.totalPrice}`,
       );
     }
 
     doc.moveDown();
-    doc.text(`Subtotal: ${data.currency} ${data.subtotal}`);
-    doc.text(`Discount: ${data.currency} ${data.discount}`);
-    doc.text(`Tax: ${data.currency} ${data.tax}`);
+    write(`Subtotal: ${data.currency} ${data.subtotal}`);
+    write(`Discount: ${data.currency} ${data.discount}`);
+    write(`Tax: ${data.currency} ${data.tax}`);
 
-    doc.fontSize(12).text(`Total: ${data.currency} ${data.total}`, {
+    doc.fontSize(12);
+    write(`Total: ${data.currency} ${data.total}`, {
       underline: true,
     });
   });
@@ -175,40 +176,27 @@ export async function renderCertificatePdf(
 
   if (!hasBuffer && !hasMimeType) {
     return renderPdf((doc) => {
-      doc.fontSize(24).text('Certificate', { align: 'center' });
-      doc.fontSize(14).text(data.certificateType, {
-        align: 'center',
-      });
+      const write = (size: number, text: string) =>
+        doc
+          .fontSize(size)
+          .text(text, { align: 'center', ...useFontFor(doc, text) });
 
-      doc.moveDown(2);
-
-      doc.fontSize(11).text('This certifies that', {
-        align: 'center',
-      });
-
-      doc.fontSize(20).text(data.holderName, {
-        align: 'center',
-      });
-
-      doc.fontSize(11).text(
-        `participated in ${data.conferenceName}`,
-        { align: 'center' },
+      write(24, 'Certificate');
+      write(
+        14,
+        data.certificateType.charAt(0) +
+          data.certificateType.slice(1).toLowerCase(),
       );
-
       doc.moveDown(2);
-      doc.fontSize(9);
 
-      doc.text(`Certificate Number: ${data.certificateNumber}`, {
-        align: 'center',
-      });
+      write(11, 'This certifies that');
+      write(20, data.holderName);
+      write(11, `participated in ${data.conferenceName}`);
+      doc.moveDown(2);
 
-      doc.text(`Issued: ${data.issuedAt.toISOString().slice(0, 10)}`, {
-        align: 'center',
-      });
-
-      doc.text(`Verification Code: ${data.verificationCode}`, {
-        align: 'center',
-      });
+      write(9, `Certificate Number: ${data.certificateNumber}`);
+      write(9, `Issued: ${data.issuedAt.toISOString().slice(0, 10)}`);
+      write(9, `Verification Code: ${data.verificationCode}`);
     });
   }
 
@@ -247,9 +235,6 @@ export async function renderCertificatePdf(
 
   const { width, height } = page.getSize();
 
-  const regularFont = await pdf.embedFont(StandardFonts.Helvetica);
-  const boldFont = await pdf.embedFont(StandardFonts.HelveticaBold);
-
   const positions: CertificateTemplateFieldPositions = {
     ...DEFAULT_TEMPLATE_POSITIONS,
     ...(data.fieldPositions ?? {}),
@@ -284,28 +269,41 @@ export async function renderCertificatePdf(
     },
   ];
 
-  for (const field of fields) {
-    const position = getPosition(field.key, positions);
-    const font = field.bold ? boldFont : regularFont;
+  // pdf-lib does not shape Indian scripts, so pdfkit writes the texts on a
+  // page of the same size, which is then laid over the template.
+  const textPage = await renderPdf(
+    (doc) => {
+      for (const field of fields) {
+        doc.fontSize(field.fontSize);
+        const options = useFontFor(doc, field.value, field.bold);
+        const naturalWidth = doc.widthOfString(field.value, options);
+        const scale = Math.min(1, (width * 0.9) / naturalWidth);
+        doc.fontSize(field.fontSize * scale);
 
-    const textWidth = font.widthOfTextAtSize(
-      field.value,
-      field.fontSize,
-    );
-
-    // x/y in the editor represent the centre of the text.
-    const desiredX = (position.x / 100) * width - textWidth / 2;
-    const desiredY =
-      height - (position.y / 100) * height - field.fontSize / 2;
-
-    page.drawText(field.value, {
-      x: clamp(desiredX, 0, Math.max(0, width - textWidth)),
-      y: clamp(desiredY, 0, Math.max(0, height - field.fontSize)),
-      size: field.fontSize,
-      font,
-      color: rgb(0, 0, 0),
-    });
-  }
+        // x/y in the editor represent the centre of the text.
+        const textWidth = naturalWidth * scale;
+        const textHeight = doc.currentLineHeight();
+        const position = getPosition(field.key, positions);
+        doc.text(
+          field.value,
+          clamp(
+            (position.x / 100) * width - textWidth / 2,
+            0,
+            width - textWidth,
+          ),
+          clamp(
+            (position.y / 100) * height - textHeight / 2,
+            0,
+            Math.max(0, height - textHeight),
+          ),
+          { ...options, lineBreak: false },
+        );
+      }
+    },
+    { size: [width, height], margin: 0 },
+  );
+  const [texts] = await pdf.embedPdf(textPage);
+  page.drawPage(texts);
 
   const qrPosition = getPosition('qrCode', positions);
 

@@ -4,9 +4,11 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  Max,
   Min,
   MinLength,
 } from 'class-validator';
+import { MAX_PRICE } from './create-registration-type.dto';
 
 export class UpdateRegistrationTypeDto {
   @IsOptional()
@@ -15,8 +17,9 @@ export class UpdateRegistrationTypeDto {
   name?: string;
 
   @IsOptional()
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
+  @Max(MAX_PRICE)
   price?: number;
 
   @IsOptional()
@@ -35,5 +38,6 @@ export class UpdateRegistrationTypeDto {
   @IsOptional()
   @IsInt()
   @Min(0)
+  @Max(1_000_000)
   capacity?: number | null;
 }

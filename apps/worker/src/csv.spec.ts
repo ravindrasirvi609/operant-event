@@ -8,7 +8,11 @@ describe('toCsv', () => {
   it('writes a header row and correctly escapes a value containing a comma', () => {
     const csv = toCsv([{ name: 'Doe, Jane', amount: 100 }]);
 
-    expect(csv).toBe('name,amount\n"Doe, Jane",100\n');
+    expect(csv).toBe('\uFEFFname,amount\n"Doe, Jane",100\n');
+  });
+
+  it('never writes a cell that a spreadsheet would run as a formula', () => {
+    expect(toCsv([{ title: '=HYPERLINK("http://example.com")' }])).toContain(`'=HYPERLINK`);
   });
 });
 

@@ -29,7 +29,8 @@ export interface PaymentProvider {
   readonly name: string;
   createCheckout(input: CreateCheckoutInput): Promise<CreateCheckoutResult>;
   verifyWebhookSignature(rawBody: string, signatureHeader: string): boolean;
-  parseWebhookEvent(rawBody: string): ParsedWebhookEvent;
+  /** Null for events that say nothing about whether a payment went through. */
+  parseWebhookEvent(rawBody: string): ParsedWebhookEvent | null;
 }
 
 export const PAYMENT_PROVIDERS = Symbol('PAYMENT_PROVIDERS');

@@ -6,7 +6,13 @@ export function toCsv(rows: Record<string, unknown>[]): string {
   if (rows.length === 0) {
     return '';
   }
-  return stringify(rows, { header: true });
+  return stringify(rows, {
+    header: true,
+    // Excel needs the mark to show names in Hindi and other scripts.
+    bom: true,
+    // Titles and names come from anybody: a cell must never run as a formula.
+    escape_formulas: true,
+  });
 }
 
 export function fromCsv(csv: string): Record<string, string>[] {

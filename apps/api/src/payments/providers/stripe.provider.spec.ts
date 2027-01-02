@@ -54,7 +54,7 @@ describe('StripeProvider.parseWebhookEvent', () => {
     });
   });
 
-  it('maps an unpaid checkout session to FAILED', () => {
+  it('waits when a completed checkout is not paid yet', () => {
     const provider = new StripeProvider({} as Env);
     const rawBody = JSON.stringify({
       id: 'evt_abc123',
@@ -70,13 +70,18 @@ describe('StripeProvider.parseWebhookEvent', () => {
       },
     });
 
-    expect(provider.parseWebhookEvent(rawBody).status).toBe('FAILED');
+    expect(provider.parseWebhookEvent(rawBody)).toBeNull();
+    expect(
+      provider.parseWebhookEvent(
+        rawBody.replace('session.completed', 'session.async_payment_failed'),
+      )?.status,
+    ).toBe('FAILED');
   });
 
-  it('throws on an unrecognized payload shape instead of silently returning garbage', () => {
+  it('ignores events about something else', () => {
     const provider = new StripeProvider({} as Env);
-    expect(() =>
+    expect(
       provider.parseWebhookEvent('{"type":"something.else","data":{}}'),
-    ).toThrow();
+    ).toBeNull();
   });
 });

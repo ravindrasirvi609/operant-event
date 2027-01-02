@@ -20,10 +20,10 @@ function fakeFilesService(
 
 function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
   const base = {
-conferenceFeedback: {
-  findUnique: jest.fn(),
-  create: jest.fn(),
-},
+    conferenceFeedback: {
+      findUnique: jest.fn(),
+      create: jest.fn(),
+    },
 
     conference: { findFirst: jest.fn(), findUnique: jest.fn() },
     conferenceSetting: {
@@ -32,7 +32,10 @@ conferenceFeedback: {
         certificateShowFullName: true,
       }),
     },
-    registration: { findMany: jest.fn().mockResolvedValue([]), findFirst: jest.fn() },
+    registration: {
+      findMany: jest.fn().mockResolvedValue([]),
+      findFirst: jest.fn(),
+    },
     certificate: {
       findUnique: jest.fn().mockResolvedValue(null),
       findFirst: jest.fn(),
@@ -97,18 +100,27 @@ describe('CertificatesService.generateForConference', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
-  it('skips a certificate type that already has a row for the registration', async () => {
+  it('gives each type once to a person, and a workshop once per registration', async () => {
     const isEligible = jest.fn().mockResolvedValue(true);
-    const create = jest.fn();
+    const create = jest.fn().mockResolvedValue({ id: 'cert-1' });
     const prisma = fakePrisma({
       conference: { findFirst: jest.fn().mockResolvedValue({ id: 'conf-1' }) },
       registration: {
-        findMany: jest.fn().mockResolvedValue([{ id: 'reg-1' }]),
+        findMany: jest
+          .fn()
+          .mockResolvedValue([{ id: 'reg-1', userId: 'user-1' }]),
       },
       certificate: {
-        findUnique: jest.fn().mockResolvedValue({ id: 'existing-certificate' }),
-        findFirst: jest.fn(),
-        count: jest.fn(),
+        findMany: jest.fn().mockResolvedValue(
+          // Given for an earlier registration of the same person.
+          ['PARTICIPATION', 'PRESENTATION', 'SPEAKER', 'REVIEWER', 'CHAIR'].map(
+            (certificateType) => ({
+              certificateType,
+              registrationId: 'reg-0',
+              registration: { userId: 'user-1' },
+            }),
+          ),
+        ),
         create,
         update: jest.fn(),
       },
@@ -122,8 +134,8 @@ describe('CertificatesService.generateForConference', () => {
 
     await service.generateForConference('org-1', 'conf-1');
 
-    expect(isEligible).not.toHaveBeenCalled();
-    expect(create).not.toHaveBeenCalled();
+    expect(isEligible.mock.calls).toEqual([['WORKSHOP', 'reg-1']]);
+    expect(create).toHaveBeenCalledTimes(1);
   });
 
   it('creates a certificate for exactly the eligible types, skipping ineligible ones', async () => {
@@ -140,12 +152,12 @@ describe('CertificatesService.generateForConference', () => {
     const prisma = fakePrisma({
       conference: { findFirst: jest.fn().mockResolvedValue({ id: 'conf-1' }) },
       registration: {
-        findMany: jest.fn().mockResolvedValue([{ id: 'reg-1' }]),
+        findMany: jest
+          .fn()
+          .mockResolvedValue([{ id: 'reg-1', userId: 'user-1' }]),
       },
       certificate: {
-        findUnique: jest.fn().mockResolvedValue(null),
-        findFirst: jest.fn(),
-        count: jest.fn().mockResolvedValue(0),
+        findMany: jest.fn().mockResolvedValue([]),
         create,
         update: jest.fn(),
       },
@@ -214,6 +226,7 @@ describe('CertificatesService.issue', () => {
           verificationCode: 'ABC123',
           conference: { name: 'Operant Summit 2027', organizationId: 'org-1' },
           registration: {
+            status: 'CONFIRMED',
             userId: 'user-1',
             user: { firstName: 'Jane', lastName: 'Doe' },
           },
@@ -534,7 +547,6 @@ describe('CertificatesService.verifyByCode', () => {
     expect(result.holderName).toBe('Jane D.');
   });
 });
-
 
 describe('CertificatesService.submitConferenceFeedback', () => {
   it('saves feedback and emits the notification event', async () => {

@@ -81,6 +81,7 @@ export class TestPlatform {
       .compile();
     const app = module.createNestApplication<NestExpressApplication>({
       logger: false,
+      rawBody: true, // As in main.ts: payment webhooks are signed over it.
     });
     configureApp(app);
     // One listening server: otherwise every parallel request starts its own.

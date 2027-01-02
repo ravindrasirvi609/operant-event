@@ -1,10 +1,11 @@
-
 import {
   BadRequestException,
   ConflictException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { nextBusinessNumber, type OrderStatus } from '@operant-event/database';
 import { PrismaService } from '../common/prisma/prisma.service';
@@ -28,6 +29,8 @@ export interface RegistrationOrderResult {
 
 @Injectable()
 export class OrdersService {
+  private readonly logger = new Logger(OrdersService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     @Inject(PAYMENT_PROVIDERS)
@@ -61,37 +64,49 @@ export class OrdersService {
       where: { registrationId },
     });
 
-    if (existingOrder) {
-      throw new ConflictException(
-        'An order already exists for this registration.',
-      );
-    }
-
     const settings = await this.prisma.conferenceSetting.findUnique({
       where: { conferenceId: registration.conferenceId },
     });
 
     const paymentMode = settings?.paymentMode ?? 'MANUAL';
 
+    // An unpaid order for online payment can start the checkout again: the
+    // first attempt may have failed, or its page was closed.
+    if (
+      existingOrder &&
+      (paymentMode !== 'GATEWAY' || existingOrder.status !== 'PENDING')
+    ) {
+      throw new ConflictException(
+        'An order already exists for this registration.',
+      );
+    }
+
+    const provider =
+      paymentMode === 'GATEWAY'
+        ? this.findProvider(providerName ?? 'razorpay')
+        : null;
+
     const subtotal = Number(registration.totalAmount);
     const discount = 0;
     const tax = 0;
     const total = subtotal + tax - discount;
 
-    const order = await this.createNumberedOrder(
-      registration.conferenceId,
-      registrationId,
-      {
-        subtotal,
-        discount,
-        tax,
-        total,
-        currency: registration.currency,
-        registrationTypeId: registration.registrationTypeId,
-      },
-    );
+    const order =
+      existingOrder ??
+      (await this.createNumberedOrder(
+        registration.conferenceId,
+        registrationId,
+        {
+          subtotal,
+          discount,
+          tax,
+          total,
+          currency: registration.currency,
+          registrationTypeId: registration.registrationTypeId,
+        },
+      ));
 
-    if (paymentMode !== 'GATEWAY') {
+    if (!provider) {
       return {
         order,
         manualPaymentInstructions:
@@ -99,20 +114,22 @@ export class OrdersService {
       };
     }
 
-    const provider = this.providers.get(providerName ?? 'razorpay');
-
-    if (!provider) {
-      throw new BadRequestException(
-        `Unknown or unconfigured payment provider "${providerName ?? 'razorpay'}".`,
-      );
-    }
-
-    const checkout = await provider.createCheckout({
-      orderId: order.id,
-      orderNumber: order.orderNumber,
-      amount: total,
-      currency: order.currency,
-    });
+    const checkout = await provider
+      .createCheckout({
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        amount: total,
+        currency: order.currency,
+      })
+      .catch((error: unknown) => {
+        this.logger.error(
+          `Could not start the checkout of order ${order.id}.`,
+          error instanceof Error ? error.stack : String(error),
+        );
+        throw new ServiceUnavailableException(
+          'Online payment is not available right now. Please try again in a few minutes.',
+        );
+      });
 
     await this.prisma.payment.create({
       data: {
@@ -129,6 +146,16 @@ export class OrdersService {
       order,
       checkoutUrl: checkout.checkoutUrl,
     };
+  }
+
+  private findProvider(name: string): PaymentProvider {
+    const provider = this.providers.get(name);
+    if (!provider) {
+      throw new BadRequestException(
+        `Unknown or unconfigured payment provider "${name}".`,
+      );
+    }
+    return provider;
   }
 
   /**
@@ -167,30 +194,20 @@ export class OrdersService {
       return null;
     }
 
-    const hasGatewayPayment = order.payments.some(
-      (payment) => Boolean(payment.providerOrderId),
-    );
-
-    let manualPaymentInstructions: string | undefined;
-
-    if (!hasGatewayPayment) {
-      const settings = await this.prisma.conferenceSetting.findUnique({
-        where: {
-          conferenceId: registration.conferenceId,
-        },
-        select: {
-          manualPaymentInstructions: true,
-        },
-      });
-
-      manualPaymentInstructions =
-        settings?.manualPaymentInstructions?.trim() || undefined;
-    }
+    const settings = await this.prisma.conferenceSetting.findUnique({
+      where: { conferenceId: registration.conferenceId },
+      select: { manualPaymentInstructions: true, paymentMode: true },
+    });
+    const isOnline =
+      settings?.paymentMode === 'GATEWAY' ||
+      order.payments.some(({ providerOrderId }) => Boolean(providerOrderId));
 
     return {
       order,
-      paymentMode: hasGatewayPayment ? 'GATEWAY' : 'MANUAL',
-      manualPaymentInstructions,
+      paymentMode: isOnline ? 'GATEWAY' : 'MANUAL',
+      manualPaymentInstructions: isOnline
+        ? undefined
+        : settings?.manualPaymentInstructions?.trim() || undefined,
     };
   }
 

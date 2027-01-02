@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import {
   hasFreeSeat,
+  newRegistrationState,
   nextBusinessNumber,
   type Prisma,
 } from '@operant-event/database';
@@ -25,11 +26,7 @@ const NON_ACTIVE_STATUSES = ['CANCELLED', 'REFUNDED'] as const;
 export class RegistrationsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async register(
-    conferenceId: string,
-    userId: string,
-    categoryId: string,
-  ) {
+  async register(conferenceId: string, userId: string, categoryId: string) {
     const category = await this.prisma.registrationCategory.findFirst({
       where: { id: categoryId, conferenceId },
       include: {
@@ -115,7 +112,7 @@ export class RegistrationsService {
             ),
             userId,
             registrationTypeId: registrationType.id,
-            status: 'PENDING',
+            ...newRegistrationState(registrationType.price),
             totalAmount: registrationType.price,
             currency: registrationType.currency,
           },
