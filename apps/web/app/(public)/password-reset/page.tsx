@@ -5,9 +5,8 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { Button } from '@/components/ui/button';
-import { FormField } from '@/components/ui/form-field';
-import { Input } from '@/components/ui/input';
+import { EmailField, FormError, SubmitButton } from '@/components/public/auth-fields';
+import { AUTH_LINK, AuthShell } from '@/components/public/auth-shell';
 import { apiPost } from '@/lib/api/client';
 import { errorMessage } from '@/lib/api/error-message';
 
@@ -16,6 +15,8 @@ const requestSchema = z.object({
 });
 
 type RequestValues = z.infer<typeof requestSchema>;
+
+const LOOK = { hue: 'coral', seed: 'password-reset' } as const;
 
 export default function PasswordResetRequestPage() {
   const [submitted, setSubmitted] = useState(false);
@@ -40,39 +41,35 @@ export default function PasswordResetRequestPage() {
 
   if (submitted) {
     return (
-      <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-4 px-4 py-12 text-center">
-        <h1 className="text-xl font-semibold">Check your email</h1>
-        <p className="text-sm text-muted-foreground">
-          If an account exists for that email address, we&apos;ve sent a password reset link.
-        </p>
-      </div>
+      <AuthShell
+        {...LOOK}
+        title="Check your email"
+        description="If an account exists for that email address, we've sent a password reset link."
+      >
+        <Link href="/login" className={AUTH_LINK}>
+          Back to log in
+        </Link>
+      </AuthShell>
     );
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 px-4 py-12">
-      <div className="space-y-1">
-        <h1 className="text-xl font-semibold">Reset your password</h1>
-        <p className="text-sm text-muted-foreground">
-          Enter your email address and we&apos;ll send you a reset link.
-        </p>
-      </div>
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-        <FormField label="Email" htmlFor="email" error={errors.email?.message}>
-          <Input id="email" type="email" autoComplete="email" {...register('email')} />
-        </FormField>
-        {submitError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {submitError}
-          </p>
-        ) : null}
-        <Button type="submit" className="w-full" disabled={isSubmitting}>
-          {isSubmitting ? 'Sending…' : 'Send reset link'}
-        </Button>
+    <AuthShell
+      {...LOOK}
+      title="Reset your password"
+      description="Enter your email address and we'll send you a reset link."
+      busy={isSubmitting}
+    >
+      <form method="post" onSubmit={handleSubmit(onSubmit)} className="space-y-6" noValidate>
+        <FormError>{submitError}</FormError>
+        <EmailField error={errors.email?.message} {...register('email')} />
+        <SubmitButton busy={isSubmitting} busyLabel="Sending…">
+          Send reset link
+        </SubmitButton>
       </form>
-      <Link href="/login" className="text-sm text-muted-foreground hover:text-foreground">
+      <Link href="/login" className={AUTH_LINK}>
         Back to log in
       </Link>
-    </div>
+    </AuthShell>
   );
 }

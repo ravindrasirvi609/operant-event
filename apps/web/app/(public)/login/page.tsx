@@ -1,26 +1,19 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  AlertCircle,
-  Award,
-  CreditCard,
-  Eye,
-  EyeOff,
-  FileText,
-  Loader2,
-  Lock,
-  Mail,
-} from "lucide-react";
 import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
-import { Button } from "@/components/ui/button";
-import { FormField } from "@/components/ui/form-field";
-import { Input } from "@/components/ui/input";
+import {
+  EmailField,
+  FormError,
+  PasswordField,
+  SubmitButton,
+} from "@/components/public/auth-fields";
+import { AUTH_LINK, AuthShell } from "@/components/public/auth-shell";
 import { apiGet } from "@/lib/api/client";
 import { hasPermission, PERMISSIONS } from "@/lib/api/permissions";
 import type { MyOrganization } from "@/lib/organizations/types";
@@ -36,25 +29,6 @@ const loginSchema = z.object({
 });
 
 type LoginValues = z.infer<typeof loginSchema>;
-
-// -----------------------------------------------------------------------------
-// Hero features
-// -----------------------------------------------------------------------------
-
-const FEATURES = [
-  {
-    icon: FileText,
-    label: "Manage abstract submissions and peer review",
-  },
-  {
-    icon: CreditCard,
-    label: "Collect registrations and payments online",
-  },
-  {
-    icon: Award,
-    label: "Check in attendees and issue certificates",
-  },
-] as const;
 
 // -----------------------------------------------------------------------------
 // User information returned by /auth/me
@@ -78,7 +52,6 @@ function LoginForm() {
   const searchParams = useSearchParams();
 
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [showPassword, setShowPassword] = useState(false);
 
   const {
     register,
@@ -167,158 +140,46 @@ function LoginForm() {
   }
 
   return (
-    <main className="min-h-screen bg-background">
-      <div className="mx-auto grid min-h-screen max-w-6xl lg:grid-cols-2">
-        {/* Left / Hero section */}
-        <section className="hidden flex-col justify-center px-8 py-12 lg:flex lg:px-12">
-          <div className="max-w-lg">
-            <h1 className="text-4xl font-bold tracking-tight">
-              Run your events from one place.
-            </h1>
+    <AuthShell
+      title="Welcome back"
+      description="Log in to submit, review, register or run your event."
+      hue="blue"
+      seed="submit-review-show-up"
+      busy={isSubmitting}
+      slogan={
+        <>
+          Submit.
+          <br />
+          Review.
+          <br />
+          Show up.
+        </>
+      }
+    >
+      <form method="post" onSubmit={handleSubmit(onSubmit)} className="space-y-6" noValidate>
+        <FormError>{submitError}</FormError>
+        <EmailField error={errors.email?.message} {...register("email")} />
+        <PasswordField
+          id="password"
+          label="Password"
+          autoComplete="current-password"
+          error={errors.password?.message}
+          {...register("password")}
+        />
+        <SubmitButton busy={isSubmitting} busyLabel="Logging in…">
+          Log in
+        </SubmitButton>
+      </form>
 
-            <p className="mt-4 text-lg text-muted-foreground">
-              Manage submissions, peer review, registrations, payments,
-              check-in, programmes and certificates with Operant Events.
-            </p>
-
-            <div className="mt-8 space-y-4">
-              {FEATURES.map((feature) => {
-                const Icon = feature.icon;
-
-                return (
-                  <div key={feature.label} className="flex items-center gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-lg border bg-card">
-                      <Icon className="h-4 w-4" />
-                    </div>
-
-                    <span className="text-sm font-medium">{feature.label}</span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-
-        {/* Login section */}
-        <section className="flex items-center justify-center px-6 py-12">
-          <div className="w-full max-w-md">
-            <div className="rounded-xl border bg-card p-6 shadow-sm sm:p-8">
-              {/* Heading */}
-              <div className="mb-6">
-                <h2 className="text-2xl font-semibold">Welcome back</h2>
-
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Sign in to continue to Operant Events.
-                </p>
-              </div>
-
-              {/* Error */}
-              {submitError ? (
-                <div className="mb-5 flex gap-3 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <p>{submitError}</p>
-                </div>
-              ) : null}
-
-              {/* Form */}
-              <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
-                {/* Email */}
-                <FormField
-                  label="Email"
-                  htmlFor="email"
-                  error={errors.email?.message}
-                >
-                  <div className="relative">
-                    <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-
-                    <Input
-                      id="email"
-                      type="email"
-                      placeholder="you@example.com"
-                      autoComplete="email"
-                      className="pl-10"
-                      {...register("email")}
-                    />
-                  </div>
-                </FormField>
-
-                {/* Password */}
-                <FormField
-                  label="Password"
-                  htmlFor="password"
-                  error={errors.password?.message}
-                >
-                  <div className="relative">
-                    <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-
-                    <Input
-                      id="password"
-                      type={showPassword ? "text" : "password"}
-                      placeholder="Enter your password"
-                      autoComplete="current-password"
-                      className="pl-10 pr-10"
-                      {...register("password")}
-                    />
-
-                    <button
-                      type="button"
-                      aria-label={
-                        showPassword ? "Hide password" : "Show password"
-                      }
-                      onClick={() => setShowPassword((value) => !value)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
-                    >
-                      {showPassword ? (
-                        <EyeOff className="h-4 w-4" />
-                      ) : (
-                        <Eye className="h-4 w-4" />
-                      )}
-                    </button>
-                  </div>
-                </FormField>
-
-                {/* Forgot password */}
-                <div className="flex justify-end">
-                  <Link
-                    href="/password-reset"
-                    className="text-sm text-muted-foreground hover:text-foreground"
-                  >
-                    Forgot password?
-                  </Link>
-                </div>
-
-                {/* Submit */}
-                <Button
-                  type="submit"
-                  className="w-full"
-                  disabled={isSubmitting}
-                >
-                  {isSubmitting ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Signing in...
-                    </>
-                  ) : (
-                    "Sign in"
-                  )}
-                </Button>
-              </form>
-
-              {/* Register */}
-              <div className="mt-6 text-center text-sm text-muted-foreground">
-                Don&apos;t have an account?{" "}
-                <Link
-                  href="/register"
-                  className="font-medium text-foreground underline underline-offset-4 hover:no-underline"
-                >
-                  Create an account
-                </Link>
-              </div>
-            </div>
-          </div>
-        </section>
+      <div className="flex flex-wrap justify-between gap-x-6 gap-y-2">
+        <Link href="/register" className={AUTH_LINK}>
+          Create an account
+        </Link>
+        <Link href="/password-reset" className={AUTH_LINK}>
+          Forgot password?
+        </Link>
       </div>
-    </main>
+    </AuthShell>
   );
 }
 
@@ -329,11 +190,7 @@ function LoginForm() {
 export default function LoginPage() {
   return (
     <Suspense
-      fallback={
-        <main className="flex min-h-screen items-center justify-center bg-background">
-          <p className="text-sm text-muted-foreground">Loading login...</p>
-        </main>
-      }
+      fallback={<AuthShell title="Welcome back" hue="blue" seed="submit-review-show-up" />}
     >
       <LoginForm />
     </Suspense>
