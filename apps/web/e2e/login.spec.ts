@@ -19,10 +19,18 @@ test('login redirects to the dashboard and renders the active organization', asy
   await expect(page.getByRole('combobox', { name: 'Active organization' })).toBeVisible();
 });
 
-test('an unauthenticated visit to the dashboard redirects to /login', async ({ page }) => {
+test('a visitor sees all events on the home page', async ({ page }) => {
   await page.goto('/');
 
-  await expect(page).toHaveURL('/login');
+  await expect(page).toHaveURL('/');
+  await expect(page.getByRole('heading', { name: 'Find your next event' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sign up' })).toBeVisible();
+});
+
+test('an unauthenticated visit to a dashboard page redirects to /login', async ({ page }) => {
+  await page.goto('/organizations');
+
+  await expect(page).toHaveURL('/login?returnTo=%2Forganizations');
 });
 
 test('a logged-in user visiting /login is redirected back to the dashboard', async ({ page }) => {

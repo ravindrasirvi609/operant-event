@@ -44,15 +44,19 @@ export class PublicEventsService {
     return { organization: toPublicOrganization(organization), events };
   }
 
-  /** Published events of every active organization that are not over yet, soonest first. */
-  async findUpcoming(query: PageQueryDto & { search?: string }) {
+  /** Published events of every active organization: the next ones, soonest first, or those that are over, latest first. */
+  async findEvents(
+    query: PageQueryDto & { search?: string; when: 'upcoming' | 'past' },
+  ) {
     const now = new Date();
+    const past = query.when === 'past';
+    // End dates are stored as midnight; the last day itself still counts.
+    const dayAgo = new Date(now.getTime() - DAY);
     // Every word has to match something, so "cardio pune" finds a cardiology event in Pune.
     const words = query.search?.split(/\s+/).filter(Boolean) ?? [];
     const where: Prisma.ConferenceWhereInput = {
       ...PUBLIC_CONFERENCE,
-      // End dates are stored as midnight; the last day itself still counts.
-      endDate: { gte: new Date(now.getTime() - DAY) },
+      endDate: past ? { lt: dayAgo } : { gte: dayAgo },
       AND: words.map((word) => {
         const contains = { contains: word, mode: 'insensitive' as const };
         return {
@@ -68,7 +72,7 @@ export class PublicEventsService {
     const [conferences, total] = await Promise.all([
       this.prisma.conference.findMany({
         where,
-        orderBy: [{ startDate: 'asc' }, { id: 'asc' }],
+        orderBy: [{ startDate: past ? 'desc' : 'asc' }, { id: 'asc' }],
         select: {
           ...EVENT_SUMMARY,
           id: true,

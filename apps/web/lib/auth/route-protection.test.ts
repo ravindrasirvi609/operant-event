@@ -25,7 +25,6 @@ describe('decideRouteAccess', () => {
   });
 
   it('redirects an unauthenticated user away from a protected route to /login', () => {
-    expect(decideRouteAccess('/', false)).toEqual({ action: 'redirect', to: '/login' });
     expect(decideRouteAccess('/conferences/conf-1', false)).toEqual({ action: 'redirect', to: '/login' });
   });
 
@@ -40,6 +39,11 @@ describe('decideRouteAccess', () => {
     // The organizer's own /program page (no /view suffix) must stay protected.
     expect(decideRouteAccess('/conferences/conf-1/program', false)).toEqual({ action: 'redirect', to: '/login' });
     expect(decideRouteAccess('/conferences/conf-1/settings', false)).toEqual({ action: 'redirect', to: '/login' });
+  });
+
+  it('shows visitors all events on the home page', () => {
+    expect(decideRouteAccess('/', false)).toEqual({ action: 'rewrite', to: '/events' });
+    expect(decideRouteAccess('/events', true)).toEqual({ action: 'next' });
   });
 
   it('allows an authenticated user to reach a protected route', () => {

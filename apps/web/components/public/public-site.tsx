@@ -1,6 +1,6 @@
 import { Bricolage_Grotesque } from 'next/font/google';
 import Link from 'next/link';
-import { Logo } from '@/components/branding/logo';
+import { Logo, LogoMark } from '@/components/branding/logo';
 import { cn } from '@/lib/utils';
 
 const bricolage = Bricolage_Grotesque({ variable: '--font-bricolage', subsets: ['latin'], axes: ['opsz', 'wdth'] });
@@ -12,11 +12,18 @@ export function PublicSite({ className, children }: { className?: string; childr
   );
 }
 
-export function PublicHeader({ children }: { children?: React.ReactNode }) {
+interface PublicHeaderProps {
+  /** Shows only the mark on phones, for when `children` need the room. */
+  shortLogo?: boolean;
+  children?: React.ReactNode;
+}
+
+export function PublicHeader({ shortLogo, children }: PublicHeaderProps) {
   return (
     <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-5 py-5 sm:px-8">
-      <Link href="/" className="rounded-lg">
-        <Logo />
+      <Link href="/" aria-label="Operant Event" className="rounded-lg">
+        <Logo className={cn(shortLogo && 'hidden sm:flex')} />
+        {shortLogo ? <LogoMark className="sm:hidden" /> : null}
       </Link>
       {children}
     </header>
