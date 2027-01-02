@@ -10,7 +10,11 @@ const EVENT_DATA: Record<string, Record<string, string>> = {
   'review.due': { abstractTitle: 'Nano', dueDate: '2027-03-01' },
   'abstract.revision_required': { abstractTitle: 'Nano', reason: 'Too short' },
   'abstract.accepted': { abstractTitle: 'Nano' },
+  'abstract.waitlisted': { abstractTitle: 'Nano', reason: 'Nearly full' },
+  'abstract.rejected': { abstractTitle: 'Nano', reason: 'Out of scope' },
   'payment.succeeded': { orderNumber: 'ORD-1' },
+  'payment.rejected': { orderNumber: 'ORD-1', reason: 'Unreadable proof' },
+  'payment.refunded': { orderNumber: 'ORD-1' },
   'certificate.issued': {
     certificateType: 'PARTICIPATION',
     certificateNumber: 'CERT-1',

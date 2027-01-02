@@ -26,6 +26,7 @@ export interface ReviewAssignmentProjection {
   status: string;
   dueDate: Date | null;
   assignedAt: Date;
+  conferenceName: string;
   abstract: ReviewerAbstractProjection;
   review: unknown;
 }
@@ -759,6 +760,7 @@ export class ReviewAssignmentsService {
       status: string;
       submittedBy: string;
       conference: {
+        name: string;
         settings: {
           reviewMode: string;
         } | null;
@@ -791,6 +793,7 @@ export class ReviewAssignmentsService {
       status: assignment.status,
       dueDate: assignment.dueDate,
       assignedAt: assignment.assignedAt,
+      conferenceName: assignment.abstract.conference.name,
       abstract,
       review: assignment.review,
     };

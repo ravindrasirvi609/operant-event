@@ -3,6 +3,7 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 
 interface AsyncBoundaryProps<T> {
   query: UseQueryResult<T>;
@@ -11,7 +12,7 @@ interface AsyncBoundaryProps<T> {
   empty?: ReactNode;
   /** Defaults to "data is an array with length 0" — override for non-array shapes. */
   isEmpty?: (data: T) => boolean;
-  /** Rendered while the query is pending — defaults to a plain "Loading…" status line. */
+  /** Rendered while the query is pending — defaults to a neutral outline. */
   loading?: ReactNode;
 }
 
@@ -24,8 +25,10 @@ export function AsyncBoundary<T>({ query, children, empty, isEmpty, loading }: A
   if (query.isPending) {
     return (
       loading ?? (
-        <div role="status" aria-live="polite" className="flex items-center justify-center p-8 text-sm text-muted-foreground">
-          Loading…
+        <div role="status" aria-live="polite" className="space-y-3">
+          <span className="sr-only">Loading…</span>
+          <Skeleton className="h-9 w-2/3 max-w-sm" />
+          <Skeleton className="h-28 w-full" />
         </div>
       )
     );

@@ -147,31 +147,46 @@ describe('DecisionsService.recordDecision', () => {
     });
   });
 
-  it('does not emit abstract.accepted for any other decision', async () => {
-    const eventEmitter = fakeEventEmitter();
-    const prisma = fakePrisma({
-      abstract: {
-        findFirst: jest.fn().mockResolvedValue(abstractInOrg),
-        update: jest
-          .fn()
-          .mockResolvedValue({ id: 'abs-1', status: 'REJECTED' }),
-      },
-      abstractDecision: {
-        create: jest.fn().mockResolvedValue({ id: 'decision-1' }),
-      },
-    });
+  it.each([
+    ['REJECTED', 'abstract.rejected'],
+    ['WAITLISTED', 'abstract.waitlisted'],
+    ['REVISION_REQUIRED', 'abstract.revision_required'],
+  ] as const)(
+    'tells the author about %s, with the reason when there is one',
+    async (decision, event) => {
+      const eventEmitter = fakeEventEmitter();
+      const service = new DecisionsService(
+        fakePrisma({
+          abstract: {
+            findFirst: jest.fn().mockResolvedValue(abstractInOrg),
+            update: jest.fn(),
+          },
+        }),
+        eventEmitter,
+      );
+      const message = (reason: string) => ({
+        organizationId: 'org-1',
+        conferenceId: 'conf-1',
+        userId: 'author-1',
+        templateData: { abstractTitle: 'A Study', reason },
+        entityType: 'abstract',
+        entityId: 'abs-1',
+      });
 
-    await new DecisionsService(prisma, eventEmitter).recordDecision(
-      'org-1',
-      'abs-1',
-      'chair-1',
-      {
-        decision: 'REJECTED',
-      },
-    );
+      await service.recordDecision('org-1', 'abs-1', 'chair-1', {
+        decision,
+        reason: 'Outside the scope.',
+      });
+      await service.recordDecision('org-1', 'abs-1', 'chair-1', { decision });
 
-    expect(eventEmitter.emit).not.toHaveBeenCalled();
-  });
+      expect(eventEmitter.emit).toHaveBeenNthCalledWith(
+        1,
+        event,
+        message('Outside the scope.'),
+      );
+      expect(eventEmitter.emit).toHaveBeenNthCalledWith(2, event, message(''));
+    },
+  );
 });
 
 describe('DecisionsService.requestRevision', () => {

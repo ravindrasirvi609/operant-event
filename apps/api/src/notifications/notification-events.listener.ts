@@ -46,9 +46,29 @@ export class NotificationEventsListener {
     return this.handle(NOTIFICATION_EVENTS.ABSTRACT_ACCEPTED, payload);
   }
 
+  @OnEvent(NOTIFICATION_EVENTS.ABSTRACT_WAITLISTED)
+  onAbstractWaitlisted(payload: NotificationEventPayload): Promise<void> {
+    return this.handle(NOTIFICATION_EVENTS.ABSTRACT_WAITLISTED, payload);
+  }
+
+  @OnEvent(NOTIFICATION_EVENTS.ABSTRACT_REJECTED)
+  onAbstractRejected(payload: NotificationEventPayload): Promise<void> {
+    return this.handle(NOTIFICATION_EVENTS.ABSTRACT_REJECTED, payload);
+  }
+
   @OnEvent(NOTIFICATION_EVENTS.PAYMENT_SUCCEEDED)
   onPaymentSucceeded(payload: NotificationEventPayload): Promise<void> {
     return this.handle(NOTIFICATION_EVENTS.PAYMENT_SUCCEEDED, payload);
+  }
+
+  @OnEvent(NOTIFICATION_EVENTS.PAYMENT_REJECTED)
+  onPaymentRejected(payload: NotificationEventPayload): Promise<void> {
+    return this.handle(NOTIFICATION_EVENTS.PAYMENT_REJECTED, payload);
+  }
+
+  @OnEvent(NOTIFICATION_EVENTS.PAYMENT_REFUNDED)
+  onPaymentRefunded(payload: NotificationEventPayload): Promise<void> {
+    return this.handle(NOTIFICATION_EVENTS.PAYMENT_REFUNDED, payload);
   }
 
   @OnEvent(NOTIFICATION_EVENTS.CERTIFICATE_ISSUED)

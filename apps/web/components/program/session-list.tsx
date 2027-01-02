@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { SessionForm, type SessionFormValues } from '@/components/program/session-form';
 import { SessionStatusBadge } from '@/components/program/session-status-badge';
 import { AsyncBoundary } from '@/components/query/async-boundary';
+import { formatEventDay, formatEventTimes } from '@/lib/program/event-time';
 import { useCreateSession, useSessions } from '@/hooks/use-sessions';
 
 export function SessionList({ conferenceId }: { conferenceId: string }) {
@@ -34,7 +35,10 @@ export function SessionList({ conferenceId }: { conferenceId: string }) {
                       {session.title}
                     </Link>
                   </td>
-                  <td className="py-2">{new Date(session.startTime).toLocaleString()}</td>
+                  <td className="py-2">
+                    {formatEventDay(session.startTime, session.conference.timezone)},{' '}
+                    {formatEventTimes(session, session.conference.timezone)}
+                  </td>
                   <td className="py-2">{session.room ?? '—'}</td>
                   <td className="py-2">
                     <SessionStatusBadge status={session.status} />

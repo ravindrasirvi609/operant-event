@@ -111,6 +111,23 @@ export class InvoicesService {
     return order.invoice;
   }
 
+  async downloadOwned(userId: string, orderId: string) {
+    const order = await this.prisma.order.findFirst({
+      where: { id: orderId, registration: { userId } },
+      select: {
+        invoice: { select: { documentFileId: true } },
+        conference: { select: { organizationId: true } },
+      },
+    });
+    if (!order?.invoice?.documentFileId) {
+      throw new NotFoundException('Invoice not available.');
+    }
+    return this.filesService.downloadForOrganization(
+      order.conference.organizationId,
+      order.invoice.documentFileId,
+    );
+  }
+
   async findForOrganizer(organizationId: string, orderId: string) {
     const order = await this.prisma.order.findFirst({
       where: { id: orderId, conference: { organizationId } },

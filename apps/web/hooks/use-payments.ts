@@ -17,18 +17,25 @@ export function useSubmitManualPaymentProof(orderId: string) {
   });
 }
 
+/** Deciding on a payment also changes the order, the registration and the conference totals. */
+function useRefreshAfterPayment() {
+  const queryClient = useQueryClient();
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['conferences'] }),
+      queryClient.invalidateQueries({ queryKey: ['registrations'] }),
+    ]);
+}
+
 /**
  * `approveManualPayment` is typed `Promise<void>` on the backend and
  * sends no body — the empty-body 201 response is normalized to
  * `undefined` by `parseApiResponse`.
  */
 export function useApproveManualPayment() {
-  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (orderId: string) => apiPost<void>(`orders/${orderId}/approve-payment`),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['registrations'] });
-    },
+    onSuccess: useRefreshAfterPayment(),
   });
 }
 
@@ -40,6 +47,7 @@ export function useRejectManualPayment() {
   return useMutation({
     mutationFn: ({ orderId, reason }: { orderId: string; reason?: string }) =>
       apiPost<Payment>(`orders/${orderId}/reject-payment`, reason ? { reason } : undefined),
+    onSuccess: useRefreshAfterPayment(),
   });
 }
 
@@ -47,5 +55,6 @@ export function useRejectManualPayment() {
 export function useRefundPayment() {
   return useMutation({
     mutationFn: (orderId: string) => apiPost<void>(`orders/${orderId}/refund`),
+    onSuccess: useRefreshAfterPayment(),
   });
 }

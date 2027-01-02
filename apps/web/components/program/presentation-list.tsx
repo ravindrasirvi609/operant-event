@@ -18,20 +18,9 @@ import {
   type UpdatePresentationInput,
 } from '@/hooks/use-presentations';
 import { useSpeakers } from '@/hooks/use-speakers';
+import { formatEventTimes, toFieldValue } from '@/lib/program/event-time';
 import { validateSessionWindow } from '@/lib/program/validate-session-window';
 import type { Speaker } from '@/lib/program/types';
-
-function toDateTimeLocal(value: string): string {
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return '';
-  }
-
-  const pad = (part: number) => String(part).padStart(2, '0');
-
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
 
 const presentationEditSchema = z
   .object({
@@ -58,9 +47,11 @@ type PresentationEditFormValues = z.infer<typeof presentationEditSchema>;
 export function PresentationList({
   conferenceId,
   sessionId,
+  timezone,
 }: {
   conferenceId: string;
   sessionId: string;
+  timezone: string;
 }) {
   const presentationsQuery = usePresentations(sessionId);
   const speakersQuery = useSpeakers(conferenceId);
@@ -96,6 +87,7 @@ export function PresentationList({
                 <li key={presentation.id} className="rounded-lg border p-3">
                   <PresentationEditForm
                     presentation={presentation}
+                    timezone={timezone}
                     speakers={speakers}
                     speakersLoading={speakersQuery.isLoading}
                     onSave={async (values) => {
@@ -109,8 +101,8 @@ export function PresentationList({
                           values.speakerAffiliation?.trim() || null,
                         presentationType:
                           values.presentationType?.trim() || undefined,
-                        startTime: new Date(values.startTime).toISOString(),
-                        endTime: new Date(values.endTime).toISOString(),
+                        startTime: values.startTime,
+                        endTime: values.endTime,
                         sortOrder: values.sortOrder?.trim()
                           ? Number(values.sortOrder)
                           : undefined,
@@ -157,15 +149,7 @@ export function PresentationList({
                     )}
 
                     <p className="mt-1 text-muted-foreground">
-                      {new Date(presentation.startTime).toLocaleTimeString(
-                        [],
-                        { hour: '2-digit', minute: '2-digit' },
-                      )}
-                      {' – '}
-                      {new Date(presentation.endTime).toLocaleTimeString(
-                        [],
-                        { hour: '2-digit', minute: '2-digit' },
-                      )}
+                      {formatEventTimes(presentation, timezone)}
                       {presentation.presentationType
                         ? ` · ${presentation.presentationType}`
                         : ''}
@@ -252,12 +236,14 @@ export function PresentationList({
 
 function PresentationEditForm({
   presentation,
+  timezone,
   speakers,
   speakersLoading,
   onSave,
   onCancel,
 }: {
   presentation: PresentationWithDetails;
+  timezone: string;
   speakers: Speaker[];
   speakersLoading: boolean;
   onSave: (values: PresentationEditFormValues) => Promise<void>;
@@ -275,8 +261,8 @@ function PresentationEditForm({
       speakerName: presentation.speakerName ?? '',
       speakerAffiliation: presentation.speakerAffiliation ?? '',
       presentationType: presentation.presentationType ?? '',
-      startTime: toDateTimeLocal(presentation.startTime),
-      endTime: toDateTimeLocal(presentation.endTime),
+      startTime: toFieldValue(presentation.startTime, timezone),
+      endTime: toFieldValue(presentation.endTime, timezone),
       sortOrder: String(presentation.sortOrder),
     },
   });

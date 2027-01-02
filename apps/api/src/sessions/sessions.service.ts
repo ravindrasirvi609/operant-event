@@ -5,12 +5,15 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
+import { toInstant } from '../common/utils/event-time.util';
 import { ScheduleConflictService } from './schedule-conflict.service';
 import type { CreateSessionDto } from './dto/create-session.dto';
 import type { UpdateSessionDto } from './dto/update-session.dto';
 import type { SpeakerAssignmentDto } from './dto/assign-speakers.dto';
 
 const PROGRAM_INCLUDE = {
+  // Whoever shows the programme needs the zone its times are read in.
+  conference: { select: { timezone: true } },
   track: true,
   speakers: { include: { speaker: true } },
   presentations: {
@@ -58,8 +61,8 @@ export class SessionsService {
       conference.endDate,
     );
 
-    const startTime = new Date(dto.startTime);
-    const endTime = new Date(dto.endTime);
+    const startTime = toInstant(dto.startTime, conference.timezone);
+    const endTime = toInstant(dto.endTime, conference.timezone);
 
     this.scheduleConflictService.assertValidWindow(startTime, endTime);
 
@@ -105,11 +108,11 @@ export class SessionsService {
     );
 
     const startTime = dto.startTime
-      ? new Date(dto.startTime)
+      ? toInstant(dto.startTime, conference.timezone)
       : session.startTime;
 
     const endTime = dto.endTime
-      ? new Date(dto.endTime)
+      ? toInstant(dto.endTime, conference.timezone)
       : session.endTime;
 
     this.scheduleConflictService.assertValidWindow(startTime, endTime);

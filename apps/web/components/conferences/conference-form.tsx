@@ -2,7 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
@@ -14,7 +14,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { listTimezones } from '@/lib/conferences/timezones';
+import { Textarea } from '@/components/ui/textarea';
+import { listTimezones, localTimezone } from '@/lib/conferences/timezones';
 import type { Conference } from '@/lib/conferences/types';
 
 // Mirrors apps/api/src/conferences/dto/create-conference.dto.ts /
@@ -91,6 +92,14 @@ export function ConferenceForm({
 
   const timezone = watch('timezone');
 
+  // Only the browser knows where the organizer is; the server would render its own zone.
+  const hasTimezone = Boolean(defaultValues?.timezone);
+  useEffect(() => {
+    if (!hasTimezone) {
+      setValue('timezone', localTimezone());
+    }
+  }, [hasTimezone, setValue]);
+
   async function handleFormSubmit(values: ConferenceFormValues) {
     const cleanedValues: ConferenceFormValues = {
       ...values,
@@ -118,7 +127,8 @@ export function ConferenceForm({
   return (
     <form
       onSubmit={handleSubmit(handleFormSubmit)}
-      className="w-full max-w-6xl space-y-6"      noValidate
+      className="w-full max-w-2xl space-y-6"
+      noValidate
     >
       <FormField
         label="Conference name"
@@ -136,7 +146,7 @@ export function ConferenceForm({
         <Input id="conf-short-name" {...register('shortName')} />
       </FormField>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid gap-6 sm:grid-cols-2 sm:gap-3">
         <FormField
           label="Start date"
           htmlFor="conf-start-date"
@@ -212,13 +222,14 @@ export function ConferenceForm({
         htmlFor="conf-description"
         error={errors.description?.message}
       >
-        <Input
+        <Textarea
           id="conf-description"
+          rows={5}
           {...register('description')}
         />
       </FormField>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid gap-6 sm:grid-cols-2 sm:gap-3">
         <FormField
           label="Venue name (optional)"
           htmlFor="conf-venue-name"
@@ -242,7 +253,7 @@ export function ConferenceForm({
         </FormField>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid gap-6 sm:grid-cols-2 sm:gap-3">
         <FormField
           label="City (optional)"
           htmlFor="conf-city"

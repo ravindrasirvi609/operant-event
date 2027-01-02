@@ -291,7 +291,7 @@ async getManualPaymentProof(
     decidedBy: string,
     reason?: string,
   ) {
-    await this.assertOrderInOrganization(organizationId, orderId);
+    const order = await this.assertOrderInOrganization(organizationId, orderId);
 
     const pendingClaim = await this.prisma.payment.findFirst({
       where: { orderId, provider: 'MANUAL', status: 'PENDING' },
@@ -302,10 +302,20 @@ async getManualPaymentProof(
       );
     }
 
-    return this.prisma.payment.update({
+    const rejected = await this.prisma.payment.update({
       where: { id: pendingClaim.id },
       data: { status: 'FAILED', decidedBy, rejectionReason: reason },
     });
+    this.eventEmitter.emit(NOTIFICATION_EVENTS.PAYMENT_REJECTED, {
+      organizationId,
+      conferenceId: order.conferenceId,
+      userId: order.registration.userId,
+      templateData: { orderNumber: order.orderNumber, reason: reason ?? '' },
+      // Leads to the payment step, where the details can be sent again.
+      entityType: 'registrationPayment',
+      entityId: order.registrationId,
+    });
+    return rejected;
   }
 
   /** REG-006/PAY-006. */
@@ -337,6 +347,14 @@ async getManualPaymentProof(
     await this.prisma.registration.update({
       where: { id: order.registrationId },
       data: { status: 'REFUNDED' },
+    });
+    this.eventEmitter.emit(NOTIFICATION_EVENTS.PAYMENT_REFUNDED, {
+      organizationId,
+      conferenceId: order.conferenceId,
+      userId: order.registration.userId,
+      templateData: { orderNumber: order.orderNumber },
+      entityType: 'order',
+      entityId: orderId,
     });
   }
 
@@ -410,6 +428,7 @@ async getManualPaymentProof(
   ) {
     const order = await this.prisma.order.findFirst({
       where: { id: orderId, conference: { organizationId } },
+      include: { registration: { select: { userId: true } } },
     });
     if (!order) {
       throw new NotFoundException('Order not found.');

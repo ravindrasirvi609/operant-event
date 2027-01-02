@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { useConference } from '@/hooks/use-conferences';
+import { formatEventTime } from '@/lib/program/event-time';
 import { validateSessionWindow } from '@/lib/program/validate-session-window';
 import type { ProgramSession } from '@/lib/program/types';
 
@@ -45,21 +46,6 @@ const sessionSchema = z
 
 export type SessionFormValues = z.infer<typeof sessionSchema>;
 
-function getTimeValue(value: string) {
-  if (value.includes('T')) {
-    const date = new Date(value);
-
-    if (!Number.isNaN(date.getTime())) {
-      const hours = String(date.getHours()).padStart(2, '0');
-      const minutes = String(date.getMinutes()).padStart(2, '0');
-
-      return `${hours}:${minutes}`;
-    }
-  }
-
-  return value.slice(0, 5);
-}
-
 function toFormValues(
   session?: ProgramSession,
 ): Partial<SessionFormValues> {
@@ -74,8 +60,8 @@ function toFormValues(
     room: session.room ?? '',
     sessionType: session.sessionType ?? undefined,
     sessionDate: session.sessionDate.slice(0, 10),
-    startTime: getTimeValue(session.startTime),
-    endTime: getTimeValue(session.endTime),
+    startTime: formatEventTime(session.startTime, session.conference.timezone),
+    endTime: formatEventTime(session.endTime, session.conference.timezone),
   };
 }
 
@@ -158,6 +144,9 @@ export function SessionForm({
           </p>
           <p className="text-muted-foreground">
             Session dates: {minDate} to {maxDate}
+          </p>
+          <p className="text-muted-foreground">
+            Times are where the event is ({conference.timezone}).
           </p>
         </div>
       ) : (

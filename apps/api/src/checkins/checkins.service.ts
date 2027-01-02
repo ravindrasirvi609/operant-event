@@ -9,6 +9,11 @@ import type { CheckinDto } from './dto/checkin.dto';
 
 const CHECKED_IN_ELIGIBLE_STATUSES = ['CONFIRMED', 'CHECKED_IN'];
 
+const ATTENDEE = {
+  user: { select: { firstName: true, lastName: true } },
+  registrationType: { select: { category: { select: { name: true } } } },
+} as const;
+
 @Injectable()
 export class CheckinsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -34,6 +39,12 @@ export class CheckinsService {
       );
     }
 
+    // So that staff can see whose ticket they scanned.
+    const attendee = {
+      name: `${registration.user.firstName} ${registration.user.lastName}`.trim(),
+      registrationNumber: registration.registrationNumber,
+      category: registration.registrationType.category.name,
+    };
 
     return this.prisma.$transaction(async (tx) => {
       // Serialize scans for this registration, including concurrent scans.
@@ -57,14 +68,25 @@ export class CheckinsService {
         });
 
         if (existing) {
-          return { checkin: existing, reused: true as const };
+          return { checkin: existing, reused: true as const, attendee };
         }
       }
 
       // Other check-in types retain the existing default behavior.
-      // Session-specific uniqueness will be handled separately because
-      // Checkin currently does not persist sessionId.
-      if (dto.checkinType !== 'MAIN_EVENT' && !dto.allowReentry) {
+      // A check-in does not say which session it was for, but its attendance does:
+      // without this, somebody checked in to one session was refused at the next.
+      const isFirstTimeInSession =
+        dto.sessionId !== undefined &&
+        (await tx.attendance.findFirst({
+          where: { registrationId: registration.id, sessionId: dto.sessionId },
+          select: { id: true },
+        })) === null;
+
+      if (
+        dto.checkinType !== 'MAIN_EVENT' &&
+        !dto.allowReentry &&
+        !isFirstTimeInSession
+      ) {
         const existing = await tx.checkin.findFirst({
           where: {
             conferenceId: dto.conferenceId,
@@ -75,7 +97,7 @@ export class CheckinsService {
         });
 
         if (existing) {
-          return { checkin: existing, reused: true as const };
+          return { checkin: existing, reused: true as const, attendee };
         }
       }
 
@@ -103,7 +125,7 @@ export class CheckinsService {
         });
       }
 
-      return { checkin, reused: false as const };
+      return { checkin, reused: false as const, attendee };
     });
 
   }
@@ -143,36 +165,22 @@ export class CheckinsService {
   }
 
   private async resolveRegistration(dto: CheckinDto) {
-    if (dto.qrCode) {
-      return this.prisma.registration.findFirst({
-        where: {
-          conferenceId: dto.conferenceId,
-          qrCode: dto.qrCode,
-        },
-      });
+    const who = dto.qrCode
+      ? { qrCode: dto.qrCode }
+      : dto.registrationNumber
+        ? { registrationNumber: dto.registrationNumber }
+        : dto.email
+          ? { user: { email: dto.email } }
+          : null;
+    if (!who) {
+      throw new BadRequestException(
+        'Provide a qrCode, registrationNumber, or email to resolve a registration.',
+      );
     }
-
-    if (dto.registrationNumber) {
-      return this.prisma.registration.findFirst({
-        where: {
-          conferenceId: dto.conferenceId,
-          registrationNumber: dto.registrationNumber,
-        },
-      });
-    }
-
-    if (dto.email) {
-      return this.prisma.registration.findFirst({
-        where: {
-          conferenceId: dto.conferenceId,
-          user: { email: dto.email },
-        },
-      });
-    }
-
-    throw new BadRequestException(
-      'Provide a qrCode, registrationNumber, or email to resolve a registration.',
-    );
+    return this.prisma.registration.findFirst({
+      where: { conferenceId: dto.conferenceId, ...who },
+      include: ATTENDEE,
+    });
   }
 
   private async assertConferenceInOrganization(

@@ -46,6 +46,7 @@ const session = {
   conferenceId: 'conf-1',
   startTime: new Date('2027-01-01T09:00:00Z'),
   endTime: new Date('2027-01-01T12:00:00Z'),
+  conference: { timezone: 'Asia/Kolkata' },
 };
 
 const acceptedAbstract = {

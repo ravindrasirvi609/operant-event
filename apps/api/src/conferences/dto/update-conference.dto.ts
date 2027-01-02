@@ -3,6 +3,7 @@ import {
   IsEmail,
   IsOptional,
   IsString,
+  IsTimeZone,
   IsUrl,
   MinLength,
 } from 'class-validator';
@@ -32,7 +33,7 @@ export class UpdateConferenceDto {
   endDate?: string;
 
   @IsOptional()
-  @IsString()
+  @IsTimeZone()
   timezone?: string;
 
   @IsOptional()

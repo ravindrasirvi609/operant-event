@@ -40,3 +40,9 @@ export function listTimezones(): string[] {
 
   return FALLBACK_TIMEZONES;
 }
+
+/** Where the organizer is, which is usually where the event is. Browsers still call India's zone by its old name. */
+export function localTimezone(): string {
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return timezone === 'Asia/Calcutta' ? 'Asia/Kolkata' : timezone;
+}

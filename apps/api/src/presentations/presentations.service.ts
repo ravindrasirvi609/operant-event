@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { ScheduleConflictService } from '../sessions/schedule-conflict.service';
+import { toInstant } from '../common/utils/event-time.util';
 import { isUniqueConstraintViolation } from '../common/utils/prisma-errors.util';
 import type { AssignPresentationDto } from './dto/assign-presentation.dto';
 import type { UpdatePresentationDto } from './dto/update-presentation.dto';
@@ -48,6 +49,7 @@ export class PresentationsService {
   ) {
     const session = await this.prisma.programSession.findFirst({
       where: { id: sessionId, conference: { organizationId } },
+      include: { conference: { select: { timezone: true } } },
     });
 
     if (!session) {
@@ -92,8 +94,9 @@ export class PresentationsService {
 
     await this.validateSpeaker(dto.speakerId, session.conferenceId);
 
-    const startTime = new Date(dto.startTime);
-    const endTime = new Date(dto.endTime);
+    const { timezone } = session.conference;
+    const startTime = toInstant(dto.startTime, timezone);
+    const endTime = toInstant(dto.endTime, timezone);
 
     this.scheduleConflictService.assertPresentationWithinSession(session, {
       startTime,
@@ -174,12 +177,14 @@ export class PresentationsService {
       );
     }
 
+    const { timezone } = presentation.session.conference;
+
     const startTime = dto.startTime
-      ? new Date(dto.startTime)
+      ? toInstant(dto.startTime, timezone)
       : presentation.startTime;
 
     const endTime = dto.endTime
-      ? new Date(dto.endTime)
+      ? toInstant(dto.endTime, timezone)
       : presentation.endTime;
 
     this.scheduleConflictService.assertPresentationWithinSession(
@@ -246,7 +251,11 @@ export class PresentationsService {
         id: presentationId,
         session: { conference: { organizationId } },
       },
-      include: { session: true },
+      include: {
+        session: {
+          include: { conference: { select: { timezone: true } } },
+        },
+      },
     });
 
     if (!presentation) {

@@ -10,6 +10,7 @@ import {
   useUpdateSession,
 } from '@/hooks/use-sessions';
 import { useSpeakers } from '@/hooks/use-speakers';
+import { formatEventTimes } from '@/lib/program/event-time';
 
 import { Button } from '@/components/ui/button';
 import { AsyncBoundary } from '@/components/query/async-boundary';
@@ -134,15 +135,7 @@ export function SessionDetail({
                 <div>
                   <p className="text-sm text-muted-foreground">Time</p>
                   <p className="mt-1 font-medium">
-                    {new Date(session.startTime).toLocaleTimeString([], {
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
-                    {' – '}
-                    {new Date(session.endTime).toLocaleTimeString([], {
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
+                    {formatEventTimes(session, session.conference.timezone)}
                   </p>
                 </div>
 
@@ -240,6 +233,7 @@ export function SessionDetail({
               <PresentationList
                 conferenceId={session.conferenceId}
                 sessionId={session.id}
+                timezone={session.conference.timezone}
               />
               <div className="mt-6 border-t pt-5">
                 <h3 className="mb-4 font-semibold">

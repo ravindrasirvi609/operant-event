@@ -1,16 +1,16 @@
-'use client';
-
-import { use } from 'react';
+import type { Metadata } from 'next';
 import { AssignmentBoard } from '@/components/reviewers/assignment-board';
-import { useActiveOrganization } from '@/hooks/use-active-organization';
 
-export default function ConferenceReviewAssignmentsPage({ params }: { params: Promise<{ conferenceId: string }> }) {
-  const { conferenceId } = use(params);
-  const { activeOrgId } = useActiveOrganization();
+export const metadata: Metadata = { title: 'Review assignments' };
 
-  if (!activeOrgId) {
-    return <p className="text-sm text-muted-foreground">Loading…</p>;
-  }
-
-  return <AssignmentBoard organizationId={activeOrgId} conferenceId={conferenceId} />;
+export default async function ConferenceReviewAssignmentsPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ conferenceId: string }>;
+  searchParams: Promise<{ abstract?: string }>;
+}) {
+  const { conferenceId } = await params;
+  const { abstract } = await searchParams;
+  return <AssignmentBoard key={abstract} conferenceId={conferenceId} initialAbstractId={abstract} />;
 }

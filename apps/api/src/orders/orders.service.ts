@@ -232,7 +232,8 @@ export class OrdersService {
   }
 
   /**
-   * Lists orders for a conference, optionally filtered by status.
+   * Lists orders for a conference with the name of each registrant,
+   * optionally filtered by status.
    */
   async findAllForOrganizer(
     organizationId: string,
@@ -249,6 +250,12 @@ export class OrdersService {
       },
       include: {
         payments: true,
+        registration: {
+          select: {
+            registrationNumber: true,
+            user: { select: { firstName: true, lastName: true } },
+          },
+        },
       },
     });
   }

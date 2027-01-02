@@ -1,22 +1,30 @@
 'use client';
 
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { usePublishConference } from '@/hooks/use-conferences';
+import { errorMessage } from '@/lib/api/error-message';
 import type { ConferenceStatus } from '@/lib/conferences/types';
 
+/** Renders nothing once the conference is published. */
 export function PublishConferenceButton({ conferenceId, status }: { conferenceId: string; status: ConferenceStatus }) {
   const [open, setOpen] = useState(false);
   const publish = usePublishConference(conferenceId);
-  const isPublished = status !== 'DRAFT';
 
-  if (isPublished) {
-    return (
-      <Button variant="outline" disabled>
-        Published
-      </Button>
-    );
+  if (status !== 'DRAFT') {
+    return null;
+  }
+
+  async function handlePublish() {
+    try {
+      await publish.mutateAsync();
+      toast.success('Conference published');
+    } catch (error) {
+      toast.error(errorMessage(error, 'The conference was not published. Try again.'));
+    }
+    setOpen(false);
   }
 
   return (
@@ -26,13 +34,11 @@ export function PublishConferenceButton({ conferenceId, status }: { conferenceId
         open={open}
         onOpenChange={setOpen}
         title="Publish this conference?"
-        description="Publishing makes the conference visible to participants. This does not need typed confirmation — it isn't destructive."
+        description="Participants will be able to see it straight away."
         confirmLabel="Publish"
+        confirmVariant="default"
         isConfirming={publish.isPending}
-        onConfirm={async () => {
-          await publish.mutateAsync();
-          setOpen(false);
-        }}
+        onConfirm={handlePublish}
       />
     </>
   );

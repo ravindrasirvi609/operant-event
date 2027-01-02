@@ -13,9 +13,15 @@ export function templateVariables(template: string): string[] {
 
 @Injectable()
 export class TemplateRendererService {
-  /** Missing data for a referenced variable is a clear error, never a silent blank. */
+  /**
+   * Missing data for a referenced variable is a clear error, never a silent
+   * blank. Optional text, such as a reason, is passed as '' and leaves no gap.
+   */
   render(template: string, data: Record<string, string>): string {
-    return template.replace(VARIABLE_PATTERN, (_match, key: string) => {
+    const hasBlank = templateVariables(template).some(
+      (name) => data[name] === '',
+    );
+    const text = template.replace(VARIABLE_PATTERN, (_match, key: string) => {
       if (!(key in data)) {
         throw new BadRequestException(
           `Template references unknown variable "${key}".`,
@@ -23,5 +29,6 @@ export class TemplateRendererService {
       }
       return data[key];
     });
+    return hasBlank ? text.replace(/\n{3,}/g, '\n\n').trimEnd() : text;
   }
 }

@@ -2,6 +2,7 @@ const ENTITY_ROUTES: Record<string, (entityId: string) => string> = {
   abstract: (id) => `/my-abstracts/${id}`,
   reviewAssignment: (id) => `/my-reviews/${id}`,
   order: (id) => `/orders/${id}`,
+  registrationPayment: (id) => `/registrations/${id}/checkout`,
   certificate: (id) => `/certificates/${id}`,
   conference: (id) => `/conferences/${id}/program/view`,
 };

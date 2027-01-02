@@ -1,5 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import type { Organization } from '@operant-event/database';
+import type { Organization, Prisma } from '@operant-event/database';
+import {
+  PAGE_SIZE,
+  pageWindow,
+  type PageQueryDto,
+} from '../common/pagination/page';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { FilesService } from '../files/files.service';
 import { resolveEffectivePricingWindow } from '../registrations/pricing.util';
@@ -8,6 +13,8 @@ import {
   PUBLIC_CONFERENCE,
   registrationClosedReason,
 } from './public-conference';
+
+const DAY = 86_400_000;
 
 const EVENT_SUMMARY = {
   name: true,
@@ -35,6 +42,57 @@ export class PublicEventsService {
       select: EVENT_SUMMARY,
     });
     return { organization: toPublicOrganization(organization), events };
+  }
+
+  /** Published events of every active organization that are not over yet, soonest first. */
+  async findUpcoming(query: PageQueryDto & { search?: string }) {
+    const now = new Date();
+    // Every word has to match something, so "cardio pune" finds a cardiology event in Pune.
+    const words = query.search?.split(/\s+/).filter(Boolean) ?? [];
+    const where: Prisma.ConferenceWhereInput = {
+      ...PUBLIC_CONFERENCE,
+      // End dates are stored as midnight; the last day itself still counts.
+      endDate: { gte: new Date(now.getTime() - DAY) },
+      AND: words.map((word) => {
+        const contains = { contains: word, mode: 'insensitive' as const };
+        return {
+          OR: [
+            { name: contains },
+            { shortName: contains },
+            { city: contains },
+            { organization: { name: contains } },
+          ],
+        };
+      }),
+    };
+    const [conferences, total] = await Promise.all([
+      this.prisma.conference.findMany({
+        where,
+        orderBy: [{ startDate: 'asc' }, { id: 'asc' }],
+        select: {
+          ...EVENT_SUMMARY,
+          id: true,
+          venueName: true,
+          status: true,
+          settings: true,
+          organization: true,
+        },
+        ...pageWindow(query),
+      }),
+      this.prisma.conference.count({ where }),
+    ]);
+    const items = conferences.map(
+      ({ status, settings, organization, ...event }) => {
+        const rules = { status, settings, organization };
+        return {
+          ...event,
+          organization: toPublicOrganization(organization),
+          registrationOpen: registrationClosedReason(rules, now) === null,
+          abstractsOpen: abstractsClosedReason(rules, now) === null,
+        };
+      },
+    );
+    return { items, total, page: query.page, pageSize: PAGE_SIZE };
   }
 
   async findEvent(organizationSlug: string, eventSlug: string) {

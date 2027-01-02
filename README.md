@@ -8,6 +8,7 @@ product and database design notes are in [docs/](docs/).
 ## Stack
 
 - **Web** — Next.js, Tailwind, shadcn/ui (`apps/web`)
+- **Mobile** — Expo, React Native (`apps/mobile`), see [its README](apps/mobile/README.md)
 - **API** — NestJS, Prisma (`apps/api`)
 - **Worker** — BullMQ background jobs (`apps/worker`) — scaffolded, not yet implemented
 - **Database / Cache** — PostgreSQL, Redis (`infrastructure/docker`)
@@ -17,6 +18,7 @@ product and database design notes are in [docs/](docs/).
 ```
 apps/
   web/      Next.js frontend
+  mobile/   Expo app for iOS and Android
   api/      NestJS API + Prisma schema
   worker/   BullMQ background workers (empty scaffold)
 infrastructure/

@@ -1,3 +1,4 @@
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { AbstractContentData, AbstractContentField } from '@/lib/abstracts/types';
 
 interface AbstractContentProps {
@@ -9,44 +10,50 @@ interface AbstractContentProps {
 /** What the author submitted, read-only. */
 export function AbstractContent({ content, filesPath }: AbstractContentProps) {
   return (
-    <section className="space-y-5 rounded-xl border bg-card p-5 shadow-sm">
-      <h3 className="text-base font-semibold">Abstract</h3>
+    <Card>
+      <CardHeader>
+        <CardTitle>
+          <h2>Abstract</h2>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-5">
 
-      {content.track ? <Entry label="Track">{content.track.name}</Entry> : null}
+        {content.track ? <Entry label="Track">{content.track.name}</Entry> : null}
 
-      {content.authors ? (
-        <Entry label="Authors">
-          {content.authors.length === 0 ? 'None added' : null}
-          <ul>
-            {content.authors.map((author) => (
-              <li key={author.id}>
-                {[`${author.firstName} ${author.lastName}`, author.institution].filter(Boolean).join(', ')}
-                {author.isPresenting ? ' (presenting)' : ''}
-                {author.isCorresponding ? ' (corresponding)' : ''}
-              </li>
-            ))}
-          </ul>
-        </Entry>
-      ) : null}
+        {content.authors ? (
+          <Entry label="Authors">
+            {content.authors.length === 0 ? 'None added' : null}
+            <ul>
+              {content.authors.map((author) => (
+                <li key={author.id}>
+                  {[`${author.firstName} ${author.lastName}`, author.institution].filter(Boolean).join(', ')}
+                  {author.isPresenting ? ' (presenting)' : ''}
+                  {author.isCorresponding ? ' (corresponding)' : ''}
+                </li>
+              ))}
+            </ul>
+          </Entry>
+        ) : null}
 
-      {content.fields.map((field) => (
-        <Entry key={field.key} label={field.label}>
-          <FieldValue field={field} filesPath={filesPath} />
-        </Entry>
-      ))}
+        {content.fields.map((field) => (
+          <Entry key={field.key} label={field.label}>
+            <FieldValue field={field} filesPath={filesPath} />
+          </Entry>
+        ))}
 
-      {content.fields.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No content has been saved for this abstract.</p>
-      ) : null}
-    </section>
+        {content.fields.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No content has been saved for this abstract.</p>
+        ) : null}
+      </CardContent>
+    </Card>
   );
 }
 
 function Entry({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <h4 className="text-sm text-muted-foreground">{label}</h4>
-      <div className="mt-1 whitespace-pre-wrap break-words text-sm leading-6">{children}</div>
+      <h3 className="text-sm text-muted-foreground">{label}</h3>
+      <div className="mt-1 max-w-prose whitespace-pre-wrap break-words text-sm leading-6">{children}</div>
     </div>
   );
 }

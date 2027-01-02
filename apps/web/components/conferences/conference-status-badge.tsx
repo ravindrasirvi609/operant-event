@@ -1,4 +1,4 @@
-import { Badge } from '@/components/ui/badge';
+import { StatusBadge, type StatusTone } from '@/components/ui/status-badge';
 import type { ConferenceStatus } from '@/lib/conferences/types';
 
 export const STATUS_LABELS: Record<ConferenceStatus, string> = {
@@ -11,16 +11,16 @@ export const STATUS_LABELS: Record<ConferenceStatus, string> = {
   ARCHIVED: 'Archived',
 };
 
-const STATUS_VARIANTS: Record<ConferenceStatus, 'outline' | 'default' | 'secondary'> = {
-  DRAFT: 'outline',
-  OPEN: 'default',
-  REVIEW: 'secondary',
-  REGISTRATION: 'default',
-  ONGOING: 'default',
-  COMPLETED: 'secondary',
-  ARCHIVED: 'outline',
+const STATUS_TONES: Record<ConferenceStatus, StatusTone> = {
+  DRAFT: 'warning',
+  OPEN: 'info',
+  REVIEW: 'info',
+  REGISTRATION: 'info',
+  ONGOING: 'success',
+  COMPLETED: 'neutral',
+  ARCHIVED: 'neutral',
 };
 
 export function ConferenceStatusBadge({ status }: { status: ConferenceStatus }) {
-  return <Badge variant={STATUS_VARIANTS[status]}>{STATUS_LABELS[status]}</Badge>;
+  return <StatusBadge tone={STATUS_TONES[status]}>{STATUS_LABELS[status]}</StatusBadge>;
 }

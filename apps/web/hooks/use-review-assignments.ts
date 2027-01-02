@@ -107,10 +107,7 @@ export function useAssignReview(
 
     onSuccess: () => {
       void queryClient.invalidateQueries({
-        queryKey:
-          dashboardQueryKey(
-            conferenceId,
-          ),
+        queryKey: ['conferences', conferenceId],
       });
     },
   });
@@ -147,10 +144,7 @@ export function useAutoAssignReviews(
 
     onSuccess: () => {
       void queryClient.invalidateQueries({
-        queryKey:
-          dashboardQueryKey(
-            conferenceId,
-          ),
+        queryKey: ['conferences', conferenceId],
       });
     },
   });
@@ -211,10 +205,7 @@ export function useReassignReview(
 
     onSuccess: () => {
       void queryClient.invalidateQueries({
-        queryKey:
-          dashboardQueryKey(
-            conferenceId,
-          ),
+        queryKey: ['conferences', conferenceId],
       });
     },
   });

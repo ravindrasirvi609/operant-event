@@ -53,6 +53,8 @@ export interface PresentationAssignment {
 export interface ProgramSession {
   id: string;
   conferenceId: string;
+  /** The zone to read and show this session's times in. */
+  conference: { timezone: string };
   trackId: string | null;
   title: string;
   description: string | null;
