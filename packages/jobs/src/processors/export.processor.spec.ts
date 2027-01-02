@@ -39,6 +39,32 @@ describe('processExportJob', () => {
     expect(prisma.exportJob.update).not.toHaveBeenCalled();
   });
 
+  it('marks an export as failed when its first run was cut off', async () => {
+    const update = jest.fn();
+    const upload = jest.fn();
+    const findUnique = jest.fn().mockResolvedValue({ ...queuedJob, status: 'RUNNING' });
+    const prisma = fakePrisma({ exportJob: { findUnique, update } });
+
+    await processExportJob('job-1', { prisma, storage: fakeStorage(upload) as never });
+
+    expect(upload).not.toHaveBeenCalled();
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenCalledWith({
+      where: { id: 'job-1' },
+      data: { status: 'FAILED', error: expect.stringContaining('took too long') },
+    });
+  });
+
+  it('leaves a finished export alone when it is delivered again', async () => {
+    const update = jest.fn();
+    const findUnique = jest.fn().mockResolvedValue({ ...queuedJob, status: 'DONE' });
+    const prisma = fakePrisma({ exportJob: { findUnique, update } });
+
+    await processExportJob('job-1', { prisma, storage: fakeStorage() as never });
+
+    expect(update).not.toHaveBeenCalled();
+  });
+
   it('flips to RUNNING, queries the right table for the type, uploads the CSV, and flips to DONE with resultFileId', async () => {
     const update = jest.fn();
     const fileCreate = jest.fn().mockResolvedValue({ id: 'file-1' });
@@ -74,7 +100,7 @@ describe('processExportJob', () => {
     });
   });
 
-  it('flips to FAILED with the error message when anything throws, and re-throws for BullMQ to see', async () => {
+  it('flips to FAILED with the error message when anything throws, and re-throws so that it is logged', async () => {
     const update = jest.fn();
     const prisma = fakePrisma({
       exportJob: { findUnique: jest.fn().mockResolvedValue(queuedJob), update },

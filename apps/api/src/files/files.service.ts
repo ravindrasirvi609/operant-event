@@ -15,7 +15,7 @@ export interface UploadFileInput {
   buffer: Buffer;
 }
 
-const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
+const MAX_FILE_SIZE_BYTES = 4 * 1024 * 1024;
 
 const PAYMENT_PROOF_MIME_TYPES = new Set([
   'application/pdf',
@@ -53,7 +53,7 @@ export class FilesService {
   }
 
   /**
-   * Validates upload metadata and enforces the 5 MB limit.
+   * Validates upload metadata and enforces the 4 MB limit.
    */
   private validateUpload(input: UploadFileInput): void {
     if (!input.buffer || input.buffer.length === 0) {
@@ -67,7 +67,7 @@ export class FilesService {
       input.buffer.length > MAX_FILE_SIZE_BYTES
     ) {
       throw new BadRequestException(
-        'File size must be greater than 0 and must not exceed 5 MB.',
+        'File size must be greater than 0 and must not exceed 4 MB.',
       );
     }
 
@@ -123,7 +123,7 @@ export class FilesService {
       file.size > MAX_FILE_SIZE_BYTES
     ) {
       throw new BadRequestException(
-        'Payment proof size must be greater than 0 and must not exceed 5 MB.',
+        'Payment proof size must be greater than 0 and must not exceed 4 MB.',
       );
     }
   }

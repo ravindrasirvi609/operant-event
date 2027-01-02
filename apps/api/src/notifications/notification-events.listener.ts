@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
+import { waitUntil } from '@vercel/functions';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { EmailTemplatesService } from './email-templates.service';
 import { TemplateRendererService } from './template-renderer.service';
@@ -76,22 +77,32 @@ export class NotificationEventsListener {
     return this.handle(NOTIFICATION_EVENTS.CERTIFICATE_ISSUED, payload);
   }
 
-@OnEvent(NOTIFICATION_EVENTS.CONFERENCE_FEEDBACK_SUBMITTED)
-onConferenceFeedbackSubmitted(
-  payload: NotificationEventPayload,
-): Promise<void> {
-  return this.handle(
-    NOTIFICATION_EVENTS.CONFERENCE_FEEDBACK_SUBMITTED,
-    payload,
-  );
-}
+  @OnEvent(NOTIFICATION_EVENTS.CONFERENCE_FEEDBACK_SUBMITTED)
+  onConferenceFeedbackSubmitted(
+    payload: NotificationEventPayload,
+  ): Promise<void> {
+    return this.handle(
+      NOTIFICATION_EVENTS.CONFERENCE_FEEDBACK_SUBMITTED,
+      payload,
+    );
+  }
 
   @OnEvent(NOTIFICATION_EVENTS.CONFERENCE_REMINDER)
   onConferenceReminder(payload: NotificationEventPayload): Promise<void> {
     return this.handle(NOTIFICATION_EVENTS.CONFERENCE_REMINDER, payload);
   }
 
-  private async handle(
+  private handle(
+    event: string,
+    payload: NotificationEventPayload,
+  ): Promise<void> {
+    const sent = this.send(event, payload);
+    // The request does not wait for this, so keep Vercel from stopping it.
+    waitUntil(sent);
+    return sent;
+  }
+
+  private async send(
     event: string,
     payload: NotificationEventPayload,
   ): Promise<void> {

@@ -1,0 +1,87 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": [
+    "sin1"
+  ],
+  "services": {
+    "web": {
+      "root": "apps/web",
+      "framework": "nextjs",
+      "bindings": [
+        {
+          "type": "service",
+          "service": "api",
+          "format": "url",
+          "env": "API_ORIGIN"
+        }
+      ]
+    },
+    "api": {
+      "root": "apps/api",
+      "runtime": "node",
+      "entrypoint": "vercel-entry.cjs",
+      "buildCommand": "sh scripts/build-on-vercel.sh",
+      "functions": {
+        "vercel-entry.cjs": {
+          "maxDuration": 300
+        }
+      }
+    },
+    "email-worker": {
+      "root": "apps/worker",
+      "runtime": "node",
+      "entrypoint": "vercel-entry.cjs",
+      "buildCommand": "pnpm --filter 'worker...' build",
+      "functions": {
+        "vercel-entry.cjs": {
+          "maxDuration": 300,
+          "experimentalTriggers": [
+            {
+              "type": "queue/v2beta",
+              "topic": "email",
+              "maxConcurrency": 1
+            }
+          ]
+        }
+      }
+    },
+    "csv-worker": {
+      "root": "apps/worker",
+      "runtime": "node",
+      "entrypoint": "vercel-entry.cjs",
+      "buildCommand": "pnpm --filter 'worker...' build",
+      "functions": {
+        "vercel-entry.cjs": {
+          "maxDuration": 300,
+          "experimentalTriggers": [
+            {
+              "type": "queue/v2beta",
+              "topic": "csv-*"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/v1/(.*)",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "web"
+      }
+    }
+  ],
+  "schedules": {
+    "daily-tasks": {
+      "schedule": "0 1 * * *",
+      "path": "/api/v1/daily-tasks",
+      "requestMethod": "GET"
+    }
+  }
+}

@@ -1,5 +1,4 @@
 import { ConflictException, Inject, Injectable, Logger } from '@nestjs/common';
-import { Cron, CronExpression } from '@nestjs/schedule';
 import type { Prisma } from '@operant-event/database';
 import { PasswordService } from '../common/password/password.service';
 import { OWNER_ROLE_NAME } from '../common/permissions/owner-role';
@@ -72,7 +71,7 @@ export class AccountDeletionService {
     return { deletesAt: date };
   }
 
-  @Cron(CronExpression.EVERY_DAY_AT_2AM)
+  /** DailyTasksController calls this once a day. */
   async deleteDueAccounts(now = new Date()): Promise<void> {
     const due = await this.prisma.user.findMany({
       where: {

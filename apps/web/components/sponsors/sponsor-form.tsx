@@ -27,7 +27,7 @@ import {
 import { errorMessage } from '@/lib/api/error-message';
 import { uploadFileToOrganization } from '@/lib/api/upload-file';
 
-const MAX_LOGO_SIZE = 5 * 1024 * 1024;
+const MAX_LOGO_SIZE = 4 * 1024 * 1024;
 const ALLOWED_LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 
 const sponsorSchema = z.object({
@@ -138,7 +138,7 @@ export function SponsorForm({
     }
 
     if (file.size <= 0 || file.size > MAX_LOGO_SIZE) {
-      setLogoError('Logo must be greater than 0 and no larger than 5 MB.');
+      setLogoError('Logo must be greater than 0 and no larger than 4 MB.');
       if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
@@ -297,7 +297,7 @@ export function SponsorForm({
         <div className="rounded-xl border border-dashed border-input bg-muted/20 p-4 sm:p-5">
           <p className="text-sm font-medium">Upload sponsor logo</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            PNG, JPEG or WebP. Maximum file size: 5 MB.
+            PNG, JPEG or WebP. Maximum file size: 4 MB.
           </p>
 
           <input

@@ -10,8 +10,10 @@ product and database design notes are in [docs/](docs/).
 - **Web** — Next.js, Tailwind, shadcn/ui (`apps/web`)
 - **Mobile** — Expo, React Native (`apps/mobile`), see [its README](apps/mobile/README.md)
 - **API** — NestJS, Prisma (`apps/api`)
-- **Worker** — BullMQ background jobs (`apps/worker`) — scaffolded, not yet implemented
-- **Database / Cache** — PostgreSQL, Redis (`infrastructure/docker`)
+- **Worker** — emails, exports and imports (`apps/worker`), on Vercel Queues
+- **Database** — PostgreSQL
+- **Files** — Cloudflare R2
+- **Hosting** — Vercel, see [the runbook](docs/runbooks/vercel.md)
 
 ## Layout
 
@@ -20,14 +22,12 @@ apps/
   web/      Next.js frontend
   mobile/   Expo app for iOS and Android
   api/      NestJS API + Prisma schema
-  worker/   BullMQ background workers (empty scaffold)
+  worker/   Does queued jobs on Vercel
+packages/   Code they share: settings, database, files, jobs
 infrastructure/
-  docker/   docker-compose for local Postgres + Redis
+  docker/   docker-compose for local Postgres
 docs/       architecture and database design notes
 ```
-
-`packages/config` contains shared environment validation used by the API and
-worker.
 
 ## Getting started
 
@@ -47,28 +47,28 @@ This repo pins its package manager via `packageManager`/`devEngines` in
 
    ```bash
    cp apps/api/.env.example apps/api/.env
-   cp apps/worker/.env.example apps/worker/.env
    ```
 
-3. Start PostgreSQL and Redis:
+3. Start PostgreSQL:
 
    ```bash
    docker compose -f infrastructure/docker/docker-compose.yml up -d
    ```
 
-4. Start the frontend, backend, shared config watcher, and worker together:
+4. Start the frontend and backend together. Without Vercel, the API does the
+   queued jobs itself:
 
    ```bash
    pnpm dev
    ```
 
-The services use these URLs:
+They use these URLs:
 
 - Frontend: http://localhost:3000
 - API: http://localhost:3001/api/v1
 - Swagger API docs: http://localhost:3001/api/v1/docs
 
-Stop the development processes with `Ctrl+C`. Stop the Docker services with:
+Stop the development processes with `Ctrl+C`. Stop the database with:
 
 ```bash
 docker compose -f infrastructure/docker/docker-compose.yml down

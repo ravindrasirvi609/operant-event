@@ -38,6 +38,25 @@ const queuedJob = {
 };
 
 describe('processImportJob', () => {
+  it('does not start over when its first run was cut off', async () => {
+    const update = jest.fn();
+    const findUnique = jest.fn().mockResolvedValue({ ...queuedJob, status: 'RUNNING' });
+    const prisma = fakePrisma({
+      importJob: { findUnique, update },
+      file: { create: jest.fn().mockResolvedValue({ id: 'error-file-3' }) },
+    });
+    const storage = { upload: jest.fn().mockResolvedValue({ bucket: 'local', storageKey: 'key' }), download: jest.fn() };
+
+    await processImportJob('job-1', { prisma, storage: storage as never });
+
+    expect(storage.download).not.toHaveBeenCalled();
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenCalledWith({
+      where: { id: 'job-1' },
+      data: { status: 'FAILED', errorReportFileId: 'error-file-3', completedAt: expect.any(Date) },
+    });
+  });
+
   it('does nothing when the job no longer exists', async () => {
     const prisma = fakePrisma({ importJob: { findUnique: jest.fn().mockResolvedValue(null), update: jest.fn() } });
 

@@ -9,7 +9,7 @@ function exportHistoryQueryKey(conferenceId: string) {
   return ['conferences', conferenceId, 'exports'];
 }
 
-/** 202 Accepted — returns the job row immediately at status QUEUED, never blocks on the job actually running. apps/worker picks it up from the `exports` BullMQ queue. */
+/** 202 Accepted — returns the job row immediately at status QUEUED, never blocks on the job actually running. apps/worker picks it up from the queue. */
 export function useCreateExport(conferenceId: string) {
   const queryClient = useQueryClient();
   return useMutation({

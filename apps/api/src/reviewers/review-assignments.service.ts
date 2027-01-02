@@ -7,7 +7,6 @@ import {
 } from '@nestjs/common';
 
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { Cron, CronExpression } from '@nestjs/schedule';
 
 import { assertNotOwnAbstract } from '../abstracts/own-abstract';
 import { PrismaService } from '../common/prisma/prisma.service';
@@ -899,8 +898,8 @@ return assignments.map((assignment) => ({
    * Moves PENDING/IN_PROGRESS assignments to OVERDUE
    * when their due date has passed. A due date is stored as the start of
    * that day, and the whole day belongs to the reviewer.
+   * DailyTasksController calls this once a day.
    */
-  @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
   async markOverdue(): Promise<{
     count: number;
   }> {

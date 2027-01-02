@@ -39,7 +39,7 @@ interface UploadedTemplate {
   buffer: Buffer;
 }
 
-const MAX_TEMPLATE_SIZE = 5 * 1024 * 1024;
+const MAX_TEMPLATE_SIZE = 4 * 1024 * 1024;
 
 const ALLOWED_TEMPLATE_TYPES = new Set([
   'image/png',

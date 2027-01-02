@@ -181,6 +181,20 @@ export async function processImportJob(importJobId: string, deps: ImportProcesso
     console.warn(`[import.processor] ImportJob ${importJobId} not found — skipping.`);
     return;
   }
+  if (job.status !== 'QUEUED') {
+    // Delivered a second time. Still running means the first run was cut off;
+    // starting over would add rows without an email address twice.
+    if (job.status === 'RUNNING') {
+      const errorReportFileId = await uploadErrorReport(deps, job.organizationId, importJobId, job.requestedBy, [
+        { error: 'This import took too long and was stopped. Some rows are imported. Split the file into smaller ones.' },
+      ]);
+      await deps.prisma.importJob.update({
+        where: { id: importJobId },
+        data: { status: 'FAILED', errorReportFileId, completedAt: new Date() },
+      });
+    }
+    return;
+  }
 
   await deps.prisma.importJob.update({ where: { id: importJobId }, data: { status: 'RUNNING' } });
 

@@ -22,7 +22,7 @@ import type {
 import { CERTIFICATE_TYPE_LABELS, type Certificate } from '@/lib/certificates/types';
 import { uploadCertificateTemplate } from '@/lib/certificates/upload-template';
 
-const MAX_TEMPLATE_SIZE = 5 * 1024 * 1024;
+const MAX_TEMPLATE_SIZE = 4 * 1024 * 1024;
 
 const FIELD_LABELS: Record<CertificateTemplateField, string> = {
   participantName: 'Participant Name',
@@ -234,7 +234,7 @@ export function CertificateGenerationPanel({
 
     if (file.size > MAX_TEMPLATE_SIZE) {
       setSelectedFile(null);
-      setError('Template file must be 5 MB or smaller.');
+      setError('Template file must be 4 MB or smaller.');
       return;
     }
 
@@ -426,7 +426,7 @@ export function CertificateGenerationPanel({
         <div>
           <h3 className="text-lg font-semibold">Certificate Template</h3>
           <p className="mt-1 text-sm text-muted-foreground">
-            Upload a PNG image or PDF certificate background. Maximum file size: 5 MB.
+            Upload a PNG image or PDF certificate background. Maximum file size: 4 MB.
             After uploading, drag the field markers to set their positions.
           </p>
         </div>

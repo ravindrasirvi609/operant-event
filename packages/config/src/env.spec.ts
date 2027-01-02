@@ -2,7 +2,6 @@ import { loadEnv } from './env';
 
 const validBase = {
   DATABASE_URL: 'postgresql://user:pass@localhost:5432/db',
-  REDIS_URL: 'redis://localhost:6379',
   JWT_ACCESS_SECRET: 'a'.repeat(32),
   JWT_REFRESH_SECRET: 'b'.repeat(32),
 };
@@ -17,13 +16,13 @@ const prodBase = {
   EMAIL_FROM_ADDRESS: 'noreply@example.com',
   FRONTEND_URL: 'https://events.example.com',
   UPLOADS_DIR: '/var/uploads',
+  CRON_SECRET: 'cron-secret-0123456789',
 };
 
 describe('loadEnv', () => {
   it('parses a complete, valid environment', () => {
     const env = loadEnv(validBase);
     expect(env.DATABASE_URL).toBe(validBase.DATABASE_URL);
-    expect(env.REDIS_URL).toBe(validBase.REDIS_URL);
   });
 
   it('defaults PORT to 3000 when not set', () => {

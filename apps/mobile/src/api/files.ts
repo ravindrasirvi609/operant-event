@@ -22,7 +22,7 @@ export async function pickPdf(): Promise<PickedFile | null> {
 }
 
 export async function pickPhoto(): Promise<PickedFile | null> {
-  // Compressed, because a receipt photographed at full size can pass the 5 MB limit.
+  // Compressed, because a receipt photographed at full size can pass the 4 MB limit.
   const { assets } = await launchImageLibraryAsync({
     mediaTypes: ['images'],
     quality: 0.7,
@@ -44,7 +44,7 @@ export async function pickPhoto(): Promise<PickedFile | null> {
 export async function uploadOwnFile({ uri, name, mimeType, size }: PickedFile): Promise<string> {
   const file = Platform.OS === 'web' ? null : new File(uri);
   if ((size ?? file?.size ?? 0) > MAX_UPLOAD_BYTES) {
-    throw new ApiError(413, 'This file is larger than 5 MB. Choose a smaller one.');
+    throw new ApiError(413, 'This file is larger than 4 MB. Choose a smaller one.');
   }
   const form = new FormData();
   if (file) {
