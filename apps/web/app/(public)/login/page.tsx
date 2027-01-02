@@ -18,7 +18,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
-import { Logo } from "@/components/branding/logo";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
@@ -173,9 +172,7 @@ function LoginForm() {
         {/* Left / Hero section */}
         <section className="hidden flex-col justify-center px-8 py-12 lg:flex lg:px-12">
           <div className="max-w-lg">
-            <Logo />
-
-            <h1 className="mt-8 text-4xl font-bold tracking-tight">
+            <h1 className="text-4xl font-bold tracking-tight">
               Run your events from one place.
             </h1>
 
@@ -205,11 +202,6 @@ function LoginForm() {
         {/* Login section */}
         <section className="flex items-center justify-center px-6 py-12">
           <div className="w-full max-w-md">
-            {/* Mobile logo */}
-            <div className="mb-8 lg:hidden">
-              <Logo />
-            </div>
-
             <div className="rounded-xl border bg-card p-6 shadow-sm sm:p-8">
               {/* Heading */}
               <div className="mb-6">

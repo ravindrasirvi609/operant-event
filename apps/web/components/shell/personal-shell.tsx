@@ -4,7 +4,7 @@ import { LogOut } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
-import { Logo } from '@/components/branding/logo';
+import { Logo, LogoMark } from '@/components/branding/logo';
 import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
 import { useCurrentUser } from '@/hooks/use-current-user';
@@ -33,11 +33,12 @@ export function PersonalShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-20 border-b bg-background">
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-6 px-4 md:flex-nowrap md:px-6">
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-6 px-4 md:px-6 lg:flex-nowrap">
           <Link href="/my-events" aria-label="Operant Event, my events" className="py-3">
-            <Logo />
+            <LogoMark className="sm:hidden" />
+            <Logo className="hidden sm:flex" />
           </Link>
-          <div className="ml-auto flex items-center gap-1 md:order-last">
+          <div className="ml-auto flex items-center gap-1 lg:order-last">
             <ButtonLink href="/" variant="outline" size="sm">
               {organizations?.length ? 'Organizer workspace' : 'Find events'}
             </ButtonLink>
@@ -45,7 +46,7 @@ export function PersonalShell({ children }: { children: ReactNode }) {
               <LogOut aria-hidden="true" />
             </Button>
           </div>
-          <nav aria-label="Your pages" className="-mx-4 w-[calc(100%+2rem)] overflow-x-auto px-4 md:mx-0 md:w-auto md:px-0">
+          <nav aria-label="Your pages" className="-mx-4 w-[calc(100%+2rem)] overflow-x-auto px-4 md:mx-0 md:w-full md:px-0 lg:w-auto">
             <ul className="flex gap-5 text-sm">
               {links.map(({ href, label }) => {
                 const isCurrent = pathname === href || pathname.startsWith(`${href}/`);
@@ -55,7 +56,7 @@ export function PersonalShell({ children }: { children: ReactNode }) {
                       href={href}
                       aria-current={isCurrent ? 'page' : undefined}
                       className={cn(
-                        'block border-b-2 py-3 whitespace-nowrap md:py-4',
+                        'block border-b-2 py-3 whitespace-nowrap lg:py-4',
                         isCurrent
                           ? 'border-primary font-medium'
                           : 'border-transparent text-muted-foreground hover:text-foreground',
