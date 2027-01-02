@@ -41,7 +41,7 @@ export async function processEmailJob(
       text: job.body,
     },
     // Format matches the resend skill's guidance: <event-type>/<entity-id>,
-    // reusing BullMQ's own job id so a retried job never double-sends.
+    // reusing the id of the job so a retried job never double-sends.
     { idempotencyKey: `send-email/${jobId}` },
   );
 

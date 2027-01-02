@@ -28,7 +28,10 @@ const envSchema = z
       .enum(['development', 'test', 'production'])
       .default('development'),
     DATABASE_URL: z.string().url(),
-    REDIS_URL: z.string().url(),
+    /** Set by Vercel on everything that runs there. */
+    VERCEL: z.string().optional(),
+    // Vercel sends it along with the daily tasks, so that nobody else can start them.
+    CRON_SECRET: z.string().min(16).optional(),
     PORT: z.coerce.number().int().positive().default(3000),
     JWT_ACCESS_SECRET: z.string().min(32),
     JWT_REFRESH_SECRET: z.string().min(32),
@@ -43,10 +46,7 @@ const envSchema = z
     RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
     STRIPE_SECRET_KEY: z.string().optional(),
     STRIPE_WEBHOOK_SECRET: z.string().optional(),
-    // Shared by apps/api and apps/worker — both must resolve the same
-    // absolute (or identically-relative-from-a-shared-cwd) directory,
-    // since a generated file written by one process is read back by the
-    // other (e.g. an import's source file, an export's result file).
+    // For development. On Vercel a file on the disk is gone a moment later.
     UPLOADS_DIR: z.string().default('./uploads'),
     // Shared by apps/api and apps/worker, which must use the same bucket.
     // Without these, files go to UPLOADS_DIR.
@@ -86,16 +86,19 @@ const envSchema = z
       RESEND_API_KEY: data.RESEND_API_KEY,
       EMAIL_FROM_ADDRESS: data.EMAIL_FROM_ADDRESS,
       FRONTEND_URL: !/^https?:\/\/(localhost|127\.)/.test(data.FRONTEND_URL),
+      CRON_SECRET: data.CRON_SECRET,
       UPLOADS_DIR:
-        data.CLOUDFLARE_R2_BUCKET_NAME || data.UPLOADS_DIR.startsWith('/'),
+        data.CLOUDFLARE_R2_BUCKET_NAME ||
+        (!data.VERCEL && data.UPLOADS_DIR.startsWith('/')),
     };
     const reasons: Record<keyof typeof required, string> = {
       RESEND_API_KEY: 'Required in production to send emails.',
       EMAIL_FROM_ADDRESS: 'Required in production to send emails.',
       FRONTEND_URL:
         'Must be the public address of the website in production: it is used in emails.',
+      CRON_SECRET: 'Required in production to run the daily tasks.',
       UPLOADS_DIR:
-        'Must be an absolute path in production, unless Cloudflare R2 is set up.',
+        'Set up Cloudflare R2 in production. Only a server with its own disk can use an absolute path here instead.',
     };
     for (const key of Object.keys(required) as (keyof typeof required)[]) {
       if (!required[key]) {

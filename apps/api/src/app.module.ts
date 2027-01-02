@@ -1,11 +1,10 @@
 import { Module } from '@nestjs/common';
 import { EventEmitterModule } from '@nestjs/event-emitter';
-import { BullModule } from '@nestjs/bullmq';
-import type { Env } from '@operant-event/config';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { PrismaModule } from './common/prisma/prisma.module';
-import { EnvModule, ENV } from './common/env/env.module';
+import { EnvModule } from './common/env/env.module';
+import { JobsModule } from './common/jobs/jobs.module';
 import { AuditModule } from './common/audit/audit.module';
 import { AuthModule } from './auth/auth.module';
 import { OrganizationsModule } from './organizations/organizations.module';
@@ -36,24 +35,14 @@ import { ReportsModule } from './reports/reports.module';
 import { ExportsModule } from './exports/exports.module';
 import { ImportsModule } from './imports/imports.module';
 import { MyEventsModule } from './my-events/my-events.module';
+import { DailyTasksModule } from './daily-tasks/daily-tasks.module';
 
 @Module({
   imports: [
     EnvModule,
     PrismaModule,
     EventEmitterModule.forRoot(),
-    BullModule.forRootAsync({
-      inject: [ENV],
-      useFactory: (env: Env) => ({
-        // Options rather than a client: each queue then closes its own
-        // connection when the app shuts down.
-        connection: {
-          url: env.REDIS_URL,
-          maxRetriesPerRequest: null,
-          lazyConnect: true,
-        },
-      }),
-    }),
+    JobsModule,
     AuditModule,
     AuthModule,
     OrganizationsModule,
@@ -84,6 +73,7 @@ import { MyEventsModule } from './my-events/my-events.module';
     ExportsModule,
     ImportsModule,
     MyEventsModule,
+    DailyTasksModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@operant-event/database';
 import type { StorageProvider } from '@operant-event/storage';
-import { processImportJob } from '../../worker/src/processors/import.processor';
+import { processImportJob } from '../../../packages/jobs/src/processors/import.processor';
 import { InvoicesService } from '../src/invoices/invoices.service';
 import { TestPlatform, type Tenant } from './tenant-fixtures';
 

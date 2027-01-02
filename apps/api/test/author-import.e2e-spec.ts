@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { StorageProvider } from '@operant-event/storage';
-import { processImportJob } from '../../worker/src/processors/import.processor';
+import { processImportJob } from '../../../packages/jobs/src/processors/import.processor';
 import { TestPlatform, type Tenant } from './tenant-fixtures';
 
 describe('Author CSV import', () => {

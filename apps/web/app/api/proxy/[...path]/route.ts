@@ -61,10 +61,8 @@ async function handle(request: NextRequest, { params }: RouteContext): Promise<N
     responseHeaders.set('content-disposition', contentDisposition);
   }
 
-  // A 204 response must not have a body. Passing even an empty ArrayBuffer
-  // to NextResponse causes the Web Response constructor to reject the 204.
-  const responseBody = backendResponse.status === 204 ? null : await backendResponse.arrayBuffer();
-  const response = new NextResponse(responseBody, {
+  // Passed on as it arrives: Vercel refuses a larger file that is sent in one piece.
+  const response = new NextResponse(backendResponse.body, {
     status: backendResponse.status,
     headers: responseHeaders,
   });

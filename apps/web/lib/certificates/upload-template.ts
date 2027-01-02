@@ -14,14 +14,14 @@ export async function uploadCertificateTemplate(
   fetchImpl: typeof fetch = fetch,
 ): Promise<CertificateTemplateUploadResult> {
   const allowedTypes = ['image/png', 'application/pdf'];
-  const maxSize = 5 * 1024 * 1024;
+  const maxSize = 4 * 1024 * 1024;
 
   if (!allowedTypes.includes(file.type)) {
     throw new Error('Only PNG and PDF templates are supported.');
   }
 
   if (file.size > maxSize) {
-    throw new Error('Template file must be 5 MB or smaller.');
+    throw new Error('Template file must be 4 MB or smaller.');
   }
 
   const formData = new FormData();

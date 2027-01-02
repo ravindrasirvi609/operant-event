@@ -84,7 +84,7 @@ export function FormFieldInput({
       return (
         <FileField
           {...common}
-          hint="A PDF, up to 5 MB."
+          hint="A PDF, up to 4 MB."
           uploaded={Boolean(text)}
           onChange={onChange}
           onBusy={onBusy}

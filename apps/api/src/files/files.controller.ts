@@ -23,8 +23,8 @@ import { CurrentOrganizationId } from '../common/decorators/current-organization
 import { RateLimiterService } from '../common/rate-limit/rate-limiter.service';
 import type { Response } from 'express';
 
-// Maximum upload size: 5 MB
-const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
+// Maximum upload size: 4 MB
+const MAX_FILE_SIZE_BYTES = 4 * 1024 * 1024;
 
 interface UploadedFile {
   originalname: string;

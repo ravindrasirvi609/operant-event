@@ -20,7 +20,7 @@ describe('processEmailJob', () => {
     );
   });
 
-  it('throws when the send call returns an error, so BullMQ marks the job failed and retries per its own policy', async () => {
+  it('throws when the send call returns an error, so the queue delivers the job again', async () => {
     const send: SendEmailFn = jest.fn().mockResolvedValue({ data: null, error: { message: 'Invalid recipient' } });
 
     await expect(

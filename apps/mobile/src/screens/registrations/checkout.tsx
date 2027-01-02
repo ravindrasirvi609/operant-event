@@ -189,7 +189,7 @@ Check the details and send them again.`}
           />
           <FileField
             label="Receipt (optional)"
-            hint="A photo or a PDF, up to 5 MB."
+            hint="A photo or a PDF, up to 4 MB."
             uploaded={proofFileId !== undefined}
             onChange={setProofFileId}
             onBusy={setUploading}

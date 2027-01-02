@@ -2,7 +2,7 @@ import type { Tokens } from '@/session/token-store';
 import { ApiError } from './errors';
 
 const TIMEOUT_MS = 20_000;
-/** Uploads may be 5 MB on hotel wifi. */
+/** Uploads may be 4 MB on hotel wifi. */
 const UPLOAD_TIMEOUT_MS = 120_000;
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';

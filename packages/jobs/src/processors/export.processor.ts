@@ -92,6 +92,16 @@ export async function processExportJob(exportJobId: string, deps: ExportProcesso
     console.warn(`[export.processor] ExportJob ${exportJobId} not found — skipping.`);
     return;
   }
+  if (job.status !== 'QUEUED') {
+    // Delivered a second time. Still running means the first run was cut off.
+    if (job.status === 'RUNNING') {
+      await deps.prisma.exportJob.update({
+        where: { id: exportJobId },
+        data: { status: 'FAILED', error: 'This export took too long and was stopped.' },
+      });
+    }
+    return;
+  }
 
   await deps.prisma.exportJob.update({ where: { id: exportJobId }, data: { status: 'RUNNING' } });
 

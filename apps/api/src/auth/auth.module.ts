@@ -42,6 +42,12 @@ import { ENV } from '../common/env/env.module';
       inject: [ENV],
     },
   ],
-  exports: [AuthService, PasswordService, TokenService, AUTH_MAILER],
+  exports: [
+    AuthService,
+    AccountDeletionService,
+    PasswordService,
+    TokenService,
+    AUTH_MAILER,
+  ],
 })
 export class AuthModule {}

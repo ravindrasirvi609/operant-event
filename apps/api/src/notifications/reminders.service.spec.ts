@@ -1,5 +1,5 @@
 import type { EventEmitter2 } from '@nestjs/event-emitter';
-import { RemindersScheduler } from './reminders.scheduler';
+import { RemindersService } from './reminders.service';
 import type { PrismaService } from '../common/prisma/prisma.service';
 
 function fakeEventEmitter(): EventEmitter2 {
@@ -31,7 +31,7 @@ const dueAssignment = {
   reviewer: { userId: 'user-1', organizationId: 'org-1' },
 };
 
-describe('RemindersScheduler.emitReviewDueReminders', () => {
+describe('RemindersService.emitReviewDueReminders', () => {
   it('emits review.due for a PENDING/IN_PROGRESS assignment due within the threshold, not yet notified today', async () => {
     const eventEmitter = fakeEventEmitter();
     const prisma = fakePrisma({
@@ -39,7 +39,7 @@ describe('RemindersScheduler.emitReviewDueReminders', () => {
         findMany: jest.fn().mockResolvedValue([dueAssignment]),
       },
     });
-    const scheduler = new RemindersScheduler(prisma, eventEmitter);
+    const scheduler = new RemindersService(prisma, eventEmitter);
 
     const emitted = await scheduler.emitReviewDueReminders();
 
@@ -64,7 +64,7 @@ describe('RemindersScheduler.emitReviewDueReminders', () => {
         findFirst: jest.fn().mockResolvedValue({ id: 'notif-1' }),
       },
     });
-    const scheduler = new RemindersScheduler(prisma, eventEmitter);
+    const scheduler = new RemindersService(prisma, eventEmitter);
 
     const emitted = await scheduler.emitReviewDueReminders();
 
@@ -75,7 +75,7 @@ describe('RemindersScheduler.emitReviewDueReminders', () => {
   it('queries only PENDING/IN_PROGRESS assignments with a dueDate inside the 48h threshold', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     const prisma = fakePrisma({ reviewAssignment: { findMany } });
-    const scheduler = new RemindersScheduler(prisma, fakeEventEmitter());
+    const scheduler = new RemindersService(prisma, fakeEventEmitter());
 
     await scheduler.emitReviewDueReminders();
 
@@ -96,7 +96,7 @@ const upcomingConference = {
   startDate: new Date('2027-01-02T00:00:00Z'),
 };
 
-describe('RemindersScheduler.emitConferenceReminders', () => {
+describe('RemindersService.emitConferenceReminders', () => {
   it('emits conference.reminder for every CONFIRMED registrant of a conference starting within the threshold', async () => {
     const eventEmitter = fakeEventEmitter();
     const prisma = fakePrisma({
@@ -107,7 +107,7 @@ describe('RemindersScheduler.emitConferenceReminders', () => {
         findMany: jest.fn().mockResolvedValue([{ userId: 'user-1' }]),
       },
     });
-    const scheduler = new RemindersScheduler(prisma, eventEmitter);
+    const scheduler = new RemindersService(prisma, eventEmitter);
 
     const emitted = await scheduler.emitConferenceReminders();
 
@@ -138,7 +138,7 @@ describe('RemindersScheduler.emitConferenceReminders', () => {
         findFirst: jest.fn().mockResolvedValue({ id: 'notif-1' }),
       },
     });
-    const scheduler = new RemindersScheduler(prisma, eventEmitter);
+    const scheduler = new RemindersService(prisma, eventEmitter);
 
     const emitted = await scheduler.emitConferenceReminders();
 
@@ -154,7 +154,7 @@ describe('RemindersScheduler.emitConferenceReminders', () => {
       },
       registration: { findMany },
     });
-    const scheduler = new RemindersScheduler(prisma, fakeEventEmitter());
+    const scheduler = new RemindersService(prisma, fakeEventEmitter());
 
     await scheduler.emitConferenceReminders();
 

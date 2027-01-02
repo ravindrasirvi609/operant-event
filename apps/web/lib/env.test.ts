@@ -11,6 +11,16 @@ describe('loadEnv', () => {
     expect(env.BACKEND_API_URL).toBe('http://localhost:3001/api/v1');
   });
 
+  it('calls the API of its own deployment on Vercel', () => {
+    const env = loadEnv({
+      API_ORIGIN: 'https://api.internal',
+      BACKEND_API_URL: 'https://old.example.com/api/v1',
+      NODE_ENV: 'production',
+    });
+
+    expect(env.BACKEND_API_URL).toBe('https://api.internal/api/v1');
+  });
+
   it('defaults COOKIE_DOMAIN to undefined when not set', () => {
     const env = loadEnv({
       BACKEND_API_URL: 'http://localhost:3001/api/v1',

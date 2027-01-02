@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { Cron, CronExpression } from '@nestjs/schedule';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { PUBLIC_CONFERENCE } from '../public-events/public-conference';
@@ -13,26 +12,14 @@ const CONFERENCE_REMINDER_THRESHOLD_HOURS = 48;
  * no natural single call site — everything else fires as a direct side
  * effect of a user action. Idempotency is checked against existing
  * Notification rows for the same entityType/entityId (Task group G) rather
- * than a separate marker table — a @Cron job only fires while this apps/api
- * process is continuously running, so this is a standard NestJS in-process
- * scheduler, not a separate scheduler process.
+ * than a separate marker table. DailyTasksController calls both once a day.
  */
 @Injectable()
-export class RemindersScheduler {
+export class RemindersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly eventEmitter: EventEmitter2,
   ) {}
-
-  @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
-  handleReviewDueCron(): Promise<number> {
-    return this.emitReviewDueReminders();
-  }
-
-  @Cron(CronExpression.EVERY_DAY_AT_1AM)
-  handleConferenceReminderCron(): Promise<number> {
-    return this.emitConferenceReminders();
-  }
 
   async emitReviewDueReminders(): Promise<number> {
     const now = new Date();

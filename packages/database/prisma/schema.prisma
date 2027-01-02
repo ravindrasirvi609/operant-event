@@ -167,6 +167,17 @@ model Session {
   @@map("sessions")
 }
 
+/// How often somebody tried something, such as logging in.
+model RateLimit {
+  /// What is limited, and a hash of who.
+  key       String   @id
+  count     Int
+  expiresAt DateTime
+
+  @@index([expiresAt])
+  @@map("rate_limits")
+}
+
 model PasswordResetToken {
   id        String    @id @default(cuid())
   userId    String

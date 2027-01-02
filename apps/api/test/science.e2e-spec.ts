@@ -1,4 +1,4 @@
-import { RemindersScheduler } from '../src/notifications/reminders.scheduler';
+import { RemindersService } from '../src/notifications/reminders.service';
 import { ReviewAssignmentsService } from '../src/reviewers/review-assignments.service';
 import { TestPlatform, type Member, type Tenant } from './tenant-fixtures';
 
@@ -337,7 +337,7 @@ describe('From abstract to programme (e2e)', () => {
     });
     await platform.createRegistration(tenant, author.userId);
 
-    await platform.app.get(RemindersScheduler).emitConferenceReminders();
+    await platform.app.get(RemindersService).emitConferenceReminders();
 
     expect(
       await platform.prisma.notification.count({

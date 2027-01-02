@@ -15,7 +15,7 @@ const ALLOWED_LOGO_MIME_TYPES = new Set([
   'image/webp',
 ]);
 
-const MAX_LOGO_SIZE_BYTES = 5 * 1024 * 1024;
+const MAX_LOGO_SIZE_BYTES = 4 * 1024 * 1024;
 
 @Injectable()
 export class SponsorsService {
@@ -55,7 +55,7 @@ export class SponsorsService {
       file.size > MAX_LOGO_SIZE_BYTES
     ) {
       throw new BadRequestException(
-        'Sponsor logo must be greater than 0 and must not exceed 5 MB.',
+        'Sponsor logo must be greater than 0 and must not exceed 4 MB.',
       );
     }
   }
