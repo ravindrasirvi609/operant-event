@@ -23,7 +23,6 @@ const DEFAULT_SETTINGS: Omit<ConferenceSetting, 'conferenceId'> = {
   abstractEnabled: false,
   abstractStartDate: null,
   abstractEndDate: null,
-  reviewEnabled: false,
   reviewMode: 'SINGLE_BLIND',
   registrationEnabled: false,
   registrationStartDate: null,
@@ -64,7 +63,6 @@ export interface UpdateConferenceSettingsInput {
   /** `null` clears a date. */
   abstractStartDate?: string | null;
   abstractEndDate?: string | null;
-  reviewEnabled?: boolean;
   reviewMode?: ReviewMode;
   registrationEnabled?: boolean;
   registrationStartDate?: string | null;

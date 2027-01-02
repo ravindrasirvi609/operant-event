@@ -3,7 +3,7 @@
 import { keepPreviousData, useMutation, useQuery, type UseQueryOptions, useQueryClient } from '@tanstack/react-query';
 import { apiGet, apiPost } from '@/lib/api/client';
 import type { Page } from '@/lib/api/page';
-import type { MyRegistration, Registrant, Registration, RegistrationStatus } from '@/lib/registrations/types';
+import type { MyRegistration, OwnRegistration, Registrant, Registration, RegistrationStatus } from '@/lib/registrations/types';
 
 export function useMyRegistrations() {
   return useQuery({
@@ -35,11 +35,11 @@ function registrationQueryKey(registrationId: string) {
  */
 export function useRegistration(
   registrationId: string,
-  options?: Partial<UseQueryOptions<Registration>>,
+  options?: Partial<UseQueryOptions<OwnRegistration>>,
 ) {
   return useQuery({
     queryKey: registrationQueryKey(registrationId),
-    queryFn: () => apiGet<Registration>(`registrations/${registrationId}`),
+    queryFn: () => apiGet<OwnRegistration>(`registrations/${registrationId}`),
     enabled: Boolean(registrationId),
     ...options,
   });

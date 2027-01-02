@@ -4,6 +4,7 @@ import { AsyncBoundary } from '@/components/query/async-boundary';
 import { useCheckinDashboard } from '@/hooks/use-checkins';
 import { countByType } from '@/lib/checkin/count-by-type';
 import { CHECKIN_TYPE_LABEL, CHECKIN_TYPES } from '@/lib/checkin/types';
+import { formatDateTime } from '@/lib/format/date';
 
 const POLL_INTERVAL_MS = 12000;
 
@@ -32,19 +33,21 @@ export function CheckinDashboard({ conferenceId }: { conferenceId: string }) {
               <table className="w-full min-w-xl text-sm">
                 <thead>
                   <tr className="text-left text-muted-foreground">
+                    <th className="py-1">Name</th>
                     <th className="py-1">Registration</th>
                     <th className="py-1">Type</th>
                     <th className="py-1">Checked in at</th>
-                    <th className="py-1">Device</th>
                   </tr>
                 </thead>
                 <tbody>
                   {checkins.map((checkin) => (
                     <tr key={checkin.id} className="border-t">
+                      <td className="py-2 font-medium">
+                        {checkin.registration.user.firstName} {checkin.registration.user.lastName}
+                      </td>
                       <td className="py-2">{checkin.registration.registrationNumber}</td>
                       <td className="py-2">{CHECKIN_TYPE_LABEL[checkin.checkinType]}</td>
-                      <td className="py-2">{new Date(checkin.checkedInAt).toLocaleString()}</td>
-                      <td className="py-2 text-xs text-muted-foreground">{checkin.deviceId ?? '—'}</td>
+                      <td className="py-2">{formatDateTime(checkin.checkedInAt)}</td>
                     </tr>
                   ))}
                 </tbody>

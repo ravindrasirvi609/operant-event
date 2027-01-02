@@ -1,5 +1,6 @@
 import { CertificateStatusBadge } from '@/components/certificates/certificate-status-badge';
 import { CERTIFICATE_TYPE_LABELS, type CertificateVerification } from '@/lib/certificates/types';
+import { formatDate } from '@/lib/format/date';
 
 /**
  * Renders ONLY the 6 fields the backend's public verification response
@@ -12,7 +13,7 @@ export function PublicVerificationCard({ verification }: { verification: Certifi
   return (
     <div className="max-w-sm space-y-3 rounded-lg border p-6 text-sm">
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">{verification.certificateNumber}</h2>
+        <h1 className="text-lg font-semibold">{verification.certificateNumber}</h1>
         <CertificateStatusBadge status={verification.status} />
       </div>
       <dl className="grid grid-cols-2 gap-1">
@@ -23,7 +24,7 @@ export function PublicVerificationCard({ verification }: { verification: Certifi
         <dt className="text-muted-foreground">Type</dt>
         <dd>{CERTIFICATE_TYPE_LABELS[verification.certificateType]}</dd>
         <dt className="text-muted-foreground">Issued</dt>
-        <dd>{verification.issuedAt ? new Date(verification.issuedAt).toLocaleDateString() : '—'}</dd>
+        <dd>{verification.issuedAt ? formatDate(verification.issuedAt) : '—'}</dd>
       </dl>
     </div>
   );

@@ -325,6 +325,19 @@ describe('A different role at each event (e2e)', () => {
       const { body } = await checkIn(second).expect(201);
       expect(body.checkin.registrationId).toBe(current.id);
       await checkIn(tenant).expect(403);
+      // Names, but never the code that opens the door.
+      const { body: list } = await platform
+        .call(
+          'get',
+          `/conferences/${second.conferenceId}/checkins`,
+          as(volunteer),
+        )
+        .expect(200);
+      expect(Object.keys(list[0].registration).sort()).toEqual([
+        'id',
+        'registrationNumber',
+        'user',
+      ]);
       await platform
         .call(
           'get',

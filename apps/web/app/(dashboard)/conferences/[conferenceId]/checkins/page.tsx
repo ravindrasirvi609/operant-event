@@ -9,10 +9,7 @@ export default async function CheckinsPage({ params }: { params: Promise<{ confe
   const { conferenceId } = await params;
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">Check-ins</h2>
-        <Button render={<Link href={`/checkin/${conferenceId}`} />}>Open scanner</Button>
-      </div>
+      <Button render={<Link href={`/checkin/${conferenceId}`} />}>Open scanner</Button>
       <CheckinDashboard conferenceId={conferenceId} />
     </div>
   );

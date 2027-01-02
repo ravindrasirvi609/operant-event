@@ -9,6 +9,7 @@ import { useOrder, useRegistrationOrder } from '@/hooks/use-orders';
 import { useInvoice } from '@/hooks/use-invoices';
 import { pendingClaim } from '@/lib/registrations/payments';
 import type { Order } from '@/lib/registrations/types';
+import { formatMoney } from '@/lib/format/money';
 
 const POLL_INTERVAL_MS = 3000;
 const MAX_POLLS = 10;
@@ -37,7 +38,7 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
           </div>
           {order.status === 'PENDING' ? <UnpaidOrder order={order} /> : null}
           <p className="text-sm">
-            Total: {order.total} {order.currency}
+            Total: {formatMoney(order.total, order.currency)}
           </p>
 {invoiceQuery.isPending ? (
   <p className="text-sm text-muted-foreground">

@@ -17,22 +17,14 @@ export interface Checkin {
   deviceId: string | null;
 }
 
-/**
- * `GET conferences/:conferenceId/checkins` embeds the full registration
- * row (not just id) — but a `Checkin` itself has no attendee-name field,
- * so any "Checked in: Jane Doe" UI must go through `registration.user`,
- * which the backend does NOT include either (only the bare
- * `Registration` row) — there is no name available anywhere in this
- * response. Attendee identification in the UI must fall back to
- * `registration.registrationNumber`.
- */
+interface RegistrationSummary {
+  id: string;
+  registrationNumber: string;
+  user: { firstName: string; lastName: string };
+}
+
 export interface CheckinWithRegistration extends Checkin {
-  registration: {
-    id: string;
-    registrationNumber: string;
-    userId: string;
-    status: string;
-  };
+  registration: RegistrationSummary;
 }
 
 /** `POST checkins` response. */
@@ -51,11 +43,6 @@ export interface Attendance {
 }
 
 export interface AttendanceWithDetail extends Attendance {
-  registration: {
-    id: string;
-    registrationNumber: string;
-    userId: string;
-    status: string;
-  };
+  registration: RegistrationSummary;
   session: { id: string; title: string } | null;
 }

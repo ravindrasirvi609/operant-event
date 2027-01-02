@@ -38,6 +38,7 @@ export default function MyReviewAssignmentPage({ params }: { params: Promise<{ a
 
         return (
           <div className="max-w-2xl space-y-6">
+            <h1 className="text-xl font-semibold">Review an abstract</h1>
             <ReviewerAssignmentCard assignment={a} />
             {CLOSED_STATUSES.has(a.status) ? null : <SubmittedAbstract assignmentId={assignmentId} />}
 

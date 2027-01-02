@@ -137,6 +137,7 @@ export function CheckinScanner({
   >
     ← Back to Check-ins
   </Button>
+  <h1 className="sr-only">Check-in scanner</h1>
 </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label

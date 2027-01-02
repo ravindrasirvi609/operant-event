@@ -1,4 +1,5 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { REGISTRATION_SUMMARY } from '../common/prisma/registration-summary';
 import { CheckinsService } from './checkins.service';
 import type { PrismaService } from '../common/prisma/prisma.service';
 
@@ -399,7 +400,7 @@ describe('CheckinsService.findAllForConference', () => {
     expect(findMany).toHaveBeenCalledWith({
       where: { conferenceId: 'conf-1' },
       orderBy: { checkedInAt: 'desc' },
-      include: { registration: true },
+      include: { registration: REGISTRATION_SUMMARY },
     });
   });
 });

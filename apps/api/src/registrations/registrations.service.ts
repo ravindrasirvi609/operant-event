@@ -152,6 +152,7 @@ export class RegistrationsService {
   async findOwned(userId: string, registrationId: string) {
     const registration = await this.prisma.registration.findFirst({
       where: { id: registrationId, userId },
+      include: { conference: CONFERENCE_SUMMARY },
     });
 
     if (!registration) {

@@ -2,6 +2,7 @@ import { StatusBadge } from '@/components/ui/status-badge';
 import { ABSTRACT_STATUS_LABELS, SUBMISSION_TYPE_LABELS } from '@/lib/abstracts/labels';
 import { ASSIGNMENT_STATUSES, RECOMMENDATION_LABELS } from '@/lib/reviewers/summary';
 import type { ReviewAssignmentProjection } from '@/lib/reviewers/types';
+import { formatDate } from '@/lib/format/date';
 
 /** Names no author: AbstractContent does, when the review is open. */
 export function ReviewerAssignmentCard({ assignment }: { assignment: ReviewAssignmentProjection }) {
@@ -18,7 +19,7 @@ export function ReviewerAssignmentCard({ assignment }: { assignment: ReviewAssig
         <dt>Abstract status</dt>
         <dd>{ABSTRACT_STATUS_LABELS[assignment.abstract.status]}</dd>
         <dt>Due date</dt>
-        <dd>{assignment.dueDate ? new Date(assignment.dueDate).toLocaleDateString() : 'No due date'}</dd>
+        <dd>{assignment.dueDate ? formatDate(assignment.dueDate) : 'No due date'}</dd>
       </dl>
       {assignment.review ? (
         <div className="rounded-md bg-muted/50 p-2 text-xs">

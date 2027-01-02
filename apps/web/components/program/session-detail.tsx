@@ -12,7 +12,7 @@ import {
 } from '@/hooks/use-sessions';
 import { useSpeakers } from '@/hooks/use-speakers';
 import { errorMessage } from '@/lib/api/error-message';
-import { formatEventTimes } from '@/lib/program/event-time';
+import { formatEventDay, formatEventTimes } from '@/lib/program/event-time';
 import { SESSION_TYPE_LABELS } from '@/lib/program/types';
 
 import { Button } from '@/components/ui/button';
@@ -23,6 +23,7 @@ import { PublishSessionButton } from '@/components/program/publish-session-butto
 import { SpeakerAssignmentEditor } from '@/components/program/speaker-assignment-editor';
 import { PresentationAssignmentForm } from '@/components/program/presentation-assignment-form';
 import { PresentationList } from '@/components/program/presentation-list';
+import { formatEventDates } from '@/lib/events/brand';
 
 export function SessionDetail({
   conferenceId,
@@ -69,8 +70,7 @@ export function SessionDetail({
                 <span className="font-medium text-foreground">
                   Conference dates:
                 </span>{' '}
-                {conference.startDate.slice(0, 10)} –{' '}
-                {conference.endDate.slice(0, 10)}
+                {formatEventDates(conference)}
               </p>
             </div>
           </section>
@@ -129,9 +129,7 @@ export function SessionDetail({
                 <div>
                   <p className="text-sm text-muted-foreground">Date</p>
                   <p className="mt-1 font-medium">
-                    {session.sessionDate
-                      ? session.sessionDate.slice(0, 10)
-                      : 'Not set'}
+                    {formatEventDay(session.startTime, session.conference.timezone)}
                   </p>
                 </div>
 

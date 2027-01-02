@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import type { RegistrationStatus } from '@operant-event/database';
 import { PrismaService } from '../common/prisma/prisma.service';
+import { REGISTRATION_SUMMARY } from '../common/prisma/registration-summary';
 import type { CheckinDto } from './dto/checkin.dto';
 
 const CHECKED_IN_ELIGIBLE_STATUSES = ['CONFIRMED', 'CHECKED_IN'];
@@ -149,7 +150,7 @@ export class CheckinsService {
     return this.prisma.checkin.findMany({
       where: { conferenceId },
       orderBy: { checkedInAt: 'desc' },
-      include: { registration: true },
+      include: { registration: REGISTRATION_SUMMARY },
     });
   }
 

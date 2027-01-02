@@ -12,6 +12,7 @@ import {
 import { useRegistration } from '@/hooks/use-registrations';
 import { pendingClaim, rejectedClaim } from '@/lib/registrations/payments';
 import { hasTicket } from '@/lib/registrations/types';
+import { formatMoney } from '@/lib/format/money';
 
 export function CheckoutFlow({
   registrationId,
@@ -40,9 +41,7 @@ export function CheckoutFlow({
         </span>
 
         <span className="text-lg font-semibold">
-          {registration.currency === 'INR' ? '₹' : ''}
-          {Number(registration.totalAmount).toLocaleString('en-IN')}{' '}
-          {registration.currency}
+          {formatMoney(registration.totalAmount, registration.currency)}
         </span>
       </div>
 

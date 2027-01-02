@@ -43,7 +43,6 @@ const settingsSchema = z.object({
   abstractStartDate: z.string().optional(),
   abstractEndDate: z.string().optional(),
 
-  reviewEnabled: z.boolean(),
   reviewMode: z.enum(REVIEW_MODES),
 
   registrationEnabled: z.boolean(),
@@ -73,7 +72,6 @@ function toFormValues(
     abstractEndDate:
       toDateInputValue(settings.abstractEndDate),
 
-    reviewEnabled: settings.reviewEnabled,
 
     reviewMode: settings.reviewMode,
 
@@ -254,7 +252,6 @@ export function ConferenceSettingsForm({
         abstractStartDate: '',
         abstractEndDate: '',
 
-        reviewEnabled: false,
         reviewMode: 'SINGLE_BLIND',
 
         registrationEnabled: false,
@@ -394,8 +391,6 @@ export function ConferenceSettingsForm({
             </p>
           </div>
         </div>
-
-        <StatusBadge enabled={savedValues.reviewEnabled} />
       </div>
 
       <div className="mt-5">
@@ -583,20 +578,6 @@ export function ConferenceSettingsForm({
 
       {/* Peer review */}
       <section className="space-y-4 rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
-        <label
-          htmlFor="review-enabled"
-          className="flex items-center gap-2 text-sm font-medium"
-        >
-          <input
-            id="review-enabled"
-            type="checkbox"
-            className="size-4 rounded border-input"
-            {...register('reviewEnabled')}
-          />
-
-          Peer review enabled
-        </label>
-
         <FormField
           label="Review mode"
           htmlFor="review-mode"

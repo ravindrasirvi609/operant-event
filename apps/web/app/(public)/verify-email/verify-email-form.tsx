@@ -54,9 +54,20 @@ export function VerifyEmailForm() {
         </>
       ) : null}
       {status === 'error' ? (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
+        <>
+          <h1 className="text-xl font-semibold">Your email was not verified</h1>
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            If you opened this link before, your address is already verified. Otherwise{' '}
+            <Link href="/password-reset" className="underline underline-offset-4">
+              reset your password
+            </Link>
+            : the link in that email verifies your address too.
+          </p>
+          <Button render={<Link href="/login" />}>Continue to log in</Button>
+        </>
       ) : null}
     </div>
   );

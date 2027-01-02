@@ -5,7 +5,7 @@ export type WizardStep = (typeof WIZARD_STEPS)[number];
 
 export function SubmissionProgress({ currentStep }: { currentStep: number }) {
   return (
-    <ol className="flex items-center gap-2 text-sm">
+    <ol className="flex flex-wrap items-center gap-2 text-sm">
       {WIZARD_STEPS.map((step, index) => (
         <li key={step} className="flex items-center gap-2">
           <span

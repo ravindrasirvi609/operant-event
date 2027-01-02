@@ -9,7 +9,7 @@ it('clears a date that was emptied', async () => {
   const save = vi.fn();
   const settings = {
     conferenceId: 'c-1', abstractEnabled: true, abstractStartDate: null, abstractEndDate: '2027-02-01T12:00:00.000Z',
-    reviewEnabled: false, reviewMode: 'SINGLE_BLIND', registrationEnabled: false, registrationStartDate: null,
+    reviewMode: 'SINGLE_BLIND', registrationEnabled: false, registrationStartDate: null,
     registrationEndDate: null, paymentMode: 'MANUAL', manualPaymentInstructions: null,
     certificateEnabled: false,
   } as ConferenceSetting;

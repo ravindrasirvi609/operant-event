@@ -5,6 +5,7 @@ import { use } from 'react';
 import { AsyncBoundary } from '@/components/query/async-boundary';
 import { SessionList } from '@/components/program/session-list';
 import { useConference } from '@/hooks/use-conferences';
+import { formatEventDates } from '@/lib/events/brand';
 
 export default function ProgramPage({
   params,
@@ -32,22 +33,13 @@ export default function ProgramPage({
 
             </div>
 
-            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <div className="rounded-lg bg-muted/50 p-3">
                 <p className="text-xs text-muted-foreground">
-                  Start Date
+                  Dates
                 </p>
                 <p className="mt-1 font-medium">
-                  {conference.startDate.slice(0, 10)}
-                </p>
-              </div>
-
-              <div className="rounded-lg bg-muted/50 p-3">
-                <p className="text-xs text-muted-foreground">
-                  End Date
-                </p>
-                <p className="mt-1 font-medium">
-                  {conference.endDate.slice(0, 10)}
+                  {formatEventDates(conference)}
                 </p>
               </div>
 

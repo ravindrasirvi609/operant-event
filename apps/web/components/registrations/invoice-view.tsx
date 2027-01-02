@@ -1,5 +1,6 @@
 import { FileDownloadLink } from '@/components/files/file-download-link';
 import type { Invoice } from '@/lib/registrations/types';
+import { formatDate } from '@/lib/format/date';
 
 export function InvoiceView({ invoice }: { invoice: Invoice | null }) {
   if (!invoice) {
@@ -19,7 +20,7 @@ export function InvoiceView({ invoice }: { invoice: Invoice | null }) {
         <dt className="text-muted-foreground">Total</dt>
         <dd className="font-semibold">{invoice.total}</dd>
         <dt className="text-muted-foreground">Issued</dt>
-        <dd>{new Date(invoice.issuedAt).toLocaleDateString()}</dd>
+        <dd>{formatDate(invoice.issuedAt)}</dd>
       </dl>
       {invoice.documentFileId ? (
         <FileDownloadLink invoiceOrderId={invoice.orderId} label="Download invoice PDF" />

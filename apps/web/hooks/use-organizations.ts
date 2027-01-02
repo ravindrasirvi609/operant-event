@@ -72,10 +72,11 @@ export function useSaveBranding(organizationId: string) {
  * a regular user calling this gets a 403, so only render it behind an
  * isSuperAdmin check).
  */
-export function useAllOrganizations() {
+export function useAllOrganizations(enabled = true) {
   return useQuery({
     queryKey: ALL_ORGANIZATIONS_QUERY_KEY,
     queryFn: () => apiGet<OrganizationWithMemberCount[]>('organizations'),
+    enabled,
   });
 }
 

@@ -6,6 +6,7 @@ import { AsyncBoundary } from '@/components/query/async-boundary';
 import { useClearNotifications, useMarkNotificationRead, useNotifications } from '@/hooks/use-notifications';
 import { notificationEntityRoute } from '@/lib/notifications/entity-route';
 import type { Notification } from '@/lib/notifications/types';
+import { formatDateTime } from '@/lib/format/date';
 
 export function NotificationList() {
   const clearNotifications = useClearNotifications();
@@ -55,7 +56,7 @@ function NotificationRow({ notification, onMarkRead }: { notification: Notificat
     <div>
       <p className="text-sm font-medium">{notification.title}</p>
       <p className="whitespace-pre-line text-sm text-muted-foreground">{notification.message}</p>
-      <p className="text-xs text-muted-foreground">{new Date(notification.createdAt).toLocaleString()}</p>
+      <p className="text-xs text-muted-foreground">{formatDateTime(notification.createdAt)}</p>
     </div>
   );
 

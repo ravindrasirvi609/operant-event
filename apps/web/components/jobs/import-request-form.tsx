@@ -20,6 +20,7 @@ import {
 } from '@/hooks/use-imports';
 import { uploadFileToOrganization } from '@/lib/api/upload-file';
 import { IMPORT_TYPE_LABELS, IMPORT_TYPES, type ImportType } from '@/lib/jobs/types';
+import { formatDateTime } from '@/lib/format/date';
 
 export function ImportRequestForm({
   conferenceId,
@@ -100,6 +101,7 @@ export function ImportRequestForm({
             ref={fileInputRef}
             id="import-csv-file"
             type="file"
+            aria-label="CSV file"
             accept=".csv,text/csv"
             className="sr-only"
             onChange={(event) =>
@@ -223,7 +225,7 @@ function ImportJobRow({
   return (
     <div className="space-y-2">
       <p className="text-xs text-muted-foreground">
-        {IMPORT_TYPE_LABELS[type]} · {new Date(createdAt).toLocaleString()}
+        {IMPORT_TYPE_LABELS[type]} · {formatDateTime(createdAt)}
       </p>
 
       <JobStatusPoller

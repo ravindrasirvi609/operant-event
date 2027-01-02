@@ -64,7 +64,7 @@ export function BreakdownBars({
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm font-medium text-foreground">Status breakdown</p>
         <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
-          {total.toLocaleString()} total
+          {total.toLocaleString('en-IN')} total
         </span>
       </div>
 
@@ -90,7 +90,7 @@ export function BreakdownBars({
 
                 <div className="flex shrink-0 items-center gap-2">
                   <span className="text-sm font-semibold tabular-nums text-foreground">
-                    {value.toLocaleString()}
+                    {value.toLocaleString('en-IN')}
                   </span>
                   <span className="min-w-12 text-right text-xs tabular-nums text-muted-foreground">
                     {percentage.toFixed(1)}%

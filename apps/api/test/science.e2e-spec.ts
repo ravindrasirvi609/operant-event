@@ -47,9 +47,8 @@ describe('From abstract to programme (e2e)', () => {
   ) => platform.call(method, path, { token, body });
 
   const abstract = async (status: 'DRAFT' | 'SUBMITTED' = 'SUBMITTED') =>
-    (
-      await platform.createAbstract(tenant, author.userId, undefined, status)
-    ).id;
+    (await platform.createAbstract(tenant, author.userId, undefined, status))
+      .id;
   const assign = (abstractId: string, reviewerId = tenant.reviewerId) =>
     asAdmin('post', `/conferences/${tenant.conferenceId}/review-assignments`, {
       abstractId,
@@ -285,6 +284,50 @@ describe('From abstract to programme (e2e)', () => {
       });
       expect(await program()).toEqual([]);
     });
+  });
+
+  it('asks for a text and authors at a new event, until the organizer changes the form', async () => {
+    const { body: event } = await asAdmin('post', '/conferences', {
+      name: 'First event',
+      startDate: day(60),
+      endDate: day(61),
+      timezone: 'Asia/Kolkata',
+    }).expect(201);
+    await platform.prisma.conference.update({
+      where: { id: event.id },
+      data: {
+        status: 'OPEN',
+        settings: { create: { abstractEnabled: true } },
+      },
+    });
+    const { body: draft } = await as(
+      author,
+      'post',
+      `/conferences/${event.id}/abstracts`,
+      { title: 'Only a title', submissionType: 'ORAL' },
+    ).expect(201);
+
+    await as(author, 'put', `/abstracts/${draft.id}/versions`, {
+      formData: {},
+    }).expect(200);
+    const refused = await as(author, 'post', `/abstracts/${draft.id}/submit`);
+    expect(refused.status).toBe(400);
+    expect(JSON.stringify(refused.body)).toContain('is required');
+
+    await as(author, 'put', `/abstracts/${draft.id}/authors`, {
+      authors: [
+        {
+          firstName: 'Asha',
+          lastName: 'Rao',
+          isPresenting: true,
+          isCorresponding: true,
+        },
+      ],
+    }).expect(200);
+    await as(author, 'put', `/abstracts/${draft.id}/versions`, {
+      formData: { abstract: 'Background, methods and results.' },
+    }).expect(200);
+    await as(author, 'post', `/abstracts/${draft.id}/submit`).expect(201);
   });
 
   it('does not remind people of an event that is not published', async () => {

@@ -8,6 +8,7 @@ import { AsyncBoundary } from '@/components/query/async-boundary';
 import { apiGet } from '@/lib/api/client';
 import { useRegister } from '@/hooks/use-registrations';
 import type { RegistrationCategory } from '@/lib/registrations/types';
+import { formatMoney } from '@/lib/format/money';
 
 /**
  * Uses the `JwtAuthGuard`-only `.../registration-options` route — not
@@ -69,8 +70,8 @@ export function RegistrationCategoryPicker({ conferenceId }: { conferenceId: str
                 </div>
                 {category.types.length > 0 ? (
                   <p className="mt-2 text-xs text-muted-foreground">
-                    Estimated price — confirmed only after registration:{' '}
-                    {category.types.map((type) => `${type.name}: ${type.price} ${type.currency}`).join(', ')}
+                    Estimated price, confirmed when you register:{' '}
+                    {category.types.map((type) => `${type.name}: ${formatMoney(type.price, type.currency)}`).join(', ')}
                   </p>
                 ) : null}
               </li>

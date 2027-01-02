@@ -11,6 +11,7 @@ import { useMyAbstract, useMyAbstractDetail, useWithdrawAbstract } from '@/hooks
 import { SUBMISSION_TYPE_LABELS } from '@/lib/abstracts/labels';
 import { EDITABLE_STATUSES, WITHDRAWABLE_STATUSES } from '@/lib/abstracts/types';
 import { errorMessage } from '@/lib/api/error-message';
+import { formatDateTime } from '@/lib/format/date';
 
 export default function MyAbstractDetailPage({ params }: { params: Promise<{ abstractId: string }> }) {
   const { abstractId } = use(params);
@@ -46,7 +47,7 @@ export default function MyAbstractDetailPage({ params }: { params: Promise<{ abs
               <dt className="text-muted-foreground">Type</dt>
               <dd>{SUBMISSION_TYPE_LABELS[a.submissionType]}</dd>
               <dt className="text-muted-foreground">Submitted at</dt>
-              <dd>{a.submittedAt ? new Date(a.submittedAt).toLocaleString() : 'Not yet submitted'}</dd>
+              <dd>{a.submittedAt ? formatDateTime(a.submittedAt) : 'Not yet submitted'}</dd>
             </dl>
             <div className="flex gap-2">
               {canEdit ? (

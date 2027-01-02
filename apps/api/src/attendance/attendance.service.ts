@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
+import { REGISTRATION_SUMMARY } from '../common/prisma/registration-summary';
 
 @Injectable()
 export class AttendanceService {
@@ -15,7 +16,10 @@ export class AttendanceService {
     return this.prisma.attendance.findMany({
       where: { conferenceId },
       orderBy: { checkedInAt: 'desc' },
-      include: { registration: true, session: true },
+      include: {
+        registration: REGISTRATION_SUMMARY,
+        session: { select: { id: true, title: true } },
+      },
     });
   }
 

@@ -8,6 +8,7 @@ import { JobStatusPoller } from '@/components/jobs/job-status-poller';
 import { useMyConferencePermissions } from '@/hooks/use-conferences';
 import { useCreateExport, useExportHistory, useExportJob } from '@/hooks/use-exports';
 import { EXPORT_NEEDS, EXPORT_TYPE_LABELS, EXPORT_TYPES, type ExportType } from '@/lib/jobs/types';
+import { formatDateTime } from '@/lib/format/date';
 
 /** Export history is the real `GET conferences/:conferenceId/exports` list — visible across tabs/devices/sessions, not a session-local cache. */
 export function ExportRequestForm({ conferenceId }: { conferenceId: string }) {
@@ -79,7 +80,7 @@ function ExportJobRow({ exportId, type, createdAt }: { exportId: string; type: E
   return (
     <div className="space-y-2">
       <p className="text-xs text-muted-foreground">
-        {EXPORT_TYPE_LABELS[type]} · {new Date(createdAt).toLocaleString()}
+        {EXPORT_TYPE_LABELS[type]} · {formatDateTime(createdAt)}
       </p>
       <JobStatusPoller
         status={job.data.status}

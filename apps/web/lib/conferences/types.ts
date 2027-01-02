@@ -61,7 +61,6 @@ export interface ConferenceSetting {
   abstractEnabled: boolean;
   abstractStartDate: string | null;
   abstractEndDate: string | null;
-  reviewEnabled: boolean;
   certificateTemplateFileId: string | null;
   certificateTemplateMimeType: string | null;
   certificateTemplateUpdatedAt: string | null;

@@ -13,6 +13,7 @@ import { useConference } from '@/hooks/use-conferences';
 import { formatEventTime } from '@/lib/program/event-time';
 import { validateSessionWindow } from '@/lib/program/validate-session-window';
 import { SESSION_TYPE_LABELS, type ProgramSession } from '@/lib/program/types';
+import { formatEventDates } from '@/lib/events/brand';
 
 const sessionSchema = z
   .object({
@@ -109,7 +110,7 @@ export function SessionForm({
       selectedDate > conference.endDate.slice(0, 10)
     ) {
       setDateError(
-        `Choose a date between ${conference.startDate.slice(0, 10)} and ${conference.endDate.slice(0, 10)}.`,
+        `Choose a date within the event: ${formatEventDates(conference)}.`,
       );
       return;
     }

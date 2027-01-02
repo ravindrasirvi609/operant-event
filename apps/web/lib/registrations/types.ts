@@ -42,6 +42,11 @@ export interface Registration {
   registeredAt: string;
 }
 
+/** One registration, as its owner opens it. */
+export type OwnRegistration = Registration & {
+  conference: { name: string; startDate: string; endDate: string; venueName: string | null; city: string | null };
+};
+
 /** Lists leave out the check-in QR code. */
 type ListedRegistration = Omit<Registration, 'qrCode'> & {
   registrationType: { name: string; category: { name: string } };

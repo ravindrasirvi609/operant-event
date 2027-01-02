@@ -22,13 +22,12 @@ export default function OrganizationSettingsPage({
   const { data: currentUser, isPending: userPending, isError: userError } = useCurrentUser();
 
   const organizationQuery = useOrganization(orgId);
-  const allOrganizationsQuery = useAllOrganizations();
+  const isSuperAdmin = currentUser?.isSuperAdmin === true;
+  const allOrganizationsQuery = useAllOrganizations(isSuperAdmin);
   const updateOrganization = useUpdateOrganization(orgId);
 
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-
-  const isSuperAdmin = currentUser?.isSuperAdmin === true;
 
   const organization = isSuperAdmin
     ? allOrganizationsQuery.data?.find((org) => org.id === orgId)
