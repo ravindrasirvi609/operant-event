@@ -2,131 +2,76 @@ import { NotFoundException } from '@nestjs/common';
 import { ConflictOfInterestService } from './conflict-of-interest.service';
 import type { PrismaService } from '../common/prisma/prisma.service';
 
-function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
-  const base = {
-    reviewer: { findUnique: jest.fn() },
-    user: { findUnique: jest.fn() },
-    abstract: {
-      findUnique: jest
-        .fn()
-        .mockResolvedValue({ submittedBy: 'somebody-else', authors: [] }),
-    },
-    abstractAuthor: { findMany: jest.fn().mockResolvedValue([]) },
-  };
-  const baseRecord = base as unknown as Record<
-    string,
-    Record<string, jest.Mock>
-  >;
-  for (const [model, methods] of Object.entries(overrides)) {
-    Object.assign(baseRecord[model], methods);
-  }
-  return base as unknown as PrismaService;
-}
+const AUTHOR = { email: 'author@example.com', institution: 'Other Institute' };
 
-const reviewer = {
-  id: 'reviewer-1',
-  userId: 'user-1',
-  profile: { institution: 'AIIMS Delhi' },
-};
+/** What the service finds for reviewer-1 (an account at AIIMS) and abs-1. */
+const check = ({
+  submittedBy = 'somebody-else',
+  author = AUTHOR,
+  declared = [] as object[],
+  reviewerId = 'reviewer-1',
+}) =>
+  new ConflictOfInterestService({
+    reviewer: {
+      findMany: () =>
+        Promise.resolve([
+          {
+            id: 'reviewer-1',
+            userId: 'user-1',
+            profile: { institution: 'AIIMS Delhi' },
+          },
+        ]),
+    },
+    abstract: {
+      findMany: () =>
+        Promise.resolve([{ id: 'abs-1', submittedBy, authors: [{ author }] }]),
+    },
+    reviewAssignment: { findMany: () => Promise.resolve(declared) },
+    user: {
+      findMany: () =>
+        Promise.resolve([{ id: 'user-1', email: 'reviewer@example.com' }]),
+    },
+  } as unknown as PrismaService).check(reviewerId, 'abs-1');
 
 describe('ConflictOfInterestService.check', () => {
   it('throws NotFoundException for an unknown reviewer', async () => {
-    const prisma = fakePrisma({
-      reviewer: { findUnique: jest.fn().mockResolvedValue(null) },
-    });
-
-    await expect(
-      new ConflictOfInterestService(prisma).check('reviewer-x', 'abs-1'),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    await expect(check({ reviewerId: 'reviewer-x' })).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
   });
 
-  it('reports no conflict when the reviewer shares no institution or authorship with the abstract', async () => {
-    const prisma = fakePrisma({
-      reviewer: { findUnique: jest.fn().mockResolvedValue(reviewer) },
-      user: {
-        findUnique: jest
-          .fn()
-          .mockResolvedValue({ id: 'user-1', email: 'reviewer@example.com' }),
-      },
-      abstractAuthor: {
-        findMany: jest.fn().mockResolvedValue([
-          {
-            author: {
-              email: 'author@example.com',
-              institution: 'Other Institute',
-            },
-          },
-        ]),
-      },
+  it('reports no conflict for a stranger to the abstract', async () => {
+    await expect(check({})).resolves.toEqual({
+      hasConflict: false,
+      reasons: [],
     });
-
-    const result = await new ConflictOfInterestService(prisma).check(
-      'reviewer-1',
-      'abs-1',
-    );
-
-    expect(result).toEqual({ hasConflict: false, reasons: [] });
   });
 
   it.each([
     [
       'is a co-author, however the address was typed',
-      {
-        submittedBy: 'somebody-else',
-        authors: [{ author: { email: 'Reviewer@Example.com' } }],
-      },
+      { author: { ...AUTHOR, email: 'Reviewer@Example.com' } },
+      'Reviewer is an author of this abstract.',
     ],
     [
       'submitted it without being listed as an author',
-      { submittedBy: 'user-1', authors: [] },
+      { submittedBy: 'user-1' },
+      'Reviewer is an author of this abstract.',
     ],
-  ])('flags a conflict when the reviewer %s', async (_, abstract) => {
-    const prisma = fakePrisma({
-      reviewer: { findUnique: jest.fn().mockResolvedValue(reviewer) },
-      user: {
-        findUnique: jest
-          .fn()
-          .mockResolvedValue({ id: 'user-1', email: 'reviewer@example.com' }),
-      },
-      abstract: { findUnique: jest.fn().mockResolvedValue(abstract) },
-    });
-
-    await expect(
-      new ConflictOfInterestService(prisma).check('reviewer-1', 'abs-1'),
-    ).resolves.toEqual({
-      hasConflict: true,
-      reasons: ['Reviewer is an author of this abstract.'],
-    });
-  });
-
-  it('flags a conflict when the reviewer shares an institution with a co-author', async () => {
-    const prisma = fakePrisma({
-      reviewer: { findUnique: jest.fn().mockResolvedValue(reviewer) },
-      user: {
-        findUnique: jest
-          .fn()
-          .mockResolvedValue({ id: 'user-1', email: 'reviewer@example.com' }),
-      },
-      abstractAuthor: {
-        findMany: jest.fn().mockResolvedValue([
-          {
-            author: {
-              email: 'someone@example.com',
-              institution: 'aiims delhi ',
-            },
-          },
-        ]),
-      },
-    });
-
-    const result = await new ConflictOfInterestService(prisma).check(
-      'reviewer-1',
-      'abs-1',
-    );
-
-    expect(result.hasConflict).toBe(true);
-    expect(result.reasons).toContain(
+    [
+      'works where a co-author works',
+      { author: { ...AUTHOR, institution: 'aiims delhi ' } },
       'Reviewer shares an institution with a co-author on this abstract.',
-    );
+    ],
+    [
+      'declared a conflict earlier',
+      { declared: [{ reviewerId: 'reviewer-1', abstractId: 'abs-1' }] },
+      'Reviewer declared a conflict of interest with this abstract.',
+    ],
+  ])('flags a conflict when the reviewer %s', async (_, facts, reason) => {
+    await expect(check(facts)).resolves.toEqual({
+      hasConflict: true,
+      reasons: [reason],
+    });
   });
 });

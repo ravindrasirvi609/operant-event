@@ -141,6 +141,49 @@ describe('ConferencesService.changeStatus', () => {
   });
 });
 
+describe('ConferencesService and its rules', () => {
+  it('runs the publishing checks when the status is set to OPEN', async () => {
+    const prisma = fakePrisma({
+      conference: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'conf-1',
+          status: 'DRAFT',
+          settings: null,
+        }),
+      },
+    });
+
+    await expect(
+      new ConferencesService(prisma).changeStatus('org-1', 'conf-1', 'OPEN'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.conference.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses an event that ends before it starts', async () => {
+    await expect(
+      new ConferencesService(fakePrisma()).create('org-1', 'user-1', {
+        ...validDto,
+        endDate: '2027-01-09',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('finds a web address for a name without Latin letters', async () => {
+    const prisma = fakePrisma();
+
+    await new ConferencesService(prisma).create('org-1', 'user-1', {
+      ...validDto,
+      name: 'राष्ट्रीय सम्मेलन',
+    });
+
+    expect(prisma.conference.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        slug: expect.stringMatching(/^event-[0-9a-f]{8}$/),
+      }),
+    });
+  });
+});
+
 describe('ConferencesService.publish', () => {
   it('publishes (DRAFT -> OPEN) when settings are complete', async () => {
     const conference = {

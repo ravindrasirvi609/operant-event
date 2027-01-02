@@ -1,4 +1,8 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import type { EventEmitter2 } from '@nestjs/event-emitter';
 import { DecisionsService } from './decisions.service';
 import type { PrismaService } from '../common/prisma/prisma.service';
@@ -16,7 +20,12 @@ function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
       findUnique: jest.fn().mockResolvedValue({ email: 'chair@example.com' }),
     },
     abstractDecision: { create: jest.fn() },
-    abstractRevisionRequest: { create: jest.fn() },
+    abstractRevisionRequest: { create: jest.fn(), updateMany: jest.fn() },
+    $transaction: jest.fn((work: unknown) =>
+      typeof work === 'function'
+        ? (work as (tx: unknown) => unknown)(base)
+        : Promise.all(work as Promise<unknown>[]),
+    ),
   };
   const baseRecord = base as unknown as Record<
     string,
@@ -38,6 +47,8 @@ const abstractInOrg = {
   currentVersionId: 'version-3',
   submittedBy: 'author-1',
   title: 'A Study',
+  status: 'UNDER_REVIEW',
+  _count: { presentationAssignments: 0 },
 };
 
 describe('DecisionsService on your own abstract', () => {
@@ -56,6 +67,39 @@ describe('DecisionsService on your own abstract', () => {
       service.requestRevision('org-1', 'abs-1', 'author-1', { reason: 'x' }),
     ).rejects.toBeInstanceOf(ConflictException);
     expect(prisma.abstract.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('DecisionsService and the state of the abstract', () => {
+  const decide = (
+    changes: object,
+    decision: 'ACCEPTED' | 'REJECTED',
+  ): Promise<unknown> =>
+    new DecisionsService(
+      fakePrisma({
+        abstract: {
+          findFirst: jest.fn().mockResolvedValue({
+            ...abstractInOrg,
+            ...changes,
+          }),
+        },
+      }),
+      fakeEventEmitter(),
+    ).recordDecision('org-1', 'abs-1', 'chair-1', { decision });
+
+  it.each(['DRAFT', 'WITHDRAWN'])('refuses a %s abstract', async (status) => {
+    await expect(decide({ status }, 'ACCEPTED')).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+  });
+
+  it('only keeps an abstract in the programme accepted', async () => {
+    const scheduled = { _count: { presentationAssignments: 1 } };
+
+    await expect(decide(scheduled, 'REJECTED')).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    await expect(decide(scheduled, 'ACCEPTED')).resolves.not.toThrow();
   });
 });
 

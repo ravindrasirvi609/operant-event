@@ -263,6 +263,7 @@ export class TestPlatform {
     { conferenceId }: TestEvent,
     submittedBy: string,
     trackId?: string,
+    status: 'DRAFT' | 'SUBMITTED' = 'SUBMITTED',
   ) {
     return this.prisma.abstract.create({
       data: {
@@ -270,7 +271,7 @@ export class TestPlatform {
         trackId,
         title: 'An abstract',
         submissionType: 'ORAL',
-        status: 'SUBMITTED',
+        status,
         submittedBy,
       },
     });

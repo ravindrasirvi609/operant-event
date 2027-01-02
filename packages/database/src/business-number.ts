@@ -5,12 +5,12 @@ import type { Prisma } from '@prisma/client';
  * transaction that stores the number: the counter row stays locked until then,
  * so simultaneous callers queue up and a rolled-back number is not lost.
  *
- * REG, ORD and CERT count per conference; INV counts per organization, which
+ * REG, ORD, CERT and A (abstracts) count per conference; INV counts per organization, which
  * is the one issuing invoices.
  */
 export async function nextBusinessNumber(
   tx: Prisma.TransactionClient,
-  prefix: 'REG' | 'ORD' | 'CERT' | 'INV',
+  prefix: 'REG' | 'ORD' | 'CERT' | 'INV' | 'A',
   scopeId: string,
 ): Promise<string> {
   const { lastValue } = await tx.numberSequence.upsert({

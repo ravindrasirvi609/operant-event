@@ -1,4 +1,8 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import type { EventEmitter2 } from '@nestjs/event-emitter';
 import { ReviewAssignmentsService } from './review-assignments.service';
 import { ConflictOfInterestService } from './conflict-of-interest.service';
@@ -26,6 +30,11 @@ function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
       updateMany: jest.fn(),
       count: jest.fn(),
     },
+    $transaction: jest.fn((work: unknown) =>
+      typeof work === 'function'
+        ? (work as (tx: unknown) => unknown)(base)
+        : Promise.all(work as Promise<unknown>[]),
+    ),
   };
 
   const baseRecord = base as unknown as Record<
@@ -59,6 +68,7 @@ function buildService(
   return new ReviewAssignmentsService(prisma, coi, eventEmitter);
 }
 
+const OPEN = ['PENDING', 'IN_PROGRESS', 'OVERDUE'];
 const conferenceInOrg = { id: 'conf-1', organizationId: 'org-1' };
 const abstractInConference = {
   id: 'abs-1',
@@ -191,21 +201,21 @@ describe('ReviewAssignmentsService.reassign', () => {
       conferenceId: 'conf-1',
       abstractId: 'abs-1',
     };
-    const update = jest.fn().mockResolvedValue(undefined);
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
     const create = jest.fn().mockResolvedValue({ id: 'assignment-2' });
     const prisma = fakePrisma({
       conference: { findFirst: jest.fn().mockResolvedValue(conferenceInOrg) },
       reviewAssignment: {
         findFirst: jest.fn().mockResolvedValue(oldAssignment),
-        update,
+        updateMany,
         create,
       },
     });
 
     await buildService(prisma).reassign('org-1', 'assignment-1', 'reviewer-2');
 
-    expect(update).toHaveBeenCalledWith({
-      where: { id: 'assignment-1' },
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { id: 'assignment-1', status: { in: OPEN } },
       data: { status: 'CANCELLED' },
     });
     expect(create).toHaveBeenCalledWith({
@@ -240,7 +250,7 @@ describe('ReviewAssignmentsService.reassign', () => {
       },
       reviewAssignment: {
         findFirst: jest.fn().mockResolvedValue(oldAssignment),
-        update: jest.fn().mockResolvedValue(undefined),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         create: jest.fn().mockResolvedValue({ id: 'assignment-2' }),
       },
     });
@@ -262,38 +272,57 @@ describe('ReviewAssignmentsService.reassign', () => {
   });
 });
 
-describe('ReviewAssignmentsService.decline / declareConflict', () => {
-  it('declines only the calling reviewer’s own assignment', async () => {
-    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
-    const prisma = fakePrisma({ reviewAssignment: { updateMany } });
+describe('ReviewAssignmentsService.declineByUserId / declareConflictByUserId', () => {
+  const answered = (count: number, mine: object | null = null) =>
+    fakePrisma({
+      reviewAssignment: {
+        updateMany: jest.fn().mockResolvedValue({ count }),
+        findFirst: jest.fn().mockResolvedValue(mine),
+      },
+    });
+  const where = {
+    id: 'assignment-1',
+    reviewer: { userId: 'user-1' },
+    status: { in: OPEN },
+  };
 
-    await buildService(prisma).decline('reviewer-1', 'assignment-1');
+  it('declines an open assignment of the caller', async () => {
+    const prisma = answered(1);
 
-    expect(updateMany).toHaveBeenCalledWith({
-      where: { id: 'assignment-1', reviewerId: 'reviewer-1' },
+    await buildService(prisma).declineByUserId('user-1', 'assignment-1');
+
+    expect(prisma.reviewAssignment.updateMany).toHaveBeenCalledWith({
+      where,
       data: { status: 'DECLINED' },
     });
   });
 
-  it('throws ForbiddenException when declining an assignment that is not the caller’s', async () => {
-    const updateMany = jest.fn().mockResolvedValue({ count: 0 });
-    const prisma = fakePrisma({ reviewAssignment: { updateMany } });
+  it('cancels the assignment and remembers a declared conflict', async () => {
+    const prisma = answered(1);
 
+    await buildService(prisma).declareConflictByUserId(
+      'user-1',
+      'assignment-1',
+    );
+
+    expect(prisma.reviewAssignment.updateMany).toHaveBeenCalledWith({
+      where,
+      data: { status: 'CANCELLED', conflictOfInterest: true },
+    });
+  });
+
+  it('refuses the assignment of somebody else', async () => {
     await expect(
-      buildService(prisma).decline('reviewer-1', 'assignment-x'),
+      buildService(answered(0)).declineByUserId('user-1', 'assignment-x'),
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
-  it('self-declaring a conflict cancels the assignment and marks conflictOfInterest', async () => {
-    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
-    const prisma = fakePrisma({ reviewAssignment: { updateMany } });
-
-    await buildService(prisma).declareConflict('reviewer-1', 'assignment-1');
-
-    expect(updateMany).toHaveBeenCalledWith({
-      where: { id: 'assignment-1', reviewerId: 'reviewer-1' },
-      data: { status: 'CANCELLED', conflictOfInterest: true },
-    });
+  it('leaves a submitted review as it is', async () => {
+    await expect(
+      buildService(
+        answered(0, { id: 'assignment-1' }),
+      ).declareConflictByUserId('user-1', 'assignment-1'),
+    ).rejects.toBeInstanceOf(ConflictException);
   });
 });
 
@@ -333,21 +362,9 @@ describe('ReviewAssignmentsService *ByUserId wrappers', () => {
     expect(result).toEqual([]);
     expect(findManyAssignments).not.toHaveBeenCalled();
   });
-
-  it('declineByUserId scopes the update through the reviewer.userId relation', async () => {
-    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
-    const prisma = fakePrisma({ reviewAssignment: { updateMany } });
-
-    await buildService(prisma).declineByUserId('user-1', 'assignment-1');
-
-    expect(updateMany).toHaveBeenCalledWith({
-      where: { id: 'assignment-1', reviewer: { userId: 'user-1' } },
-      data: { status: 'DECLINED' },
-    });
-  });
 });
 
-describe('ReviewAssignmentsService.findMine (blind-review projection)', () => {
+describe('ReviewAssignmentsService.findMineByUserId (blind-review projection)', () => {
   function assignmentWith(reviewMode: string) {
     return {
       id: 'assignment-1',
@@ -368,36 +385,39 @@ describe('ReviewAssignmentsService.findMine (blind-review projection)', () => {
 
   it('never exposes submittedBy when the conference uses double-blind review', async () => {
     const prisma = fakePrisma({
+      reviewer: { findMany: jest.fn().mockResolvedValue([{ id: 'r-1' }]) },
       reviewAssignment: {
         findMany: jest.fn().mockResolvedValue([assignmentWith('DOUBLE_BLIND')]),
       },
     });
 
-    const [result] = await buildService(prisma).findMine('reviewer-1');
+    const [result] = await buildService(prisma).findMineByUserId('user-1');
 
     expect(result.abstract).not.toHaveProperty('submittedBy');
   });
 
   it('never exposes submittedBy when the conference uses single-blind review', async () => {
     const prisma = fakePrisma({
+      reviewer: { findMany: jest.fn().mockResolvedValue([{ id: 'r-1' }]) },
       reviewAssignment: {
         findMany: jest.fn().mockResolvedValue([assignmentWith('SINGLE_BLIND')]),
       },
     });
 
-    const [result] = await buildService(prisma).findMine('reviewer-1');
+    const [result] = await buildService(prisma).findMineByUserId('user-1');
 
     expect(result.abstract).not.toHaveProperty('submittedBy');
   });
 
   it('exposes submittedBy when the conference uses open review', async () => {
     const prisma = fakePrisma({
+      reviewer: { findMany: jest.fn().mockResolvedValue([{ id: 'r-1' }]) },
       reviewAssignment: {
         findMany: jest.fn().mockResolvedValue([assignmentWith('OPEN')]),
       },
     });
 
-    const [result] = await buildService(prisma).findMine('reviewer-1');
+    const [result] = await buildService(prisma).findMineByUserId('user-1');
 
     expect(result.abstract).toHaveProperty('submittedBy', 'user-99');
   });

@@ -98,6 +98,7 @@ export class PresentationsService {
     const startTime = toInstant(dto.startTime, timezone);
     const endTime = toInstant(dto.endTime, timezone);
 
+    this.scheduleConflictService.assertValidWindow(startTime, endTime);
     this.scheduleConflictService.assertPresentationWithinSession(session, {
       startTime,
       endTime,
@@ -187,6 +188,7 @@ export class PresentationsService {
       ? toInstant(dto.endTime, timezone)
       : presentation.endTime;
 
+    this.scheduleConflictService.assertValidWindow(startTime, endTime);
     this.scheduleConflictService.assertPresentationWithinSession(
       presentation.session,
       { startTime, endTime },
@@ -204,13 +206,13 @@ export class PresentationsService {
       where: { id: presentationId },
       data: {
         ...(dto.title !== undefined && {
-          title: dto.title.trim() || null,
+          title: dto.title?.trim() || null,
         }),
         ...(dto.speakerName !== undefined && {
-          speakerName: dto.speakerName.trim() || null,
+          speakerName: dto.speakerName?.trim() || null,
         }),
         ...(dto.speakerAffiliation !== undefined && {
-          speakerAffiliation: dto.speakerAffiliation.trim() || null,
+          speakerAffiliation: dto.speakerAffiliation?.trim() || null,
         }),
         ...(dto.speakerId !== undefined && {
           speakerId: dto.speakerId || null,

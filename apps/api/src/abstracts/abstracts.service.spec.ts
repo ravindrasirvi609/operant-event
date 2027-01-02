@@ -1,4 +1,8 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import type { EventEmitter2 } from '@nestjs/event-emitter';
 import { AbstractsService } from './abstracts.service';
 import type { PrismaService } from '../common/prisma/prisma.service';
@@ -30,14 +34,26 @@ function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
       findMany: jest.fn(),
       findFirst: jest.fn(),
       update: jest.fn(),
-      count: jest.fn().mockResolvedValue(0),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findUniqueOrThrow: jest.fn(),
     },
+    abstractRevisionRequest: {
+      findFirst: jest.fn().mockResolvedValue(null),
+      updateMany: jest.fn(),
+    },
+    reviewAssignment: { updateMany: jest.fn() },
+    numberSequence: { upsert: jest.fn().mockResolvedValue({ lastValue: 1 }) },
     abstractVersion: { create: jest.fn(), findFirst: jest.fn() },
     abstractAuthor: {
       deleteMany: jest.fn(),
       createMany: jest.fn(),
       findMany: jest.fn().mockResolvedValue([]),
     },
+    $transaction: jest.fn((work: unknown) =>
+      typeof work === 'function'
+        ? (work as (tx: unknown) => unknown)(base)
+        : Promise.all(work as Promise<unknown>[]),
+    ),
   };
   const baseRecord = base as unknown as Record<
     string,
@@ -370,15 +386,13 @@ describe('AbstractsService.submit', () => {
   };
 
   it('resubmits a REVISION_REQUIRED abstract as RESUBMITTED, keeping its existing submission number', async () => {
-    const update = jest
-      .fn()
-      .mockResolvedValue({ id: 'abs-1', status: 'RESUBMITTED' });
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
     const prisma = fakePrisma({
       abstract: {
         findFirst: jest
           .fn()
           .mockResolvedValue({ ...draftAbstract, status: 'REVISION_REQUIRED' }),
-        update,
+        updateMany,
       },
       abstractVersion: {
         findFirst: jest.fn().mockResolvedValue({ formData: { title: 'x' } }),
@@ -394,10 +408,11 @@ describe('AbstractsService.submit', () => {
       false,
     );
 
-    expect(update).toHaveBeenCalledWith({
-      where: { id: 'abs-1' },
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { id: 'abs-1', status: 'REVISION_REQUIRED' },
       data: { status: 'RESUBMITTED', submittedAt: expect.any(Date) },
     });
+    expect(prisma.numberSequence.upsert).not.toHaveBeenCalled();
   });
 
   it('emits abstract.submitted (resubmission) with the organization resolved from the conference', async () => {
@@ -585,7 +600,6 @@ describe('AbstractsService.submit', () => {
       abstract: {
         findFirst: jest.fn().mockResolvedValue(draftAbstract),
         update,
-        count: jest.fn().mockResolvedValue(0),
       },
       abstractVersion: {
         findFirst: jest.fn().mockResolvedValue({ formData: { title: 'x' } }),
@@ -603,11 +617,7 @@ describe('AbstractsService.submit', () => {
 
     expect(update).toHaveBeenCalledWith({
       where: { id: 'abs-1' },
-      data: {
-        status: 'SUBMITTED',
-        submittedAt: expect.any(Date),
-        submissionNumber: 'A-000001',
-      },
+      data: { submissionNumber: 'A-000001' },
     });
   });
 
@@ -622,7 +632,6 @@ describe('AbstractsService.submit', () => {
       abstract: {
         findFirst: jest.fn().mockResolvedValue(draftAbstract),
         update,
-        count: jest.fn().mockResolvedValue(0),
       },
       abstractVersion: {
         findFirst: jest.fn().mockResolvedValue({ formData: { title: 'x' } }),
@@ -648,16 +657,11 @@ describe('AbstractsService.submit', () => {
     });
   });
 
-  it('retries with the next sequence number when the first candidate collides', async () => {
-    const update = jest
-      .fn()
-      .mockRejectedValueOnce({ code: 'P2002' })
-      .mockResolvedValueOnce({ id: 'abs-1', status: 'SUBMITTED' });
+  it('refuses the second of two simultaneous submits', async () => {
     const prisma = fakePrisma({
       abstract: {
         findFirst: jest.fn().mockResolvedValue(draftAbstract),
-        update,
-        count: jest.fn().mockResolvedValue(0),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       },
       abstractVersion: {
         findFirst: jest.fn().mockResolvedValue({ formData: { title: 'x' } }),
@@ -667,15 +671,13 @@ describe('AbstractsService.submit', () => {
       },
     });
 
-    await new AbstractsService(prisma, fakeEventEmitter()).submit(
-      'user-1',
-      'abs-1',
-      false,
-    );
-
-    expect(update).toHaveBeenCalledTimes(2);
-    expect(update.mock.calls[0][0].data.submissionNumber).toBe('A-000001');
-    expect(update.mock.calls[1][0].data.submissionNumber).toBe('A-000002');
+    await expect(
+      new AbstractsService(prisma, fakeEventEmitter()).submit(
+        'user-1',
+        'abs-1',
+        false,
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
   });
 });
 
@@ -712,7 +714,6 @@ describe('AbstractsService.forceSubmit', () => {
           currentVersionId: 'v1',
         }),
         update,
-        count: jest.fn().mockResolvedValue(0),
       },
       abstractVersion: {
         findFirst: jest.fn().mockResolvedValue({ formData: { title: 'x' } }),
@@ -730,11 +731,7 @@ describe('AbstractsService.forceSubmit', () => {
 
     expect(update).toHaveBeenCalledWith({
       where: { id: 'abs-1' },
-      data: {
-        status: 'SUBMITTED',
-        submittedAt: expect.any(Date),
-        submissionNumber: 'A-000001',
-      },
+      data: { submissionNumber: 'A-000001' },
     });
   });
 });
@@ -787,7 +784,7 @@ describe('AbstractsService.withdraw', () => {
 });
 
 describe('AbstractsService.setAuthors', () => {
-  const abstract = { id: 'abs-1', submittedBy: 'user-1' };
+  const abstract = { id: 'abs-1', submittedBy: 'user-1', status: 'DRAFT' };
   const validAuthors = [
     {
       firstName: 'Ada',

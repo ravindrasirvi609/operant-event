@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PrismaService } from '../common/prisma/prisma.service';
+import { PUBLIC_CONFERENCE } from '../public-events/public-conference';
 import { NOTIFICATION_EVENTS } from './notification.events';
 
 const REVIEW_DUE_THRESHOLD_HOURS = 48;
@@ -81,7 +82,10 @@ export class RemindersScheduler {
       now.getTime() + CONFERENCE_REMINDER_THRESHOLD_HOURS * 60 * 60 * 1000,
     );
     const conferences = await this.prisma.conference.findMany({
-      where: { startDate: { gte: now, lte: threshold } },
+      where: {
+        ...PUBLIC_CONFERENCE,
+        startDate: { gte: now, lte: threshold },
+      },
     });
 
     let emitted = 0;

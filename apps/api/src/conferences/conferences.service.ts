@@ -9,7 +9,7 @@ import type { ConferenceStatus } from '@operant-event/database';
 
 import { PrismaService } from '../common/prisma/prisma.service';
 
-import { slugify } from '../common/utils/slugify';
+import { slugOr } from '../common/utils/slugify';
 
 import {
   isValidConferenceStatusTransition,
@@ -38,7 +38,12 @@ export class ConferencesService {
     createdBy: string,
     dto: CreateConferenceDto,
   ) {
-    const slug = slugify(
+    const startDate = new Date(dto.startDate);
+    const endDate = new Date(dto.endDate);
+    assertDates(startDate, endDate);
+
+    const slug = slugOr(
+      'event',
       dto.slug ?? dto.name,
     );
 
@@ -72,11 +77,9 @@ export class ConferencesService {
         description:
           dto.description,
 
-        startDate:
-          new Date(dto.startDate),
+        startDate,
 
-        endDate:
-          new Date(dto.endDate),
+        endDate,
 
         timezone:
           dto.timezone,
@@ -209,9 +212,13 @@ export class ConferencesService {
     conferenceId: string,
     dto: UpdateConferenceDto,
   ) {
-    await this.findOne(
+    const conference = await this.findOne(
       organizationId,
       conferenceId,
+    );
+    assertDates(
+      dto.startDate ? new Date(dto.startDate) : conference.startDate,
+      dto.endDate ? new Date(dto.endDate) : conference.endDate,
     );
 
     return this.prisma.conference.update({
@@ -290,6 +297,11 @@ export class ConferencesService {
     conferenceId: string,
     status: ConferenceStatus,
   ) {
+    // Opening has its own checks, whichever way it is asked for.
+    if (status === 'OPEN') {
+      return this.publish(organizationId, conferenceId);
+    }
+
     const conference =
       await this.findOne(
         organizationId,
@@ -380,5 +392,13 @@ export class ConferencesService {
         status: 'OPEN',
       },
     });
+  }
+}
+
+function assertDates(startDate: Date, endDate: Date): void {
+  if (endDate < startDate) {
+    throw new BadRequestException(
+      'The end date must not be before the start date.',
+    );
   }
 }
