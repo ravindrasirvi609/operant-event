@@ -16,7 +16,7 @@
     "@operant-event/config": "workspace:*",
     "@operant-event/database": "workspace:*",
     "@operant-event/storage": "workspace:*",
-    "bullmq": "^6.2.0",
+    "bullmq": "^6.9.13",
     "csv-parse": "^7.0.3",
     "csv-stringify": "^6.5.2",
     "dotenv": "^17.2.3",
