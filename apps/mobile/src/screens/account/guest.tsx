@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { Button } from '@/components/button';
 import { EventArt } from '@/components/event-art';
+import { LegalLinks } from '@/components/legal-links';
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
 import { radius, spacing, useTheme } from '@/theme';
@@ -34,6 +35,7 @@ export function GuestScreen() {
         <Button title="Sign in" onPress={() => router.push('/sign-in')} />
         <Button title="Create an account" variant="secondary" onPress={() => router.push('/sign-up')} />
       </View>
+      <LegalLinks />
     </Screen>
   );
 }

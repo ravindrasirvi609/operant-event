@@ -66,6 +66,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "06b7d5c5-60da-4174-94b7-05ffcf4c3ab3"
+      }
+    },
+    "owner": "ravindra609"
   }
 }

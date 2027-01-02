@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { useInvitations, useMe } from '@/api/account';
 import { Button } from '@/components/button';
+import { LegalLinks } from '@/components/legal-links';
 import { QueryScreen } from '@/components/query-view';
 import { Row, Section } from '@/components/section';
 import { Text } from '@/components/text';
@@ -89,6 +90,7 @@ export function AccountScreen() {
             </Section>
             <Button title="Sign out" variant="secondary" onPress={() => void leave(me.id)} />
             <Button title="Delete account" variant="plain" onPress={() => router.push('/delete-account')} />
+            <LegalLinks />
             <Text variant="caption" color="muted" style={{ textAlign: 'center' }}>
               Version {Constants.expoConfig?.version}
             </Text>
