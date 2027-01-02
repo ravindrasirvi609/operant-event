@@ -9,6 +9,8 @@ import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { apiPost } from '@/lib/api/client';
+import { errorMessage } from '@/lib/api/error-message';
 
 // Mirrors apps/api/src/auth/dto/confirm-password-reset.dto.ts.
 const confirmSchema = z.object({
@@ -34,14 +36,10 @@ export function PasswordResetConfirmForm() {
       return;
     }
     setSubmitError(null);
-    const response = await fetch('/api/proxy/auth/password-reset/confirm', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ token, newPassword: values.newPassword }),
-    });
-    if (!response.ok) {
-      const body = await response.json().catch(() => ({ message: 'Reset failed.' }));
-      setSubmitError(body.message ?? 'Reset failed.');
+    try {
+      await apiPost('auth/password-reset/confirm', { token, newPassword: values.newPassword });
+    } catch (error) {
+      setSubmitError(errorMessage(error, 'Your password could not be changed. Please try again.'));
       return;
     }
     router.push('/login');

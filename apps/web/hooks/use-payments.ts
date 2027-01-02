@@ -11,9 +11,11 @@ export interface SubmitManualPaymentProofInput {
 
 /** `PaymentsController`'s proof-submission route runs `JwtAuthGuard` only, no org header. */
 export function useSubmitManualPaymentProof(orderId: string) {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: SubmitManualPaymentProofInput) =>
       apiPost<Payment>(`orders/${orderId}/payment-proof`, input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['registrations'] }),
   });
 }
 

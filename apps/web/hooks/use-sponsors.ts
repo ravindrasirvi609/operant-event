@@ -48,7 +48,15 @@ export function useCreateSponsor(conferenceId: string) {
   });
 }
 
-export interface UpdateSponsorInput extends Partial<CreateSponsorInput> {
+/** `null` clears a field. */
+export interface UpdateSponsorInput {
+  name?: string;
+  tier?: SponsorTier;
+  contactName?: string | null;
+  contactEmail?: string | null;
+  website?: string | null;
+  notes?: string | null;
+  logoFileId?: string;
   paymentStatus?: SponsorPaymentStatus;
 }
 

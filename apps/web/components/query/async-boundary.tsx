@@ -4,6 +4,7 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { errorMessage } from '@/lib/api/error-message';
 
 interface AsyncBoundaryProps<T> {
   query: UseQueryResult<T>;
@@ -35,10 +36,9 @@ export function AsyncBoundary<T>({ query, children, empty, isEmpty, loading }: A
   }
 
   if (query.isError) {
-    const message = query.error instanceof Error ? query.error.message : 'Something went wrong.';
     return (
       <div role="alert" className="flex flex-col items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
-        <p>{message}</p>
+        <p>{errorMessage(query.error, 'Something went wrong. Please try again.')}</p>
         <Button variant="outline" size="sm" onClick={() => query.refetch()}>
           Retry
         </Button>

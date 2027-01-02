@@ -11,14 +11,7 @@ import { useMyTalks } from '@/hooks/use-my-events';
 import { formatEventDates } from '@/lib/events/brand';
 import type { MySession, MyTalks as Talks } from '@/lib/my-events/types';
 import { formatEventDay, formatEventTimes } from '@/lib/program/event-time';
-import type { SpeakerRole } from '@/lib/program/types';
-
-const ROLE_LABELS: Record<SpeakerRole, string> = {
-  SPEAKER: 'Speaker',
-  CHAIR: 'Chair',
-  CO_CHAIR: 'Co-chair',
-  KEYNOTE: 'Keynote',
-};
+import { SPEAKER_ROLE_LABELS } from '@/lib/program/types';
 
 export function MyTalks() {
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -104,7 +97,7 @@ function SessionItem({ session, timezone }: { session: MySession; timezone: stri
           <h3 className="font-medium break-words">{session.title}</h3>
           {session.roles.map((role) => (
             <StatusBadge key={role} tone="info">
-              {ROLE_LABELS[role]}
+              {SPEAKER_ROLE_LABELS[role]}
             </StatusBadge>
           ))}
         </div>

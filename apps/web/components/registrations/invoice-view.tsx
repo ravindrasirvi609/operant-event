@@ -22,7 +22,7 @@ export function InvoiceView({ invoice }: { invoice: Invoice | null }) {
         <dd>{new Date(invoice.issuedAt).toLocaleDateString()}</dd>
       </dl>
       {invoice.documentFileId ? (
-        <FileDownloadLink fileId={invoice.documentFileId} label="Download invoice PDF" />
+        <FileDownloadLink invoiceOrderId={invoice.orderId} label="Download invoice PDF" />
       ) : (
         <p className="text-xs text-muted-foreground">PDF not yet available.</p>
       )}

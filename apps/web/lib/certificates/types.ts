@@ -1,6 +1,13 @@
 export const CERTIFICATE_STATUSES = ['ELIGIBLE', 'GENERATED', 'ISSUED', 'REVOKED'] as const;
 export type CertificateStatus = (typeof CERTIFICATE_STATUSES)[number];
 
+export const CERTIFICATE_STATUS_LABELS: Record<CertificateStatus, string> = {
+  ELIGIBLE: 'Not issued yet',
+  GENERATED: 'Ready to issue',
+  ISSUED: 'Issued',
+  REVOKED: 'Revoked',
+};
+
 export const CERTIFICATE_TYPES = [
   'PARTICIPATION',
   'PRESENTATION',
@@ -10,6 +17,15 @@ export const CERTIFICATE_TYPES = [
   'WORKSHOP',
 ] as const;
 export type CertificateType = (typeof CERTIFICATE_TYPES)[number];
+
+export const CERTIFICATE_TYPE_LABELS: Record<CertificateType, string> = {
+  PARTICIPATION: 'Participation',
+  PRESENTATION: 'Presentation',
+  SPEAKER: 'Speaker',
+  REVIEWER: 'Reviewer',
+  CHAIR: 'Chair',
+  WORKSHOP: 'Workshop',
+};
 
 export interface Certificate {
   id: string;

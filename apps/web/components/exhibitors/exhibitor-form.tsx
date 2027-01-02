@@ -4,6 +4,7 @@
 import { useEffect } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
+import { toast } from 'sonner';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
@@ -12,6 +13,7 @@ import {
   useCreateExhibitor,
   useUpdateExhibitor,
 } from '@/hooks/use-exhibitors';
+import { errorMessage } from '@/lib/api/error-message';
 import type { Exhibitor } from '@/lib/exhibitors/types';
 
 const exhibitorSchema = z.object({
@@ -62,24 +64,36 @@ export function ExhibitorForm({
   }, [exhibitor, reset]);
 
   async function onSubmit(values: ExhibitorValues) {
-    const input = {
-      companyName: values.companyName.trim(),
-      boothNumber: values.boothNumber?.trim() || undefined,
-      contactPerson: values.contactPerson?.trim() || undefined,
-    };
+    const companyName = values.companyName.trim();
+    const boothNumber = values.boothNumber?.trim();
+    const contactPerson = values.contactPerson?.trim();
 
-    if (exhibitor) {
-      await updateExhibitor.mutateAsync({
-        exhibitorId: exhibitor.id,
-        input,
-      });
-    } else {
-      await createExhibitor.mutateAsync(input);
-      reset({
-        companyName: '',
-        boothNumber: '',
-        contactPerson: '',
-      });
+    try {
+      if (exhibitor) {
+        await updateExhibitor.mutateAsync({
+          exhibitorId: exhibitor.id,
+          // null clears what was saved before.
+          input: {
+            companyName,
+            boothNumber: boothNumber || null,
+            contactPerson: contactPerson || null,
+          },
+        });
+      } else {
+        await createExhibitor.mutateAsync({
+          companyName,
+          boothNumber: boothNumber || undefined,
+          contactPerson: contactPerson || undefined,
+        });
+        reset({
+          companyName: '',
+          boothNumber: '',
+          contactPerson: '',
+        });
+      }
+    } catch (error) {
+      toast.error(errorMessage(error, 'The exhibitor was not saved. Try again.'));
+      return;
     }
 
     onSaved?.();

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -12,6 +13,7 @@ import {
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { useAddExhibitorStaff } from '@/hooks/use-exhibitors';
+import { errorMessage } from '@/lib/api/error-message';
 
 export function AddStaffDialog({ conferenceId, exhibitorId }: { conferenceId: string; exhibitorId: string }) {
   const [open, setOpen] = useState(false);
@@ -20,10 +22,14 @@ export function AddStaffDialog({ conferenceId, exhibitorId }: { conferenceId: st
   const addStaff = useAddExhibitorStaff(conferenceId);
 
   async function handleAdd() {
-    await addStaff.mutateAsync({ exhibitorId, name, email: email || undefined });
-    setName('');
-    setEmail('');
-    setOpen(false);
+    try {
+      await addStaff.mutateAsync({ exhibitorId, name, email: email.trim() || undefined });
+      setName('');
+      setEmail('');
+      setOpen(false);
+    } catch (error) {
+      toast.error(errorMessage(error, 'They were not added. Try again.'));
+    }
   }
 
   return (

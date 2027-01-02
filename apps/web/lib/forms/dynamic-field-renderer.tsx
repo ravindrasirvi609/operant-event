@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { toast } from 'sonner';
+import { errorMessage } from '@/lib/api/error-message';
 import type { ConferenceFormField } from '@/lib/conferences/form-field.types';
 
 interface DynamicFormFieldProps {
@@ -36,6 +38,8 @@ export function DynamicFormField({ field, value, onChange, error, uploadFile }: 
     try {
       const fileId = await uploadFile(file);
       onChange(fileId);
+    } catch (error) {
+      toast.error(errorMessage(error, 'The file was not uploaded. Try again.'));
     } finally {
       setUploading(false);
     }

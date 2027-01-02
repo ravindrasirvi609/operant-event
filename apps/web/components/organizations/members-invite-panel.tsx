@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { useInviteMember } from '@/hooks/use-members';
 import { useRoles } from '@/hooks/use-roles';
 import { AsyncBoundary } from '@/components/query/async-boundary';
+import { errorMessage } from '@/lib/api/error-message';
 import { roleChoicesError, toRoleGrants, type RoleChoice } from '@/lib/organizations/role-choices';
 import { RolePicker } from './role-picker';
 
@@ -27,57 +28,60 @@ export function MembersInvitePanel({ organizationId }: { organizationId: string 
   const inviteMember = useInviteMember(organizationId);
   const [roleChoices, setRoleChoices] = useState<RoleChoice[]>([]);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [invited, setInvited] = useState(false);
+  const [invitedEmail, setInvitedEmail] = useState<string | null>(null);
   const {
     register,
     handleSubmit,
+    reset,
     formState: { errors, isSubmitting },
   } = useForm<InviteValues>({ resolver: zodResolver(inviteSchema) });
 
   async function onSubmit(values: InviteValues) {
     const rolesError = roleChoicesError(roleChoices);
     setSubmitError(rolesError);
+    setInvitedEmail(null);
     if (rolesError) return;
     try {
       await inviteMember.mutateAsync({ ...values, roles: toRoleGrants(roleChoices) });
-      setInvited(true);
+      setInvitedEmail(values.email);
+      reset();
+      setRoleChoices([]);
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : 'Invitation failed.');
+      setSubmitError(errorMessage(error, 'The invitation could not be sent. Please try again.'));
     }
   }
 
   return (
     <div className="max-w-md space-y-6">
-      {invited ? (
+      {invitedEmail ? (
         <p className="text-sm text-muted-foreground" role="status">
-          Invitation sent. They will get an email with a link to join. Someone who is new here sets a password first.
+          Invitation sent to {invitedEmail}. The email has a link to join. Someone who is new here sets a password first.
         </p>
-      ) : (
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-          <div className="grid grid-cols-2 gap-3">
-            <FormField label="First name" htmlFor="invite-first-name" error={errors.firstName?.message}>
-              <Input id="invite-first-name" {...register('firstName')} />
-            </FormField>
-            <FormField label="Last name" htmlFor="invite-last-name" error={errors.lastName?.message}>
-              <Input id="invite-last-name" {...register('lastName')} />
-            </FormField>
-          </div>
-          <FormField label="Email" htmlFor="invite-email" error={errors.email?.message}>
-            <Input id="invite-email" type="email" {...register('email')} />
+      ) : null}
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+        <div className="grid grid-cols-2 gap-3">
+          <FormField label="First name" htmlFor="invite-first-name" error={errors.firstName?.message}>
+            <Input id="invite-first-name" {...register('firstName')} />
           </FormField>
-          <AsyncBoundary query={rolesQuery} empty={<p className="text-sm text-muted-foreground">No roles exist yet.</p>}>
-            {(roles) => <RolePicker roles={roles} value={roleChoices} onChange={setRoleChoices} />}
-          </AsyncBoundary>
-          {submitError ? (
-            <p role="alert" className="text-sm text-destructive">
-              {submitError}
-            </p>
-          ) : null}
-          <Button type="submit" disabled={isSubmitting}>
-            {isSubmitting ? 'Sending invitation…' : 'Send invitation'}
-          </Button>
-        </form>
-      )}
+          <FormField label="Last name" htmlFor="invite-last-name" error={errors.lastName?.message}>
+            <Input id="invite-last-name" {...register('lastName')} />
+          </FormField>
+        </div>
+        <FormField label="Email" htmlFor="invite-email" error={errors.email?.message}>
+          <Input id="invite-email" type="email" {...register('email')} />
+        </FormField>
+        <AsyncBoundary query={rolesQuery} empty={<p className="text-sm text-muted-foreground">No roles exist yet.</p>}>
+          {(roles) => <RolePicker roles={roles} value={roleChoices} onChange={setRoleChoices} />}
+        </AsyncBoundary>
+        {submitError ? (
+          <p role="alert" className="text-sm text-destructive">
+            {submitError}
+          </p>
+        ) : null}
+        <Button type="submit" disabled={isSubmitting}>
+          {isSubmitting ? 'Sending invitation…' : 'Send invitation'}
+        </Button>
+      </form>
     </div>
   );
 }

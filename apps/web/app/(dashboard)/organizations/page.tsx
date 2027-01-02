@@ -38,60 +38,62 @@ function OrganizationsTable({ organizations }: { organizations: OrganizationWith
 
   return (
     <>
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-left text-muted-foreground">
-            <th className="py-1">Organization</th>
-            <th className="py-1">Slug</th>
-            <th className="py-1">Status</th>
-            <th className="py-1">Members</th>
-            <th className="py-1">Contact</th>
-            <th className="py-1 text-right">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {organizations.map((org) => (
-            <tr key={org.id} className="border-t">
-              <td className="py-2 font-medium">
-  <Link
-  href={`/organizations/${org.id}/settings`}
-  onClick={() => setActiveOrganization(org.id)}
-  className="underline-offset-4 hover:underline focus-visible:underline"
->
-  {org.name}
-</Link>
-</td>
-              <td className="py-2 font-mono text-xs text-muted-foreground">{org.slug}</td>
-              <td className="py-2">
-                <StatusBadge status={org.status} />
-              </td>
-              <td className="py-2">{org._count.memberships}</td>
-              <td className="py-2 text-muted-foreground">{org.contactEmail ?? '—'}</td>
-              <td className="py-2 text-right">
-                {org.status === 'ACTIVE' ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={updateStatus.isPending}
-                    onClick={() => setSuspendTarget(org)}
-                  >
-                    Suspend
-                  </Button>
-                ) : (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={updateStatus.isPending}
-                    onClick={() => activate(org.id)}
-                  >
-                    Activate
-                  </Button>
-                )}
-              </td>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-muted-foreground">
+              <th className="py-1 pr-4">Organization</th>
+              <th className="py-1 pr-4">Slug</th>
+              <th className="py-1 pr-4">Status</th>
+              <th className="py-1 pr-4">Members</th>
+              <th className="py-1 pr-4">Contact</th>
+              <th className="py-1 text-right">Actions</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {organizations.map((org) => (
+              <tr key={org.id} className="border-t">
+                <td className="py-2 pr-4 font-medium">
+                  <Link
+                    href={`/organizations/${org.id}/settings`}
+                    onClick={() => setActiveOrganization(org.id)}
+                    className="underline-offset-4 hover:underline focus-visible:underline"
+                  >
+                    {org.name}
+                  </Link>
+                </td>
+                <td className="py-2 pr-4 font-mono text-xs text-muted-foreground">{org.slug}</td>
+                <td className="py-2 pr-4">
+                  <StatusBadge status={org.status} />
+                </td>
+                <td className="py-2 pr-4">{org._count.memberships}</td>
+                <td className="py-2 pr-4 text-muted-foreground">{org.contactEmail ?? '—'}</td>
+                <td className="py-2 text-right">
+                  {org.status === 'ACTIVE' ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={updateStatus.isPending}
+                      onClick={() => setSuspendTarget(org)}
+                    >
+                      Suspend
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={updateStatus.isPending}
+                      onClick={() => activate(org.id)}
+                    >
+                      Activate
+                    </Button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
       <ConfirmDialog
         open={suspendTarget !== null}

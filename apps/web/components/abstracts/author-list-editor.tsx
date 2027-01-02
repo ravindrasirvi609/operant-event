@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import type { AuthorInput } from '@/lib/abstracts/types';
+import { OPTIONAL_AUTHOR_TEXTS, type AuthorInput } from '@/lib/abstracts/types';
 import { validateAuthorFlags } from '@/lib/abstracts/validate-author-flags';
 
 interface AuthorListEditorProps {
@@ -18,6 +18,15 @@ interface AuthorFormValues {
 }
 
 const EMPTY_AUTHOR: AuthorInput = { firstName: '', lastName: '' };
+
+/** The API takes a missing email, but not an empty one. */
+function withoutBlanks(author: AuthorInput): AuthorInput {
+  const filled = { ...author };
+  for (const key of OPTIONAL_AUTHOR_TEXTS) {
+    filled[key] = author[key]?.trim() || undefined;
+  }
+  return filled;
+}
 
 export function AuthorListEditor({ defaultAuthors, onSave }: AuthorListEditorProps) {
   const [flagErrors, setFlagErrors] = useState<string[]>([]);
@@ -35,7 +44,7 @@ export function AuthorListEditor({ defaultAuthors, onSave }: AuthorListEditorPro
     }
     setIsSaving(true);
     try {
-      await onSave(values.authors);
+      await onSave(values.authors.map(withoutBlanks));
     } finally {
       setIsSaving(false);
     }

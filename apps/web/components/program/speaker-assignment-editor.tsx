@@ -4,7 +4,7 @@
 import { useFieldArray, useForm } from 'react-hook-form';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { SPEAKER_ROLES, type Speaker, type SpeakerRole } from '@/lib/program/types';
+import { SPEAKER_ROLE_LABELS, SPEAKER_ROLES, type Speaker, type SpeakerRole } from '@/lib/program/types';
 
 interface Assignment {
   speakerId: string;
@@ -138,7 +138,7 @@ useEffect(() => {
                 >
                   {SPEAKER_ROLES.map((role) => (
                     <option key={role} value={role}>
-                      {role.replace('_', ' ')}
+                      {SPEAKER_ROLE_LABELS[role]}
                     </option>
                   ))}
                 </select>

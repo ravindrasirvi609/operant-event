@@ -51,7 +51,7 @@ export function SpeakerRoster({ conferenceId }: { conferenceId: string }) {
               open={deletingId !== null}
               onOpenChange={(open) => !open && setDeletingId(null)}
               title="Remove this speaker?"
-              description="This also clears them from any session's speaker roster and chair/co-chair assignment."
+              description="This also takes them off every session they speak at or chair."
               confirmLabel="Remove"
               isConfirming={deleteSpeaker.isPending}
               onConfirm={() => {

@@ -4,9 +4,12 @@
 import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { AsyncBoundary } from '@/components/query/async-boundary';
-import { useMembers, useUpdateMember } from '@/hooks/use-members';
+import { useCurrentUser } from '@/hooks/use-current-user';
+import { useInviteMember, useMembers, useUpdateMember } from '@/hooks/use-members';
 import { useRoles } from '@/hooks/use-roles';
+import { errorMessage } from '@/lib/api/error-message';
 import {
   describeMemberRole,
   roleChoicesError,
@@ -14,8 +17,14 @@ import {
   toRoleGrants,
   type RoleChoice,
 } from '@/lib/organizations/role-choices';
-import type { OrganizationMember, Role } from '@/lib/organizations/types';
+import type { MembershipStatus, OrganizationMember, Role } from '@/lib/organizations/types';
 import { RolePicker } from './role-picker';
+
+const STATUS_LABELS: Record<MembershipStatus, string> = {
+  INVITED: 'Invited',
+  ACTIVE: 'Active',
+  DEACTIVATED: 'Deactivated',
+};
 
 function MemberRow({
   member,
@@ -32,7 +41,10 @@ function MemberRow({
   const [roleChoices, setRoleChoices] = useState<RoleChoice[]>([]);
   const [error, setError] = useState<string | null>(null);
 
+  const [confirmingDeactivate, setConfirmingDeactivate] = useState(false);
+
   const updateMember = useUpdateMember(organizationId, member.id);
+  const inviteMember = useInviteMember(organizationId);
 
   async function saveRoles() {
     const rolesError = roleChoicesError(roleChoices);
@@ -43,24 +55,42 @@ function MemberRow({
       await updateMember.mutateAsync({ roles: toRoleGrants(roleChoices) });
       setEditing(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to update roles.');
+      setError(errorMessage(err, 'The roles could not be saved. Please try again.'));
     }
   }
 
-  async function toggleStatus() {
+  async function changeStatus(status: 'ACTIVE' | 'DEACTIVATED') {
     setError(null);
 
     try {
-      await updateMember.mutateAsync({
-        status: member.status === 'ACTIVE' ? 'DEACTIVATED' : 'ACTIVE',
+      await updateMember.mutateAsync({ status });
+    } catch (err) {
+      setError(errorMessage(err, 'The change could not be saved. Please try again.'));
+    }
+    setConfirmingDeactivate(false);
+  }
+
+  async function sendInvitationAgain() {
+    setError(null);
+
+    const { email, firstName, lastName } = member.user;
+    try {
+      await inviteMember.mutateAsync({
+        email,
+        firstName,
+        lastName,
+        roles: toRoleGrants(toRoleChoices(member.roles)),
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to update member status.');
+      setError(errorMessage(err, 'The invitation could not be sent. Please try again.'));
     }
   }
 
   const isSelf = currentUserId === member.userId;
   const isActive = member.status === 'ACTIVE';
+  // Only the invited person can accept, so a cancelled invitation has no "Reactivate".
+  const canChangeStatus = isActive || member.joinedAt !== null;
+  const isSaving = updateMember.isPending || inviteMember.isPending;
 
   return (
     <tr className="border-t align-top">
@@ -75,7 +105,7 @@ function MemberRow({
 
       <td className="py-3 pr-3">
         <Badge variant={isActive ? 'default' : 'secondary'}>
-          {member.status}
+          {STATUS_LABELS[member.status]}
         </Badge>
       </td>
 
@@ -135,20 +165,48 @@ function MemberRow({
       </td>
 
       <td className="py-3">
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={isSelf || updateMember.isPending}
-          title={isSelf ? 'You cannot deactivate your own membership here.' : undefined}
-          onClick={toggleStatus}
-        >
-          {updateMember.isPending
-            ? 'Saving…'
-            : isActive
-              ? 'Deactivate'
-              : 'Reactivate'}
-        </Button>
+        {member.status === 'INVITED' ? (
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" size="sm" variant="outline" disabled={isSaving} onClick={sendInvitationAgain}>
+              {inviteMember.isPending ? 'Sending…' : 'Send again'}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={isSaving}
+              onClick={() => changeStatus('DEACTIVATED')}
+            >
+              Cancel invitation
+            </Button>
+            {inviteMember.isSuccess ? (
+              <p role="status" className="w-full text-sm text-muted-foreground">
+                Invitation sent again.
+              </p>
+            ) : null}
+          </div>
+        ) : canChangeStatus ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={isSelf || isSaving}
+            title={isSelf ? 'You cannot deactivate your own membership here.' : undefined}
+            onClick={() => (isActive ? setConfirmingDeactivate(true) : changeStatus('ACTIVE'))}
+          >
+            {updateMember.isPending ? 'Saving…' : isActive ? 'Deactivate' : 'Reactivate'}
+          </Button>
+        ) : null}
+
+        <ConfirmDialog
+          open={confirmingDeactivate}
+          onOpenChange={setConfirmingDeactivate}
+          title={`Deactivate ${member.user.firstName} ${member.user.lastName}?`}
+          description="They lose access to this organization right away. You can reactivate them at any time."
+          confirmLabel="Deactivate"
+          onConfirm={() => changeStatus('DEACTIVATED')}
+          isConfirming={updateMember.isPending}
+        />
       </td>
     </tr>
   );
@@ -162,9 +220,7 @@ export function MembersList({
   const membersQuery = useMembers(organizationId);
   const rolesQuery = useRoles(organizationId);
 
-  // The member list endpoint does not provide the signed-in user's ID.
-  // We therefore do not guess it or allow client-side identity assumptions.
-  const currentUserId = undefined;
+  const currentUserId = useCurrentUser().data?.id;
 
   return (
     <AsyncBoundary

@@ -2,6 +2,7 @@
 'use client';
 
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { PaymentStatusBadge } from '@/components/sponsors/payment-status-badge';
@@ -13,8 +14,10 @@ import {
   useSponsors,
   useUpdateSponsor,
 } from '@/hooks/use-sponsors';
+import { errorMessage } from '@/lib/api/error-message';
 import {
   PAYMENT_STATUSES,
+  SPONSOR_PAYMENT_STATUS_LABELS,
   type SponsorPaymentStatus,
   type Sponsor,
 } from '@/lib/sponsors/types';
@@ -94,6 +97,13 @@ export function SponsorTable({ conferenceId }: { conferenceId: string }) {
 
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [editingSponsor, setEditingSponsor] = useState<Sponsor | undefined>();
+
+  function changePaymentStatus(sponsorId: string, paymentStatus: SponsorPaymentStatus) {
+    updateSponsor.mutate(
+      { sponsorId, input: { paymentStatus } },
+      { onError: (error) => toast.error(errorMessage(error, 'The payment status was not changed. Try again.')) },
+    );
+  }
 
   return (
     <div className="w-full min-w-0 space-y-5">
@@ -194,17 +204,12 @@ export function SponsorTable({ conferenceId }: { conferenceId: string }) {
                       value={sponsor.paymentStatus}
                       disabled={updateSponsor.isPending}
                       onChange={(event) =>
-                        updateSponsor.mutate({
-                          sponsorId: sponsor.id,
-                          input: {
-                            paymentStatus: event.target.value as SponsorPaymentStatus,
-                          },
-                        })
+                        changePaymentStatus(sponsor.id, event.target.value as SponsorPaymentStatus)
                       }
                     >
                       {PAYMENT_STATUSES.map((status) => (
                         <option key={status} value={status}>
-                          {status}
+                          {SPONSOR_PAYMENT_STATUS_LABELS[status]}
                         </option>
                       ))}
                     </select>
@@ -306,17 +311,12 @@ export function SponsorTable({ conferenceId }: { conferenceId: string }) {
                             value={sponsor.paymentStatus}
                             disabled={updateSponsor.isPending}
                             onChange={(event) =>
-                              updateSponsor.mutate({
-                                sponsorId: sponsor.id,
-                                input: {
-                                  paymentStatus: event.target.value as SponsorPaymentStatus,
-                                },
-                              })
+                              changePaymentStatus(sponsor.id, event.target.value as SponsorPaymentStatus)
                             }
                           >
                             {PAYMENT_STATUSES.map((status) => (
                               <option key={status} value={status}>
-                                {status}
+                                {SPONSOR_PAYMENT_STATUS_LABELS[status]}
                               </option>
                             ))}
                           </select>
@@ -361,14 +361,18 @@ export function SponsorTable({ conferenceId }: { conferenceId: string }) {
         title="Remove this sponsor?"
         confirmLabel="Remove"
         isConfirming={deleteSponsor.isPending}
-        onConfirm={async () => {
+        onConfirm={() => {
           if (deletingId) {
-            await deleteSponsor.mutateAsync(deletingId);
-            setDeletingId(null);
+            deleteSponsor.mutate(deletingId, {
+              onSuccess: () => {
+                setDeletingId(null);
 
-            if (editingSponsor?.id === deletingId) {
-              setEditingSponsor(undefined);
-            }
+                if (editingSponsor?.id === deletingId) {
+                  setEditingSponsor(undefined);
+                }
+              },
+              onError: (error) => toast.error(errorMessage(error, 'The sponsor was not removed. Try again.')),
+            });
           }
         }}
       />

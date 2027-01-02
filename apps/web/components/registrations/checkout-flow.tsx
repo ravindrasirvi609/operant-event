@@ -1,20 +1,17 @@
-
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { PaymentModeBranch } from '@/components/registrations/payment-mode-branch';
-import { ApiError } from '@/lib/api/backend';
+import { errorMessage } from '@/lib/api/error-message';
 import {
   useCreateOrder,
   useRegistrationOrder,
 } from '@/hooks/use-orders';
 import { useRegistration } from '@/hooks/use-registrations';
-import { cacheOrderResult } from '@/lib/registrations/order-cache';
-import { useCachedOrderResult } from '@/lib/registrations/use-cached-order-result';
-import type { CreateOrderResult } from '@/lib/registrations/types';
+import { pendingClaim, rejectedClaim } from '@/lib/registrations/payments';
+import { hasTicket } from '@/lib/registrations/types';
 
 export function CheckoutFlow({
   registrationId,
@@ -25,49 +22,7 @@ export function CheckoutFlow({
   const registration = registrationQuery.data;
 
   const existingOrderQuery = useRegistrationOrder(registrationId);
-  const existingOrderData = existingOrderQuery.data;
-
-  const cachedOrderResult = useCachedOrderResult(registrationId);
-
-  const [createdOrderResult, setCreatedOrderResult] =
-    useState<CreateOrderResult | null>(null);
-  const [conflict, setConflict] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
   const createOrder = useCreateOrder(registrationId);
-  const orderResult = createdOrderResult ?? cachedOrderResult;
-
-  async function handlePayNow() {
-    if (
-      createOrder.isPending ||
-      existingOrderQuery.isPending ||
-      existingOrderQuery.isError ||
-      existingOrderData
-    ) {
-      return;
-    }
-
-    setError(null);
-    setConflict(false);
-
-    try {
-      const result = await createOrder.mutateAsync(undefined);
-
-      cacheOrderResult(registrationId, result);
-      setCreatedOrderResult(result);
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
-        setConflict(true);
-        await existingOrderQuery.refetch();
-      } else {
-        setError(
-          err instanceof Error
-            ? err.message
-            : 'Failed to start checkout.',
-        );
-      }
-    }
-  }
 
   const registrationDetails = registration ? (
     <section className="rounded-xl border bg-card p-4 sm:p-5">
@@ -105,13 +60,13 @@ export function CheckoutFlow({
     </p>
   ) : null;
 
-  if (registration?.status === 'CONFIRMED') {
+  if (registration && hasTicket(registration.status)) {
     return (
       <div className="space-y-4 rounded-xl border p-5">
         <h2 className="font-semibold">Registration confirmed</h2>
 
         <p className="text-sm text-muted-foreground">
-          Your payment has been confirmed. You do not need to start checkout again.
+          Your registration is complete. There is nothing left to pay.
         </p>
 
         <Link
@@ -119,27 +74,6 @@ export function CheckoutFlow({
           className="text-sm underline"
         >
           View registration and QR code
-        </Link>
-      </div>
-    );
-  }
-
-  if (orderResult) {
-    return (
-      <div className="space-y-4">
-        {registrationDetails}
-
-        <PaymentModeBranch
-          orderResult={orderResult}
-          orderId={orderResult.order.id}
-          manualInstructionsText={orderResult.manualPaymentInstructions}
-        />
-
-        <Link
-          href={`/orders/${orderResult.order.id}`}
-          className="text-sm text-muted-foreground underline"
-        >
-          View order status
         </Link>
       </div>
     );
@@ -173,107 +107,85 @@ export function CheckoutFlow({
     );
   }
 
-  if (existingOrderData?.order) {
-    const { order, paymentMode, manualPaymentInstructions } =
-      existingOrderData;
-
-    if (paymentMode === 'MANUAL') {
-      return (
-        <div className="space-y-4">
-          {registrationDetails}
-
-          <p className="text-sm text-muted-foreground">
-            An existing order was found. You can continue with this order.
-          </p>
-
-          <PaymentModeBranch
-            orderResult={{
-              order: {
-                id: order.id,
-                orderNumber: order.orderNumber,
-                currency: order.currency,
-              },
-              manualPaymentInstructions,
-            }}
-            orderId={order.id}
-            manualInstructionsText={manualPaymentInstructions}
-          />
-
-          <Link
-            href={`/orders/${order.id}`}
-            className="text-sm text-muted-foreground underline"
-          >
-            View order status
-          </Link>
-        </div>
-      );
-    }
-
-    return (
-      <div className="space-y-4">
-        {registrationDetails}
-
-        <p className="rounded-lg border p-3 text-sm text-muted-foreground">
-          An existing gateway order was found. Check its current status before
-          attempting another payment.
-        </p>
-
-        <Link
-          href={`/orders/${order.id}`}
-          className="text-sm underline"
-        >
-          View order status
-        </Link>
-      </div>
-    );
-  }
-
-  if (conflict) {
-    return (
-      <div className="space-y-4">
-        {registrationDetails}
-
-        <p className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-amber-700 dark:text-amber-400">
-          An order conflict occurred. Check the existing order or retry the lookup.
-        </p>
-
-        <Button
-          variant="outline"
-          onClick={() => {
-            setConflict(false);
-            void existingOrderQuery.refetch();
-          }}
-        >
-          Check existing order
-        </Button>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-4">
-      {registrationDetails}
-
-      {error ? (
+  const startPayment = (
+    <>
+      {createOrder.isError ? (
         <p role="alert" className="text-sm text-destructive">
-          {error}
+          {errorMessage(createOrder.error, 'The payment could not be started. Try again.')}
         </p>
       ) : null}
 
       <Button
-        disabled={
-          createOrder.isPending ||
-          !registration ||
-          existingOrderQuery.isPending ||
-          existingOrderQuery.isError ||
-          Boolean(existingOrderData)
-        }
-        onClick={handlePayNow}
+        disabled={createOrder.isPending || !registration}
+        onClick={() => createOrder.mutate(undefined)}
       >
         {createOrder.isPending
           ? 'Starting checkout…'
           : 'Continue to payment'}
       </Button>
+    </>
+  );
+
+  const existing = existingOrderQuery.data;
+
+  if (!existing) {
+    return (
+      <div className="space-y-4">
+        {registrationDetails}
+        {startPayment}
+      </div>
+    );
+  }
+
+  const { order, paymentMode, manualPaymentInstructions } = existing;
+  const checkoutUrl = createOrder.data?.checkoutUrl;
+
+  return (
+    <div className="space-y-4">
+      {registrationDetails}
+
+      {order.status !== 'PENDING' ? (
+        <p className="rounded-lg border p-3 text-sm text-muted-foreground">
+          {order.status === 'PAID'
+            ? 'This order is paid.'
+            : 'This order can no longer be paid. Contact the organizer to register again.'}
+        </p>
+      ) : paymentMode === 'MANUAL' || checkoutUrl ? (
+        <PaymentModeBranch
+          orderResult={{ order, checkoutUrl, manualPaymentInstructions }}
+          orderId={order.id}
+          manualInstructionsText={manualPaymentInstructions}
+          sent={pendingClaim(order)}
+          rejected={rejectedClaim(order)}
+        />
+      ) : (
+        <>
+          <p className="rounded-lg border p-3 text-sm text-muted-foreground">
+            A payment was started for this order. If you have paid, confirmation
+            can take a few minutes. Check again before paying a second time.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              disabled={existingOrderQuery.isFetching}
+              onClick={() => {
+                void registrationQuery.refetch();
+                void existingOrderQuery.refetch();
+              }}
+            >
+              Check again
+            </Button>
+            {startPayment}
+          </div>
+        </>
+      )}
+
+      <Link
+        href={`/orders/${order.id}`}
+        className="text-sm text-muted-foreground underline"
+      >
+        View order status
+      </Link>
     </div>
   );
 }

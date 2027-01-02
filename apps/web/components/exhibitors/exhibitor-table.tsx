@@ -2,6 +2,7 @@
 'use client';
 
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { PaymentStatusBadge } from '@/components/sponsors/payment-status-badge';
 import { AddStaffDialog } from '@/components/exhibitors/add-staff-dialog';
@@ -12,7 +13,8 @@ import {
   useRemoveExhibitorStaff,
   useUpdateExhibitor,
 } from '@/hooks/use-exhibitors';
-import { PAYMENT_STATUSES, type SponsorPaymentStatus } from '@/lib/sponsors/types';
+import { errorMessage } from '@/lib/api/error-message';
+import { PAYMENT_STATUSES, SPONSOR_PAYMENT_STATUS_LABELS, type SponsorPaymentStatus } from '@/lib/sponsors/types';
 import type { Exhibitor } from '@/lib/exhibitors/types';
 
 export function ExhibitorTable({ conferenceId }: { conferenceId: string }) {
@@ -115,17 +117,23 @@ export function ExhibitorTable({ conferenceId }: { conferenceId: string }) {
                             value={exhibitor.paymentStatus}
                             disabled={updateExhibitor.isPending}
                             onChange={(event) =>
-                              updateExhibitor.mutate({
-                                exhibitorId: exhibitor.id,
-                                input: {
-                                  paymentStatus: event.target.value as SponsorPaymentStatus,
+                              updateExhibitor.mutate(
+                                {
+                                  exhibitorId: exhibitor.id,
+                                  input: {
+                                    paymentStatus: event.target.value as SponsorPaymentStatus,
+                                  },
                                 },
-                              })
+                                {
+                                  onError: (error) =>
+                                    toast.error(errorMessage(error, 'The payment status was not changed. Try again.')),
+                                },
+                              )
                             }
                           >
                             {PAYMENT_STATUSES.map((status) => (
                               <option key={status} value={status}>
-                                {status}
+                                {SPONSOR_PAYMENT_STATUS_LABELS[status]}
                               </option>
                             ))}
                           </select>
@@ -193,7 +201,12 @@ export function ExhibitorTable({ conferenceId }: { conferenceId: string }) {
                                   size="sm"
                                   disabled={removeStaff.isPending}
                                   className="w-fit text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                  onClick={() => removeStaff.mutate(staff.id)}
+                                  onClick={() =>
+                                    removeStaff.mutate(staff.id, {
+                                      onError: (error) =>
+                                        toast.error(errorMessage(error, 'They were not removed. Try again.')),
+                                    })
+                                  }
                                 >
                                   Remove staff
                                 </Button>

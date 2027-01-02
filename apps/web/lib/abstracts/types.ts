@@ -62,18 +62,32 @@ export interface AbstractVersion {
   submittedBy: string;
 }
 
-export interface AuthorInput {
+export const OPTIONAL_AUTHOR_TEXTS = [
+  'email',
+  'mobile',
+  'designation',
+  'institution',
+  'department',
+  'city',
+  'country',
+] as const;
+type OptionalAuthorText = (typeof OPTIONAL_AUTHOR_TEXTS)[number];
+
+export interface AuthorInput extends Partial<Record<OptionalAuthorText, string>> {
   firstName: string;
   lastName: string;
-  email?: string;
-  mobile?: string;
-  designation?: string;
-  institution?: string;
-  department?: string;
-  city?: string;
-  country?: string;
   isCorresponding?: boolean;
   isPresenting?: boolean;
+}
+
+/** The author's own abstract with everything saved so far. */
+export interface MyAbstractDetail extends Abstract {
+  formData: Record<string, unknown> | null;
+  authors: {
+    isCorresponding: boolean;
+    isPresenting: boolean;
+    author: { firstName: string; lastName: string } & Record<OptionalAuthorText, string | null>;
+  }[];
 }
 
 export interface AbstractContentField {

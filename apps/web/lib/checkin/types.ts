@@ -35,10 +35,11 @@ export interface CheckinWithRegistration extends Checkin {
   };
 }
 
-/** `POST checkins` response — never carries an attendee name (see CheckinWithRegistration note). */
+/** `POST checkins` response. */
 export interface CheckinResult {
   checkin: Checkin;
   reused: boolean;
+  attendee: { name: string; registrationNumber: string; category: string };
 }
 
 export interface Attendance {

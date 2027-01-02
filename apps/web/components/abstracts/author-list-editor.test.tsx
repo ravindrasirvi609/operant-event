@@ -46,6 +46,19 @@ describe('AuthorListEditor', () => {
     expect(onSave.mock.calls[0][0]).toHaveLength(2);
   });
 
+  it('leaves out what was not filled in, which the API refuses when blank', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    const author: AuthorInput = { firstName: 'A', lastName: 'One', city: 'Pune', isPresenting: true };
+    render(<AuthorListEditor defaultAuthors={[author]} onSave={onSave} />);
+
+    await user.type(screen.getByLabelText(/email/i), 'a@example.com');
+    await user.clear(screen.getByLabelText(/email/i));
+    await user.click(screen.getByRole('button', { name: /save authors/i }));
+
+    expect(JSON.parse(JSON.stringify(onSave.mock.calls[0][0]))).toEqual([{ ...author, isCorresponding: false }]);
+  });
+
   it('rejects more than one corresponding author', async () => {
     const onSave = vi.fn();
     const user = userEvent.setup();

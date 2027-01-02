@@ -10,8 +10,8 @@ const page: PublicEventPage = {
     name: 'APTICON',
     slug: 'apticon',
     description: 'Annual meet',
-    startDate: '2027-02-28T19:00:00.000Z',
-    endDate: '2027-03-02T12:00:00.000Z',
+    startDate: '2027-03-01T00:00:00.000Z',
+    endDate: '2027-03-02T00:00:00.000Z',
     timezone: 'Asia/Kolkata',
     venueName: 'Town hall',
     venueAddress: null,
@@ -37,8 +37,8 @@ describe('EventPage', () => {
     expect(screen.getByText('Student')).toBeInTheDocument();
   });
 
-  it("shows dates in the event's own time zone", () => {
-    render(<EventPage page={page} />);
+  it('shows the days the organizer chose, also west of Greenwich', () => {
+    render(<EventPage page={{ ...page, event: { ...page.event, timezone: 'America/New_York' } }} />);
     expect(screen.getByText(/1 March 2027.*2 March 2027/)).toBeInTheDocument();
   });
 

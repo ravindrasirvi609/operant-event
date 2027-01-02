@@ -1,15 +1,14 @@
-
-'use client';
-
-import { use } from 'react';
+import type { Metadata } from 'next';
 import { DashboardTabs } from '@/components/reports/dashboard-tabs';
 
-export default function ReportsPage({
+export const metadata: Metadata = { title: 'Reports' };
+
+export default async function ReportsPage({
   params,
 }: {
   params: Promise<{ conferenceId: string }>;
 }) {
-  const { conferenceId } = use(params);
+  const { conferenceId } = await params;
 
   return (
     <div className="w-full min-w-0 space-y-6">

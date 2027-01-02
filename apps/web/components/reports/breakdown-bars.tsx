@@ -33,20 +33,14 @@ function getBarColor(key: string, index: number): string {
   return STATUS_COLORS[key.toUpperCase()] ?? FALLBACK_COLORS[index % FALLBACK_COLORS.length];
 }
 
-function formatLabel(value: string): string {
-  return value
-    .toLowerCase()
-    .split(/[_\s-]+/)
-    .filter(Boolean)
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ');
-}
-
 export function BreakdownBars({
   data,
+  labels = {},
   emptyLabel = 'No data yet.',
 }: {
   data: Record<string, number>;
+  /** Words for the keys. Names people gave themselves have none and are shown as they are. */
+  labels?: Record<string, string>;
   emptyLabel?: string;
 }) {
   const entries = Object.entries(data).filter(
@@ -79,6 +73,7 @@ export function BreakdownBars({
           const percentage = (value / total) * 100;
           const relativeWidth = (value / max) * 100;
           const color = getBarColor(key, index);
+          const label = labels[key] ?? key;
 
           return (
             <li key={key} className="space-y-2">
@@ -89,7 +84,7 @@ export function BreakdownBars({
                     className={`size-2.5 shrink-0 rounded-full ${color}`}
                   />
                   <span className="truncate text-sm font-medium text-foreground">
-                    {formatLabel(key)}
+                    {label}
                   </span>
                 </div>
 
@@ -106,7 +101,7 @@ export function BreakdownBars({
               <div
                 className="h-2.5 overflow-hidden rounded-full bg-muted"
                 role="progressbar"
-                aria-label={`${formatLabel(key)}: ${value} (${percentage.toFixed(1)}%)`}
+                aria-label={`${label}: ${value} (${percentage.toFixed(1)}%)`}
                 aria-valuemin={0}
                 aria-valuemax={max}
                 aria-valuenow={value}

@@ -4,8 +4,11 @@ import { useRef } from 'react';
 import { OrderStatusBadge } from '@/components/registrations/order-status-badge';
 import { InvoiceView } from '@/components/registrations/invoice-view';
 import { AsyncBoundary } from '@/components/query/async-boundary';
-import { useOrder } from '@/hooks/use-orders';
+import { ButtonLink } from '@/components/ui/button-link';
+import { useOrder, useRegistrationOrder } from '@/hooks/use-orders';
 import { useInvoice } from '@/hooks/use-invoices';
+import { pendingClaim } from '@/lib/registrations/payments';
+import type { Order } from '@/lib/registrations/types';
 
 const POLL_INTERVAL_MS = 3000;
 const MAX_POLLS = 10;
@@ -32,9 +35,7 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
             <h1 className="text-xl font-semibold">Order {order.orderNumber}</h1>
             <OrderStatusBadge status={order.status} />
           </div>
-          {order.status === 'PENDING' ? (
-            <p className="text-sm text-muted-foreground">Confirming payment…</p>
-          ) : null}
+          {order.status === 'PENDING' ? <UnpaidOrder order={order} /> : null}
           <p className="text-sm">
             Total: {order.total} {order.currency}
           </p>
@@ -60,5 +61,28 @@ export function OrderStatusView({ orderId }: { orderId: string }) {
 )}        </div>
       )}
     </AsyncBoundary>
+  );
+}
+
+/** What an order that is not paid yet is waiting for, and the way to pay it. */
+function UnpaidOrder({ order }: { order: Order }) {
+  const { data, isPending } = useRegistrationOrder(order.registrationId);
+  if (isPending) {
+    return null;
+  }
+  const isSent = data && pendingClaim(data.order);
+  return (
+    <div className="space-y-3 rounded-lg border p-4 text-sm">
+      <p>
+        {isSent
+          ? 'Your payment details are sent. The organizer checks your payment, and your registration is confirmed after that.'
+          : data?.paymentMode === 'GATEWAY'
+            ? 'This order is not paid yet. If you have just paid, confirmation can take a few minutes.'
+            : 'This order is not paid yet.'}
+      </p>
+      <ButtonLink variant={isSent ? 'outline' : 'default'} href={`/registrations/${order.registrationId}/checkout`}>
+        {isSent ? 'View payment details' : 'Go to payment'}
+      </ButtonLink>
+    </div>
   );
 }

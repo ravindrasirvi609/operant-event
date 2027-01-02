@@ -13,12 +13,17 @@ import {
   type CheckinType,
 } from '@/lib/checkin/types';
 import type { CheckinInput } from '@/hooks/use-checkins';
+import { usePublicProgram } from '@/hooks/use-sessions';
+import { errorMessage } from '@/lib/api/error-message';
+import { formatDateTime } from '@/lib/format/date';
+import { formatEventDay, formatEventTimes } from '@/lib/program/event-time';
 
 const RESULT_DISMISS_MS = 4000;
 
 type ResultState = {
   kind: 'success' | 'reused' | 'error';
   message: string;
+  detail?: string;
 } | null;
 
 interface CheckinScannerProps {
@@ -33,11 +38,13 @@ export function CheckinScanner({
   const [query, setQuery] = useState('');
   const [checkinType, setCheckinType] =
     useState<CheckinType>('MAIN_EVENT');
+  const [sessionId, setSessionId] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<ResultState>(null);
 
   const dismissTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const submittingRef = useRef(false);
+  const needsSession = checkinType === 'SESSION' && !sessionId;
 
   useEffect(() => {
     return () => {
@@ -69,6 +76,12 @@ export function CheckinScanner({
       return;
     }
 
+    // The camera may still be running from another check-in type.
+    if (needsSession) {
+      showResult({ kind: 'error', message: 'Choose a session first.' });
+      return;
+    }
+
     submittingRef.current = true;
     setSubmitting(true);
 
@@ -76,24 +89,29 @@ export function CheckinScanner({
       const response = await onCheckIn({
         conferenceId,
         checkinType,
+        ...(checkinType === 'SESSION' && { sessionId }),
         deviceId: getDeviceId(),
         ...identifier,
       });
 
+      const { name, category, registrationNumber } = response.attendee;
+      const ticket = `${category}, ${registrationNumber}`;
+
       showResult(
         response.reused
-          ? { kind: 'reused', message: 'Already checked in.' }
-          : { kind: 'success', message: 'Checked in.' },
+          ? {
+              kind: 'reused',
+              message: name,
+              detail: `Already checked in on ${formatDateTime(response.checkin.checkedInAt)}. ${ticket}`,
+            }
+          : { kind: 'success', message: name, detail: `Checked in. ${ticket}` },
       );
 
       setQuery('');
     } catch (error) {
       showResult({
         kind: 'error',
-        message:
-          error instanceof Error
-            ? error.message
-            : 'Check-in failed.',
+        message: errorMessage(error, 'Not checked in. Try again.'),
       });
     } finally {
       submittingRef.current = false;
@@ -141,6 +159,9 @@ export function CheckinScanner({
             ))}
           </select>
         </label>
+        {checkinType === 'SESSION' ? (
+          <SessionSelect conferenceId={conferenceId} value={sessionId} onChange={setSessionId} />
+        ) : null}
       </div>
 
       <div className="space-y-2">
@@ -167,7 +188,7 @@ export function CheckinScanner({
           <Button
             type="button"
             className="h-14 px-6 text-lg"
-            disabled={submitting || !query.trim()}
+            disabled={submitting || needsSession || !query.trim()}
             onClick={() => void handleManualSubmit()}
           >
             Check in
@@ -176,7 +197,7 @@ export function CheckinScanner({
       </div>
 
       <QrCameraScanner
-        disabled={submitting}
+        disabled={submitting || needsSession}
         onDetected={(qrCode) => {
           void submitCheckin({ qrCode });
         }}
@@ -185,7 +206,7 @@ export function CheckinScanner({
       {result ? (
         <div
           role={result.kind === 'error' ? 'alert' : 'status'}
-          className={`flex flex-1 items-center justify-center rounded-lg p-8 text-center text-2xl font-semibold ${
+          className={`flex flex-1 flex-col items-center justify-center gap-2 rounded-lg p-8 text-center text-2xl font-semibold ${
             result.kind === 'error'
               ? 'bg-destructive/10 text-destructive'
               : result.kind === 'reused'
@@ -194,7 +215,62 @@ export function CheckinScanner({
           }`}
         >
           {result.message}
+          {result.detail ? <p className="text-base font-normal">{result.detail}</p> : null}
         </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Published sessions, which whoever is at the door can list without other rights. */
+function SessionSelect({
+  conferenceId,
+  value,
+  onChange,
+}: {
+  conferenceId: string;
+  value: string;
+  onChange: (sessionId: string) => void;
+}) {
+  const { data: sessions, isError, isPending, refetch } = usePublicProgram(conferenceId);
+
+  return (
+    <div className="flex flex-col gap-1 text-sm">
+      <label htmlFor="checkin-session" className="font-medium">
+        Session
+      </label>
+      <select
+        id="checkin-session"
+        className="h-11 w-full min-w-0 rounded-lg border border-input bg-transparent px-3 text-base"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      >
+        <option value="">{isPending ? 'Loading sessions…' : 'Choose a session to start'}</option>
+        {sessions?.map((session) => {
+          const { timezone } = session.conference;
+          return (
+            <option key={session.id} value={session.id}>
+              {[
+                session.title,
+                formatEventDay(session.startTime, timezone),
+                formatEventTimes(session, timezone),
+                session.room,
+              ]
+                .filter(Boolean)
+                .join(', ')}
+            </option>
+          );
+        })}
+      </select>
+      {isError ? (
+        <p role="alert" className="text-destructive">
+          The sessions could not be loaded.{' '}
+          <button type="button" className="underline" onClick={() => void refetch()}>
+            Try again
+          </button>
+        </p>
+      ) : sessions?.length === 0 ? (
+        <p className="text-muted-foreground">Only published sessions are listed, and there are none yet.</p>
       ) : null}
     </div>
   );

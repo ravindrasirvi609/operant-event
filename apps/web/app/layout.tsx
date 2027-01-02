@@ -4,6 +4,7 @@ import { QueryProvider } from "@/components/query/query-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { TITLE_TEMPLATE } from "@/lib/navigation/page-title";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -17,7 +18,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Operant Event", template: "%s | Operant Event" },
+  title: { default: "Operant Event", template: TITLE_TEMPLATE },
   description: "Conference management, from abstract submission to certificates.",
 };
 

@@ -48,3 +48,9 @@ export const registrantName = ({ registration }: Order) =>
 /** A payment the registrant says they made, which an organizer still has to confirm or reject. */
 export const pendingClaim = (order: Order) =>
   order.payments?.find((payment) => isManual(payment) && payment.status === 'PENDING');
+
+/** The last payment the organizer turned down, unless the registrant has reported one again since. */
+export const rejectedClaim = (order: Order) =>
+  pendingClaim(order)
+    ? undefined
+    : order.payments?.findLast((payment) => isManual(payment) && payment.status === 'FAILED');

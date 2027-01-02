@@ -1,5 +1,8 @@
+import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { PasswordResetConfirmForm } from './password-reset-confirm-form';
+
+export const metadata: Metadata = { title: 'Choose a new password' };
 
 export default function PasswordResetConfirmPage() {
   return (

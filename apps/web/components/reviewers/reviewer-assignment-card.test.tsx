@@ -55,6 +55,6 @@ describe('ReviewerAssignmentCard', () => {
 
     render(<ReviewerAssignmentCard assignment={assignment} />);
 
-    expect(screen.getByText('ACCEPT')).toBeInTheDocument();
+    expect(screen.getByText('Accept')).toBeInTheDocument();
   });
 });

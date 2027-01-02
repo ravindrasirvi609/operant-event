@@ -2,11 +2,13 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
+import { toast } from 'sonner';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { useCreateRegistrationCategory } from '@/hooks/use-registration-categories';
+import { errorMessage } from '@/lib/api/error-message';
 
 const categorySchema = z.object({
   name: z.string().min(1, 'Enter a category name.'),
@@ -25,8 +27,12 @@ export function RegistrationCategoryForm({ conferenceId }: { conferenceId: strin
   } = useForm<CategoryValues>({ resolver: zodResolver(categorySchema) });
 
   async function onSubmit(values: CategoryValues) {
-    await createCategory.mutateAsync(values);
-    reset();
+    try {
+      await createCategory.mutateAsync(values);
+      reset();
+    } catch (error) {
+      toast.error(errorMessage(error, 'The category was not added. Try again.'));
+    }
   }
 
   return (

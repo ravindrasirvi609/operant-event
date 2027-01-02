@@ -1,5 +1,5 @@
 import { CertificateStatusBadge } from '@/components/certificates/certificate-status-badge';
-import type { CertificateVerification } from '@/lib/certificates/types';
+import { CERTIFICATE_TYPE_LABELS, type CertificateVerification } from '@/lib/certificates/types';
 
 /**
  * Renders ONLY the 6 fields the backend's public verification response
@@ -21,7 +21,7 @@ export function PublicVerificationCard({ verification }: { verification: Certifi
         <dt className="text-muted-foreground">Conference</dt>
         <dd>{verification.conferenceName}</dd>
         <dt className="text-muted-foreground">Type</dt>
-        <dd>{verification.certificateType}</dd>
+        <dd>{CERTIFICATE_TYPE_LABELS[verification.certificateType]}</dd>
         <dt className="text-muted-foreground">Issued</dt>
         <dd>{verification.issuedAt ? new Date(verification.issuedAt).toLocaleDateString() : '—'}</dd>
       </dl>

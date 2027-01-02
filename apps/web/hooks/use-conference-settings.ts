@@ -63,13 +63,14 @@ export function useConferenceSettings(conferenceId: string) {
 
 export interface UpdateConferenceSettingsInput {
   abstractEnabled?: boolean;
-  abstractStartDate?: string;
-  abstractEndDate?: string;
+  /** `null` clears a date. */
+  abstractStartDate?: string | null;
+  abstractEndDate?: string | null;
   reviewEnabled?: boolean;
   reviewMode?: ReviewMode;
   registrationEnabled?: boolean;
-  registrationStartDate?: string;
-  registrationEndDate?: string;
+  registrationStartDate?: string | null;
+  registrationEndDate?: string | null;
   paymentEnabled?: boolean;
   manualPaymentInstructions?: string;
   certificateEnabled?: boolean;

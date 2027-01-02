@@ -1,11 +1,31 @@
 export const JOB_STATUSES = ['QUEUED', 'RUNNING', 'DONE', 'FAILED'] as const;
 export type JobStatus = (typeof JOB_STATUSES)[number];
 
+export const JOB_STATUS_LABELS: Record<JobStatus, string> = {
+  QUEUED: 'Waiting to start',
+  RUNNING: 'In progress',
+  DONE: 'Done',
+  FAILED: 'Failed',
+};
+
 export const EXPORT_TYPES = ['ABSTRACTS', 'REGISTRATIONS', 'PAYMENTS', 'AUDIT_LOG'] as const;
 export type ExportType = (typeof EXPORT_TYPES)[number];
 
+export const EXPORT_TYPE_LABELS: Record<ExportType, string> = {
+  ABSTRACTS: 'Abstracts',
+  REGISTRATIONS: 'Registrations',
+  PAYMENTS: 'Payments',
+  AUDIT_LOG: 'Audit log',
+};
+
 export const IMPORT_TYPES = ['AUTHORS', 'REVIEWERS', 'REGISTRATIONS'] as const;
 export type ImportType = (typeof IMPORT_TYPES)[number];
+
+export const IMPORT_TYPE_LABELS: Record<ImportType, string> = {
+  AUTHORS: 'Authors',
+  REVIEWERS: 'Reviewers',
+  REGISTRATIONS: 'Registrations',
+};
 
 export interface ExportJob {
   id: string;

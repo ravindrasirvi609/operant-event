@@ -1,10 +1,10 @@
 
 'use client';
 
-import Link from 'next/link';
 import { AsyncBoundary } from '@/components/query/async-boundary';
 import { usePublicProgram } from '@/hooks/use-sessions';
 import { formatEventDay, formatEventTimes } from '@/lib/program/event-time';
+import { SPEAKER_ROLE_LABELS } from '@/lib/program/types';
 
 function isSpecialSession(sessionType: string | null) {
   const type = (sessionType ?? '').trim().toUpperCase();
@@ -39,16 +39,6 @@ export function PublicProgramView({
   return (
     <main className="min-h-screen w-full bg-slate-50 px-4 py-10 sm:px-6 lg:px-10 lg:py-14">
       <div className="mx-auto w-full max-w-5xl">
-        <div className="mb-6">
-          <Link
-            href={`/conferences/${conferenceId}/program`}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-100"
-          >
-            <span aria-hidden="true">←</span>
-            Back to Programme Setup
-          </Link>
-        </div>
-
         <header className="mb-8 text-center">
           <p className="mb-2 text-sm font-semibold uppercase tracking-[0.2em] text-blue-700">
             Conference Schedule
@@ -155,7 +145,7 @@ export function PublicProgramView({
                                 >
                                   {item.speaker.name}
                                   <span className="ml-2 text-xs text-blue-700">
-                                    {item.role.replace('_', ' ')}
+                                    {SPEAKER_ROLE_LABELS[item.role]}
                                   </span>
                                 </span>
                               ))}

@@ -4,6 +4,25 @@ export type SessionStatus = (typeof SESSION_STATUSES)[number];
 export const SPEAKER_ROLES = ['SPEAKER', 'CHAIR', 'CO_CHAIR', 'KEYNOTE'] as const;
 export type SpeakerRole = (typeof SPEAKER_ROLES)[number];
 
+export const SPEAKER_ROLE_LABELS: Record<SpeakerRole, string> = {
+  SPEAKER: 'Speaker',
+  CHAIR: 'Chair',
+  CO_CHAIR: 'Co-chair',
+  KEYNOTE: 'Keynote',
+};
+
+export const SESSION_TYPE_LABELS: Record<string, string> = {
+  STANDARD: 'Standard session',
+  ORAL: 'Oral presentations',
+  POSTER: 'Poster presentations',
+  KEYNOTE: 'Keynote',
+  INVITED_TALK: 'Invited talk',
+  BREAK: 'Break',
+  LUNCH: 'Lunch',
+  NETWORKING: 'Networking',
+  SPECIAL_EVENT: 'Special event',
+};
+
 export interface Speaker {
   id: string;
   conferenceId: string;

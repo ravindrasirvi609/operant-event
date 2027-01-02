@@ -44,6 +44,7 @@ export function useUpdateOrganization(organizationId: string) {
     mutationFn: (input: UpdateOrganizationInput) => apiPatch(`organizations/${organizationId}`, input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ORGANIZATIONS_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: ALL_ORGANIZATIONS_QUERY_KEY });
     },
   });
 }
@@ -58,7 +59,10 @@ export function useSaveBranding(organizationId: string) {
         logoFileId: input.removeLogo ? null : logoFileId,
       });
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ORGANIZATIONS_QUERY_KEY }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ALL_ORGANIZATIONS_QUERY_KEY });
+      return queryClient.invalidateQueries({ queryKey: ORGANIZATIONS_QUERY_KEY });
+    },
   });
 }
 

@@ -225,24 +225,25 @@ export function ConferenceSettingsForm({
     setSaveError(null);
     setSaveSuccess(false);
 
+    // null clears a date that was saved before.
     const payload = {
       ...values,
 
       abstractStartDate: startOfDayIso(
         values.abstractStartDate,
-      ),
+      ) ?? null,
 
       abstractEndDate: endOfDayIso(
         values.abstractEndDate,
-      ),
+      ) ?? null,
 
       registrationStartDate: startOfDayIso(
         values.registrationStartDate,
-      ),
+      ) ?? null,
 
       registrationEndDate: endOfDayIso(
         values.registrationEndDate,
-      ),
+      ) ?? null,
     };
 
     try {
@@ -709,7 +710,7 @@ export function ConferenceSettingsForm({
         </label>
 
         <FormField
-          label="Manual payment instructions (shown to registrants in MANUAL mode)"
+          label="Manual payment instructions (shown to people when they register)"
           htmlFor="manual-payment-instructions"
         >
           <textarea

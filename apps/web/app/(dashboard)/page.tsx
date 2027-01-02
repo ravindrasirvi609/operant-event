@@ -1,8 +1,6 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 
 import {
   Building2,
@@ -28,6 +26,8 @@ import { ConferenceCard } from '@/components/conferences/conference-card';
 
 import { STATUS_LABELS } from '@/components/conferences/conference-status-badge';
 
+import { FindEvents } from '@/components/events/find-events';
+
 import { AsyncBoundary } from '@/components/query/async-boundary';
 
 import { useActiveOrganization } from '@/hooks/use-active-organization';
@@ -36,7 +36,6 @@ import { useCurrentUser } from '@/hooks/use-current-user';
 import { useOrganizationCan } from '@/hooks/use-organization-can';
 import { useOrganizations } from '@/hooks/use-organizations';
 
-import { apiGet } from '@/lib/api/client';
 import { PERMISSIONS } from '@/lib/api/permissions';
 
 import {
@@ -266,144 +265,6 @@ function ConferenceList({
 }
 
 
-function AuthorConferenceList({
-  conferences,
-}: {
-  conferences: Conference[];
-}) {
-  const [search, setSearch] =
-    useState('');
-
-  const filtered = useMemo(() => {
-    const query =
-      search.trim().toLowerCase();
-
-    return conferences.filter(
-      (conference) => {
-        if (!query) {
-          return true;
-        }
-
-        return (
-          conference.name
-            .toLowerCase()
-            .includes(query) ||
-          conference.city
-            ?.toLowerCase()
-            .includes(query) ||
-          conference.venueName
-            ?.toLowerCase()
-            .includes(query)
-        );
-      },
-    );
-  }, [conferences, search]);
-
-
-  return (
-    <div className="space-y-4">
-
-      <div className="relative max-w-md">
-
-        <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-
-        <Input
-          value={search}
-          onChange={(event) =>
-            setSearch(
-              event.target.value,
-            )
-          }
-          placeholder="Search conferences…"
-          className="pl-8 pr-8"
-        />
-
-        {search ? (
-          <button
-            type="button"
-            aria-label="Clear search"
-            className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-            onClick={() =>
-              setSearch('')
-            }
-          >
-            <X className="size-4" />
-          </button>
-        ) : null}
-
-      </div>
-
-
-      {filtered.length === 0 ? (
-        <EmptyState
-          icon={CalendarPlus}
-          title="No open conferences"
-          description={
-            search
-              ? 'No open conferences match your search.'
-              : 'There are currently no conferences accepting abstract submissions.'
-          }
-          action={
-            search ? (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() =>
-                  setSearch('')
-                }
-              >
-                Clear search
-              </Button>
-            ) : undefined
-          }
-        />
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-
-
-{filtered.map((conference) => (
-  <div
-    key={conference.id}
-    className="flex flex-col gap-3 rounded-xl border p-4"
-  >
-    <ConferenceCard
-      conference={conference}
-      href={`/author/conferences/${conference.id}`}
-    />
-
-    <Button
-      className="w-full"
-      variant="outline"
-      render={
-        <Link
-          href={`/conferences/${conference.id}/register`}
-        />
-      }
-    >
-      Register as Participant
-    </Button>
-  </div>
-))}
-
-
-        </div>
-      )}
-
-
-      {search &&
-      filtered.length > 0 ? (
-        <p className="text-xs text-muted-foreground">
-          Showing {filtered.length} of{' '}
-          {conferences.length}{' '}
-          conferences
-        </p>
-      ) : null}
-
-    </div>
-  );
-}
-
-
 export default function DashboardHomePage() {
 
   const organizationsQuery =
@@ -426,37 +287,6 @@ export default function DashboardHomePage() {
     isLoading:
       isCurrentUserLoading,
   } = useCurrentUser();
-
-
-  /**
-   * Author conference discovery.
-   *
-   * This query is enabled only when the
-   * authenticated user has no organization
-   * membership and is not a Super Admin.
-   *
-   * Authors do not need organization membership
-   * to discover conferences accepting submissions.
-   */
-  const authorConferencesQuery =
-    useQuery({
-      queryKey: [
-        'conferences',
-        'for-submission',
-      ],
-
-      queryFn: () =>
-        apiGet<Conference[]>(
-          'conferences/for-submission',
-        ),
-
-      enabled:
-        !isCurrentUserLoading &&
-        Boolean(currentUser) &&
-        !currentUser?.isSuperAdmin &&
-        organizationsQuery.data !== undefined &&
-        organizationsQuery.data.length === 0,
-    });
 
 
   useEffect(() => {
@@ -521,47 +351,22 @@ export default function DashboardHomePage() {
             <>
               <div>
                 <h2 className="text-xl font-semibold">
-                  Available Conferences
+                  Find events
                 </h2>
 
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Choose a conference to submit your abstract.
+                  Register for an event, or submit an abstract to it.
                 </p>
               </div>
 
-              <Link
-  href="/certificates"
-  className="inline-flex items-center rounded-md border px-4 py-2 text-sm font-medium hover:bg-accent"
->
-  My Certificates
-</Link>
-
-
-              <AsyncBoundary
-                query={
-                  authorConferencesQuery
-                }
-
-                loading={
-                  <ConferenceGridSkeleton />
-                }
-
-                empty={
-                  <EmptyState
-                    icon={CalendarPlus}
-                    title="No open conferences"
-                    description="There are currently no conferences accepting abstract submissions."
-                  />
-                }
+              <ButtonLink
+                variant="outline"
+                href="/certificates"
               >
-                {(conferences) => (
-                  <AuthorConferenceList
-                    conferences={
-                      conferences
-                    }
-                  />
-                )}
-              </AsyncBoundary>
+                My certificates
+              </ButtonLink>
+
+              <FindEvents />
             </>
           )}
 

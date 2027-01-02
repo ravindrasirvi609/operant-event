@@ -4,8 +4,7 @@
 import { useRouter } from 'next/navigation';
 import { AsyncBoundary } from '@/components/query/async-boundary';
 import { usePublicSponsors } from '@/hooks/use-public-sponsors';
-import { useConference } from '@/hooks/use-conferences';
-import type { SponsorTier } from '@/lib/sponsors/types';
+import { SPONSOR_TIER_LABELS, type SponsorTier } from '@/lib/sponsors/types';
 
 const TIER_ORDER: SponsorTier[] = [
   'PLATINUM',
@@ -21,10 +20,6 @@ const TIER_STYLES: Record<SponsorTier, string> = {
   BRONZE: 'border-orange-200 bg-orange-50 text-orange-900',
 };
 
-function tierLabel(tier: SponsorTier) {
-  return tier.charAt(0) + tier.slice(1).toLowerCase();
-}
-
 export function PublicSponsorsView({
   conferenceId,
 }: {
@@ -32,9 +27,6 @@ export function PublicSponsorsView({
 }) {
   const router = useRouter();
   const sponsorsQuery = usePublicSponsors(conferenceId);
-  const conferenceQuery = useConference(conferenceId);
-
-  const conferenceName = conferenceQuery.data?.name;
 
   function goBack() {
     if (window.history.length > 1) {
@@ -54,9 +46,7 @@ export function PublicSponsorsView({
             className="inline-flex max-w-full items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-left text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-100"
           >
             <span aria-hidden="true">←</span>
-            <span className="break-words">
-              {conferenceName || 'Conference Sponsors'}
-            </span>
+            Back
           </button>
         </div>
 
@@ -110,7 +100,7 @@ export function PublicSponsorsView({
                         <span
                           className={`shrink-0 rounded-full border px-4 py-2 text-xs font-bold uppercase tracking-wider ${TIER_STYLES[tier]}`}
                         >
-                          {tierLabel(tier)} Sponsors
+                          {SPONSOR_TIER_LABELS[tier]} Sponsors
                         </span>
                         <div className="h-px min-w-0 flex-1 bg-slate-200" />
                       </div>
@@ -142,7 +132,7 @@ export function PublicSponsorsView({
                             <span
                               className={`mb-3 rounded-full border px-3 py-1 text-[10px] font-bold uppercase tracking-wider ${TIER_STYLES[tier]}`}
                             >
-                              {tierLabel(tier)} Partner
+                              {SPONSOR_TIER_LABELS[tier]} Partner
                             </span>
 
                             <h2 className="break-words text-lg font-semibold text-slate-900">

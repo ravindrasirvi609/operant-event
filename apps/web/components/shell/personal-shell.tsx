@@ -2,13 +2,14 @@
 
 import { LogOut } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { Logo } from '@/components/branding/logo';
 import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
 import { useCurrentUser } from '@/hooks/use-current-user';
 import { useOrganizations } from '@/hooks/use-organizations';
+import { logOut } from '@/lib/auth/log-out';
 import { cn } from '@/lib/utils';
 
 /**
@@ -17,7 +18,6 @@ import { cn } from '@/lib/utils';
  * an organization, so there is no organization switcher.
  */
 export function PersonalShell({ children }: { children: ReactNode }) {
-  const router = useRouter();
   const pathname = usePathname();
   const { data: user } = useCurrentUser();
   const { data: organizations } = useOrganizations();
@@ -30,12 +30,6 @@ export function PersonalShell({ children }: { children: ReactNode }) {
     { href: '/certificates', label: 'Certificates' },
   ];
 
-  async function handleLogout() {
-    await fetch('/api/auth/logout', { method: 'POST' });
-    router.push('/login');
-    router.refresh();
-  }
-
   return (
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-20 border-b bg-background">
@@ -47,7 +41,7 @@ export function PersonalShell({ children }: { children: ReactNode }) {
             <ButtonLink href="/" variant="outline" size="sm">
               {organizations?.length ? 'Organizer workspace' : 'Find events'}
             </ButtonLink>
-            <Button variant="ghost" size="icon-sm" aria-label="Log out" onClick={handleLogout}>
+            <Button variant="ghost" size="icon-sm" aria-label="Log out" onClick={logOut}>
               <LogOut aria-hidden="true" />
             </Button>
           </div>

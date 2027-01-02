@@ -1,3 +1,5 @@
+import type { AbstractStatus, SubmissionType } from '@/lib/abstracts/types';
+
 export const REVIEW_ASSIGNMENT_STATUSES = [
   'PENDING',
   'IN_PROGRESS',
@@ -77,8 +79,8 @@ export interface Review {
 export interface ReviewerAbstractProjection {
   id: string;
   title: string;
-  submissionType: string;
-  status: string;
+  submissionType: SubmissionType;
+  status: AbstractStatus;
   submittedBy?: string;
 }
 

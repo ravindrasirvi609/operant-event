@@ -1,13 +1,16 @@
 'use client';
 
 import { use, useState } from 'react';
+import { toast } from 'sonner';
 import { AbstractWizard } from '@/components/abstracts/abstract-wizard';
 import { AbstractStatusBadge } from '@/components/abstracts/abstract-status-badge';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { AsyncBoundary } from '@/components/query/async-boundary';
-import { useMyAbstract, useWithdrawAbstract } from '@/hooks/use-abstracts';
+import { useMyAbstract, useMyAbstractDetail, useWithdrawAbstract } from '@/hooks/use-abstracts';
+import { SUBMISSION_TYPE_LABELS } from '@/lib/abstracts/labels';
 import { EDITABLE_STATUSES, WITHDRAWABLE_STATUSES } from '@/lib/abstracts/types';
+import { errorMessage } from '@/lib/api/error-message';
 
 export default function MyAbstractDetailPage({ params }: { params: Promise<{ abstractId: string }> }) {
   const { abstractId } = use(params);
@@ -25,18 +28,7 @@ export default function MyAbstractDetailPage({ params }: { params: Promise<{ abs
       {(abstract) => {
         const a = abstract!;
         if (editing) {
-          return (
-            <AbstractWizard
-              conferenceId={a.conferenceId}
-              existingAbstractId={a.id}
-              existingBasics={{
-                title: a.title,
-                submissionType: a.submissionType,
-                trackId: a.trackId ?? undefined,
-                presentationPreference: a.presentationPreference ?? undefined,
-              }}
-            />
-          );
+          return <EditAbstract abstractId={a.id} />;
         }
 
         const canEdit = EDITABLE_STATUSES.includes(a.status);
@@ -52,7 +44,7 @@ export default function MyAbstractDetailPage({ params }: { params: Promise<{ abs
               <dt className="text-muted-foreground">Submission number</dt>
               <dd>{a.submissionNumber ?? '—'}</dd>
               <dt className="text-muted-foreground">Type</dt>
-              <dd>{a.submissionType}</dd>
+              <dd>{SUBMISSION_TYPE_LABELS[a.submissionType]}</dd>
               <dt className="text-muted-foreground">Submitted at</dt>
               <dd>{a.submittedAt ? new Date(a.submittedAt).toLocaleString() : 'Not yet submitted'}</dd>
             </dl>
@@ -72,14 +64,30 @@ export default function MyAbstractDetailPage({ params }: { params: Promise<{ abs
               open={withdrawOpen}
               onOpenChange={setWithdrawOpen}
               title="Withdraw this abstract?"
-              description="Withdrawing may not be reversible — there is no 'un-withdraw' action available."
+              description="You cannot undo this."
               confirmLabel="Withdraw"
               isConfirming={withdrawAbstract.isPending}
-              onConfirm={() => withdrawAbstract.mutate()}
+              onConfirm={() =>
+                withdrawAbstract.mutate(undefined, {
+                  onSuccess: () => {
+                    toast.success('Abstract withdrawn');
+                    setWithdrawOpen(false);
+                  },
+                  onError: (error) => toast.error(errorMessage(error, 'The abstract was not withdrawn. Try again.')),
+                })
+              }
             />
           </div>
         );
       }}
+    </AsyncBoundary>
+  );
+}
+
+function EditAbstract({ abstractId }: { abstractId: string }) {
+  return (
+    <AsyncBoundary query={useMyAbstractDetail(abstractId)}>
+      {(abstract) => <AbstractWizard conferenceId={abstract.conferenceId} existing={abstract} />}
     </AsyncBoundary>
   );
 }

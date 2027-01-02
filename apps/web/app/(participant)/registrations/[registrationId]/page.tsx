@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { RegistrationStatusBadge } from '@/components/registrations/registration-status-badge';
 import { AsyncBoundary } from '@/components/query/async-boundary';
 import { useRegistration } from '@/hooks/use-registrations';
+import { hasTicket } from '@/lib/registrations/types';
 
 export default function RegistrationPage({
   params,
@@ -77,11 +78,11 @@ export default function RegistrationPage({
             </Button>
           ) : null}
 
-          {/* Confirmed registration and QR code */}
-          {registration.status === 'CONFIRMED' && registration.qrCode ? (
+          {/* Ticket: stays at hand after check-in, for sessions and re-entry */}
+          {hasTicket(registration.status) && registration.qrCode ? (
             <div className="rounded-xl border bg-card p-6 text-center shadow-sm">
               <h2 className="text-lg font-semibold">
-                Registration Confirmed
+                Registration confirmed
               </h2>
 
               <p className="mt-1 text-sm text-muted-foreground">

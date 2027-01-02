@@ -6,7 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { AsyncBoundary } from '@/components/query/async-boundary';
 import { JobStatusPoller } from '@/components/jobs/job-status-poller';
 import { useCreateExport, useExportHistory, useExportJob } from '@/hooks/use-exports';
-import { EXPORT_TYPES, type ExportType } from '@/lib/jobs/types';
+import { EXPORT_TYPE_LABELS, EXPORT_TYPES, type ExportType } from '@/lib/jobs/types';
 
 /** Export history is the real `GET conferences/:conferenceId/exports` list — visible across tabs/devices/sessions, not a session-local cache. */
 export function ExportRequestForm({ conferenceId }: { conferenceId: string }) {
@@ -28,13 +28,13 @@ export function ExportRequestForm({ conferenceId }: { conferenceId: string }) {
     <div className="max-w-xl space-y-6">
       <div className="flex items-end gap-3">
         <Select value={type} onValueChange={(value) => value && setType(value as ExportType)}>
-          <SelectTrigger className="w-56">
-            <SelectValue />
+          <SelectTrigger aria-label="What to export" className="w-56">
+            <SelectValue>{EXPORT_TYPE_LABELS[type]}</SelectValue>
           </SelectTrigger>
           <SelectContent>
             {EXPORT_TYPES.map((t) => (
               <SelectItem key={t} value={t}>
-                {t}
+                {EXPORT_TYPE_LABELS[t]}
               </SelectItem>
             ))}
           </SelectContent>
@@ -66,7 +66,7 @@ export function ExportRequestForm({ conferenceId }: { conferenceId: string }) {
   );
 }
 
-function ExportJobRow({ exportId, type, createdAt }: { exportId: string; type: string; createdAt: string }) {
+function ExportJobRow({ exportId, type, createdAt }: { exportId: string; type: ExportType; createdAt: string }) {
   const job = useExportJob(exportId);
   if (!job.data) {
     return <p className="text-sm text-muted-foreground">Loading…</p>;
@@ -74,7 +74,7 @@ function ExportJobRow({ exportId, type, createdAt }: { exportId: string; type: s
   return (
     <div className="space-y-2">
       <p className="text-xs text-muted-foreground">
-        {type} · {new Date(createdAt).toLocaleString()}
+        {EXPORT_TYPE_LABELS[type]} · {new Date(createdAt).toLocaleString()}
       </p>
       <JobStatusPoller
         status={job.data.status}
