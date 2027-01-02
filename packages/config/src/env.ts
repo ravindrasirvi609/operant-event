@@ -31,6 +31,7 @@ const envSchema = z
     /** Set by Vercel on everything that runs there. */
     VERCEL: z.string().optional(),
     // Vercel sends it along with the daily tasks, so that nobody else can start them.
+    // The website also signs the visitor's address with it.
     CRON_SECRET: z.string().min(16).optional(),
     PORT: z.coerce.number().int().positive().default(3000),
     JWT_ACCESS_SECRET: z.string().min(32),

@@ -24,7 +24,7 @@ ones as Sensitive.
 | --- | --- |
 | `DATABASE_URL`, `DATABASE_URL_UNPOOLED` | Set by the Neon integration. The second one is for migrations. |
 | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | Two different values from `openssl rand -base64 48` |
-| `CRON_SECRET` | `openssl rand -hex 32` |
+| `CRON_SECRET` | `openssl rand -hex 32`. Protects the daily tasks, and signs the visitor's address that the website passes to the API. |
 | `FRONTEND_URL` | `https://event.opf.org.in`. Links in emails start with it. |
 | `RESEND_API_KEY`, `EMAIL_FROM_ADDRESS` | From Resend. The domain of the address must be verified there. |
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_R2_ACCESS_KEY_ID`, `CLOUDFLARE_R2_SECRET_ACCESS_KEY`, `CLOUDFLARE_R2_BUCKET_NAME` | From Cloudflare. The token needs Object Read & Write on this bucket. Keep the bucket private. |
