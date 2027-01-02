@@ -10,6 +10,14 @@ function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
   const base = {
     reviewAssignment: { findFirst: jest.fn(), update: jest.fn() },
     review: { create: jest.fn() },
+    abstract: {
+      findUnique: jest
+        .fn()
+        .mockResolvedValue({ submittedBy: 'author-1', authors: [] }),
+    },
+    user: {
+      findUnique: jest.fn().mockResolvedValue({ email: 'user@example.com' }),
+    },
   };
   const baseRecord = base as unknown as Record<
     string,

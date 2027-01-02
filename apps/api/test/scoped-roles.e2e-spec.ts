@@ -333,7 +333,7 @@ describe('Roles limited to an event or a track (e2e)', () => {
         ['patch', `${organization}/members/${staff.membershipId}`, {}],
         ['get', '/audit-log'],
         ['get', '/email-templates'],
-        ['post', '/reviewers', {}],
+        ['put', `/reviewers/${tenant.reviewerId}/profile`, {}],
       ];
       for (const [method, path, body] of refused) {
         await platform.call(method, path, as(staff, body)).expect(403);
@@ -397,6 +397,12 @@ describe('Roles limited to an event or a track (e2e)', () => {
         'Tracks',
         randomUUID(),
       );
+      await platform.prisma.reviewerConference.create({
+        data: {
+          reviewerId: tenant.reviewerId,
+          conferenceId: event.conferenceId,
+        },
+      });
       const secondTrack = await platform.prisma.conferenceTrack.create({
         data: { conferenceId: event.conferenceId, name: 'Second' },
       });
@@ -493,6 +499,7 @@ describe('Roles limited to an event or a track (e2e)', () => {
         await get(path).expect(200);
       }
       await platform.call('get', '/reviewers', as(chair)).expect(200);
+      await get('/reviewers').expect(200);
       const { body } = await get('/my-permissions').expect(200);
       expect(body).toContain('decision.record');
 

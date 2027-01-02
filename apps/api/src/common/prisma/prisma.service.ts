@@ -9,8 +9,14 @@ import type { Env } from '@operant-event/config';
 import { ENV } from '../env/env.module';
 import { PrismaClient } from '@operant-event/database';
 
-/** A forgotten `include: { user: true }` must never expose a password hash. */
-const OMITTED_FIELDS = { user: { passwordHash: true } } as const;
+/**
+ * A forgotten `include: { user: true }` must never expose a password hash, nor
+ * the public programme the address of a speaker.
+ */
+const OMITTED_FIELDS = {
+  user: { passwordHash: true },
+  speaker: { email: true },
+} as const;
 
 @Injectable()
 export class PrismaService

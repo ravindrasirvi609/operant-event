@@ -7,6 +7,7 @@ import {
 
 import { EventEmitter2 } from '@nestjs/event-emitter';
 
+import { assertNotOwnAbstract } from '../abstracts/own-abstract';
 import { PrismaService } from '../common/prisma/prisma.service';
 
 import { ConflictOfInterestService } from './conflict-of-interest.service';
@@ -26,6 +27,7 @@ export interface ReviewAssignmentProjection {
   status: string;
   dueDate: Date | null;
   assignedAt: Date;
+  conferenceId: string;
   conferenceName: string;
   abstract: ReviewerAbstractProjection;
   review: unknown;
@@ -70,8 +72,9 @@ export class ReviewAssignmentsService {
       );
     }
 
-    await this.assertActiveReviewerInOrganization(
+    await this.assertReviewsForConference(
       organizationId,
+      conferenceId,
       reviewerId,
     );
 
@@ -140,14 +143,15 @@ export class ReviewAssignmentsService {
     }
 
     /*
-     * Only active reviewers belonging to the current organization
-     * participate in auto-assignment.
+     * Only active reviewers of this event: somebody may review for another
+     * event of the organization and attend this one.
      */
     const reviewers =
       await this.prisma.reviewer.findMany({
         where: {
           organizationId,
           status: 'ACTIVE',
+          conferences: { some: { conferenceId } },
         },
         orderBy: {
           createdAt: 'asc',
@@ -156,7 +160,7 @@ export class ReviewAssignmentsService {
 
     if (reviewers.length === 0) {
       throw new NotFoundException(
-        'No active reviewers are available for this organization.',
+        'This event has no active reviewers yet. Add reviewers first.',
       );
     }
 
@@ -459,8 +463,9 @@ export class ReviewAssignmentsService {
       oldAssignment.conferenceId,
     );
 
-    await this.assertActiveReviewerInOrganization(
+    await this.assertReviewsForConference(
       organizationId,
+      oldAssignment.conferenceId,
       newReviewerId,
     );
 
@@ -759,6 +764,7 @@ export class ReviewAssignmentsService {
       submissionType: string;
       status: string;
       submittedBy: string;
+      conferenceId: string;
       conference: {
         name: string;
         settings: {
@@ -793,6 +799,7 @@ export class ReviewAssignmentsService {
       status: assignment.status,
       dueDate: assignment.dueDate,
       assignedAt: assignment.assignedAt,
+      conferenceId: assignment.abstract.conferenceId,
       conferenceName: assignment.abstract.conference.name,
       abstract,
       review: assignment.review,
@@ -854,10 +861,18 @@ export class ReviewAssignmentsService {
     organizationId: string,
     conferenceId: string,
     abstractId: string,
+    userId: string,
   ) {
     await this.assertConferenceInOrganization(
       organizationId,
       conferenceId,
+    );
+    // Reviewers were promised that authors do not learn who they are.
+    await assertNotOwnAbstract(
+      this.prisma,
+      userId,
+      abstractId,
+      'You are an author of this abstract, so its reviews are hidden from you.',
     );
 
 const assignments =
@@ -906,8 +921,9 @@ return assignments.map((assignment) => ({
 }));
   }
 
-  private async assertActiveReviewerInOrganization(
+  private async assertReviewsForConference(
     organizationId: string,
+    conferenceId: string,
     reviewerId: string,
   ): Promise<void> {
     const reviewer = await this.prisma.reviewer.findFirst({
@@ -915,13 +931,14 @@ return assignments.map((assignment) => ({
         id: reviewerId,
         organizationId,
         status: 'ACTIVE',
+        conferences: { some: { conferenceId } },
       },
       select: { id: true },
     });
 
     if (!reviewer) {
       throw new NotFoundException(
-        'Reviewer not found.',
+        'This person is not a reviewer for this event.',
       );
     }
   }
@@ -940,8 +957,9 @@ return assignments.map((assignment) => ({
       conferenceId,
     );
 
-    await this.assertActiveReviewerInOrganization(
+    await this.assertReviewsForConference(
       organizationId,
+      conferenceId,
       reviewerId,
     );
 

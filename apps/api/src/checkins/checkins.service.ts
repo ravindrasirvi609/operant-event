@@ -177,10 +177,18 @@ export class CheckinsService {
         'Provide a qrCode, registrationNumber, or email to resolve a registration.',
       );
     }
-    return this.prisma.registration.findFirst({
+    // An email can match several: a cancelled registration and the new one, or
+    // two categories. The one that opens the door counts.
+    const found = await this.prisma.registration.findMany({
       where: { conferenceId: dto.conferenceId, ...who },
+      orderBy: { registeredAt: 'desc' },
       include: ATTENDEE,
     });
+    return (
+      found.find(({ status }) =>
+        CHECKED_IN_ELIGIBLE_STATUSES.includes(status),
+      ) ?? found[0]
+    );
   }
 
   private async assertConferenceInOrganization(

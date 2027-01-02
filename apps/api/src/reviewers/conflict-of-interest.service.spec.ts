@@ -6,6 +6,11 @@ function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
   const base = {
     reviewer: { findUnique: jest.fn() },
     user: { findUnique: jest.fn() },
+    abstract: {
+      findUnique: jest
+        .fn()
+        .mockResolvedValue({ submittedBy: 'somebody-else', authors: [] }),
+    },
     abstractAuthor: { findMany: jest.fn().mockResolvedValue([]) },
   };
   const baseRecord = base as unknown as Record<
@@ -63,7 +68,19 @@ describe('ConflictOfInterestService.check', () => {
     expect(result).toEqual({ hasConflict: false, reasons: [] });
   });
 
-  it('flags a conflict when the reviewer is also a co-author on the abstract', async () => {
+  it.each([
+    [
+      'is a co-author, however the address was typed',
+      {
+        submittedBy: 'somebody-else',
+        authors: [{ author: { email: 'Reviewer@Example.com' } }],
+      },
+    ],
+    [
+      'submitted it without being listed as an author',
+      { submittedBy: 'user-1', authors: [] },
+    ],
+  ])('flags a conflict when the reviewer %s', async (_, abstract) => {
     const prisma = fakePrisma({
       reviewer: { findUnique: jest.fn().mockResolvedValue(reviewer) },
       user: {
@@ -71,27 +88,15 @@ describe('ConflictOfInterestService.check', () => {
           .fn()
           .mockResolvedValue({ id: 'user-1', email: 'reviewer@example.com' }),
       },
-      abstractAuthor: {
-        findMany: jest.fn().mockResolvedValue([
-          {
-            author: {
-              email: 'reviewer@example.com',
-              institution: 'Other Institute',
-            },
-          },
-        ]),
-      },
+      abstract: { findUnique: jest.fn().mockResolvedValue(abstract) },
     });
 
-    const result = await new ConflictOfInterestService(prisma).check(
-      'reviewer-1',
-      'abs-1',
-    );
-
-    expect(result.hasConflict).toBe(true);
-    expect(result.reasons).toContain(
-      'Reviewer is a co-author on this abstract.',
-    );
+    await expect(
+      new ConflictOfInterestService(prisma).check('reviewer-1', 'abs-1'),
+    ).resolves.toEqual({
+      hasConflict: true,
+      reasons: ['Reviewer is an author of this abstract.'],
+    });
   });
 
   it('flags a conflict when the reviewer shares an institution with a co-author', async () => {
@@ -107,7 +112,7 @@ describe('ConflictOfInterestService.check', () => {
           {
             author: {
               email: 'someone@example.com',
-              institution: 'AIIMS Delhi',
+              institution: 'aiims delhi ',
             },
           },
         ]),

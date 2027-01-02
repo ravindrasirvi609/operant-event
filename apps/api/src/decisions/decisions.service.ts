@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { assertNotOwnAbstract } from '../abstracts/own-abstract';
 import { PrismaService } from '../common/prisma/prisma.service';
 import {
   NOTIFICATION_EVENTS,
@@ -18,6 +19,9 @@ const DECISION_EVENTS: Record<
   WAITLISTED: NOTIFICATION_EVENTS.ABSTRACT_WAITLISTED,
   REVISION_REQUIRED: NOTIFICATION_EVENTS.ABSTRACT_REVISION_REQUIRED,
 };
+
+const OWN_ABSTRACT =
+  'You are an author of this abstract. Somebody else on the team has to decide on it.';
 
 @Injectable()
 export class DecisionsService {
@@ -40,6 +44,12 @@ export class DecisionsService {
     const abstract = await this.assertAbstractInOrganization(
       organizationId,
       abstractId,
+    );
+    await assertNotOwnAbstract(
+      this.prisma,
+      decidedBy,
+      abstractId,
+      OWN_ABSTRACT,
     );
 
     const decision = await this.prisma.abstractDecision.create({
@@ -82,6 +92,12 @@ export class DecisionsService {
     const abstract = await this.assertAbstractInOrganization(
       organizationId,
       abstractId,
+    );
+    await assertNotOwnAbstract(
+      this.prisma,
+      requestedBy,
+      abstractId,
+      OWN_ABSTRACT,
     );
 
     const revisionRequest = await this.prisma.abstractRevisionRequest.create({

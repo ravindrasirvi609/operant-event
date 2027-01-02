@@ -10,6 +10,8 @@ import { PrismaService } from '../common/prisma/prisma.service';
 import { PasswordService } from '../common/password/password.service';
 import { TokenService } from '../common/tokens/token.service';
 
+import { linkSpeakerProfiles } from '../speakers/link-speaker-profiles';
+
 import { AUTH_MAILER, type AuthMailer } from './auth-mailer.interface';
 
 import type { RegisterDto } from './dto/register.dto';
@@ -236,6 +238,7 @@ export class AuthService {
         emailVerifiedAt: new Date(),
       },
     });
+    await linkSpeakerProfiles(this.prisma, record.userId);
   }
 
   /**
@@ -318,6 +321,7 @@ export class AuthService {
         ...(isFirstPassword && { status: 'ACTIVE' }),
       },
     });
+    await linkSpeakerProfiles(this.prisma, record.userId);
 
     // Choosing a first password accepts the invitations that asked for it. An
     // ordinary reset must not: those are accepted or declined in the app.
@@ -371,11 +375,8 @@ export class AuthService {
   /**
    * Returns the current user's profile.
    *
-   * In addition to the normal user information, this checks
-   * whether the user has an ACTIVE Reviewer record.
-   *
-   * Reviewer records are linked to users through Reviewer.userId
-   * in the Prisma schema.
+   * `isReviewer` and `isSpeaker` say which personal pages to offer. What the
+   * person does at each event is in `GET my-events`.
    */
   async getProfile(userId: string) {
     const user = await this.prisma.user.findUniqueOrThrow({
@@ -391,15 +392,16 @@ export class AuthService {
       },
     });
 
-    const reviewer = await this.prisma.reviewer.findFirst({
-      where: {
-        userId,
-        status: 'ACTIVE',
-      },
-      select: {
-        id: true,
-      },
-    });
+    const [reviewer, speaker] = await Promise.all([
+      this.prisma.reviewer.findFirst({
+        where: { userId, status: 'ACTIVE' },
+        select: { id: true },
+      }),
+      this.prisma.speaker.findFirst({
+        where: { userId },
+        select: { id: true },
+      }),
+    ]);
 
     return {
       id: user.id,
@@ -408,6 +410,7 @@ export class AuthService {
       lastName: user.lastName,
       isSuperAdmin: user.isSuperAdmin,
       isReviewer: Boolean(reviewer),
+      isSpeaker: Boolean(speaker),
     };
   }
 

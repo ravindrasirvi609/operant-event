@@ -67,6 +67,7 @@ describe('SpeakersService.create', () => {
         photoFileId: undefined,
         country: 'USA',
       },
+      omit: { email: false },
     });
   });
 });
@@ -107,6 +108,7 @@ describe('SpeakersService.update', () => {
     expect(update).toHaveBeenCalledWith({
       where: { id: 'speaker-1' },
       data: { bio: 'Updated bio' },
+      omit: { email: false },
     });
   });
 });
@@ -187,6 +189,7 @@ describe('SpeakersService.findAll', () => {
 
     expect(findMany).toHaveBeenCalledWith({
       where: { conferenceId: 'conf-1' },
+      omit: { email: false },
     });
     expect(result).toEqual([{ id: 'speaker-1' }]);
   });

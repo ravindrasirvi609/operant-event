@@ -3,12 +3,10 @@ import {
   Controller,
   Get,
   Param,
-  Post,
   Put,
   UseGuards,
 } from '@nestjs/common';
 import { ReviewersService } from './reviewers.service';
-import { AddReviewerDto } from './dto/add-reviewer.dto';
 import { UpdateReviewerProfileDto } from './dto/update-reviewer-profile.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../common/guards/permissions.guard';
@@ -27,14 +25,6 @@ export class ReviewersController {
   @Get()
   findAll(@CurrentOrganizationId() organizationId: string) {
     return this.reviewersService.findAll(organizationId);
-  }
-
-  @Post()
-  addReviewer(
-    @CurrentOrganizationId() organizationId: string,
-    @Body() dto: AddReviewerDto,
-  ) {
-    return this.reviewersService.addReviewer(organizationId, dto);
   }
 
   @Put(':reviewerId/profile')

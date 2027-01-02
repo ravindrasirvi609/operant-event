@@ -163,7 +163,11 @@ export class TestPlatform {
     ]);
     const event = await this.createEvent(organizationId, owner.userId, name);
     const reviewer = await this.prisma.reviewer.create({
-      data: { organizationId, userId: chair.userId },
+      data: {
+        organizationId,
+        userId: chair.userId,
+        conferences: { create: { conferenceId: event.conferenceId } },
+      },
     });
     return {
       ...event,

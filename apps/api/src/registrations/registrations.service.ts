@@ -10,6 +10,7 @@ import {
   type Prisma,
 } from '@operant-event/database';
 import { registrationClosedReason } from '../public-events/public-conference';
+import { CONFERENCE_SUMMARY } from '../common/prisma/conference-summary';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { PAGE_SIZE, pageWindow } from '../common/pagination/page';
 import type { ListRegistrationsDto } from './dto/list-registrations.dto';
@@ -170,22 +171,7 @@ export class RegistrationsService {
       orderBy: { registeredAt: 'desc' },
       omit: { qrCode: true },
       include: {
-        conference: {
-          select: {
-            id: true,
-            name: true,
-            slug: true,
-            startDate: true,
-            endDate: true,
-            timezone: true,
-            venueName: true,
-            city: true,
-            country: true,
-            organization: {
-              select: { name: true, slug: true, brandColor: true },
-            },
-          },
-        },
+        conference: CONFERENCE_SUMMARY,
         registrationType: TYPE_NAMES,
       },
     });

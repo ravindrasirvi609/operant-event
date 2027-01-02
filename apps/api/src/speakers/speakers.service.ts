@@ -1,7 +1,12 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
+import { findUserByEmail } from '../common/utils/find-user-by-email.util';
+import { normalizeEmail } from '../common/utils/same-email.util';
 import type { CreateSpeakerDto } from './dto/create-speaker.dto';
 import type { UpdateSpeakerDto } from './dto/update-speaker.dto';
+
+/** Organizers see the address, which is left out everywhere else. */
+const WITH_EMAIL = { email: false } as const;
 
 @Injectable()
 export class SpeakersService {
@@ -17,6 +22,7 @@ export class SpeakersService {
       data: {
         conferenceId,
         userId: dto.userId,
+        ...(await this.account(dto.email)),
         name: dto.name,
         designation: dto.designation,
         institution: dto.institution,
@@ -24,12 +30,16 @@ export class SpeakersService {
         photoFileId: dto.photoFileId,
         country: dto.country,
       },
+      omit: WITH_EMAIL,
     });
   }
 
   async findAll(organizationId: string, conferenceId: string) {
     await this.assertConferenceInOrganization(organizationId, conferenceId);
-    return this.prisma.speaker.findMany({ where: { conferenceId } });
+    return this.prisma.speaker.findMany({
+      where: { conferenceId },
+      omit: WITH_EMAIL,
+    });
   }
 
   async update(
@@ -42,6 +52,7 @@ export class SpeakersService {
       where: { id: speakerId },
       data: {
         ...(dto.userId !== undefined && { userId: dto.userId }),
+        ...(await this.account(dto.email)),
         ...(dto.name !== undefined && { name: dto.name }),
         ...(dto.designation !== undefined && { designation: dto.designation }),
         ...(dto.institution !== undefined && { institution: dto.institution }),
@@ -49,7 +60,24 @@ export class SpeakersService {
         ...(dto.photoFileId !== undefined && { photoFileId: dto.photoFileId }),
         ...(dto.country !== undefined && { country: dto.country }),
       },
+      omit: WITH_EMAIL,
     });
+  }
+
+  /** The address and whose account it is. Nothing when no address was sent. */
+  private async account(email: string | null | undefined) {
+    if (email === undefined) {
+      return {};
+    }
+    if (email === null) {
+      return { email: null, userId: null };
+    }
+    const user = await findUserByEmail(this.prisma, email);
+    return {
+      email: normalizeEmail(email),
+      // Later, linkSpeakerProfiles fills this in once the address is confirmed.
+      userId: user?.emailVerifiedAt ? user.id : null,
+    };
   }
 
   async remove(organizationId: string, speakerId: string) {

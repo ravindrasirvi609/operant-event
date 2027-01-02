@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
+import { assertNotOwnAbstract } from '../abstracts/own-abstract';
 import { PrismaService } from '../common/prisma/prisma.service';
 import type { SubmitReviewDto } from './dto/submit-review.dto';
 
@@ -132,6 +133,13 @@ export class ReviewsService {
         'A review has already been submitted for this assignment.',
       );
     }
+
+    await assertNotOwnAbstract(
+      this.prisma,
+      userId,
+      assignment.abstractId,
+      'You are an author of this abstract. Declare a conflict of interest instead.',
+    );
 
     const review =
       await this.prisma.review.create({

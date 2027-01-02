@@ -202,11 +202,15 @@ export class ReviewAssignmentsController {
 
     @Param('abstractId')
     abstractId: string,
+
+    @CurrentUser()
+    user: AuthenticatedUser,
   ) {
     return this.reviewAssignmentsService.findReviewsForAbstract(
       organizationId,
       conferenceId,
       abstractId,
+      user.id,
     );
   }
 

@@ -8,13 +8,16 @@ import type { PrismaService } from '../common/prisma/prisma.service';
 function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
   const base = {
     conference: { findFirst: jest.fn() },
-    abstract: { findFirst: jest.fn(), findUnique: jest.fn() },
+    abstract: {
+      findFirst: jest.fn(),
+      findUnique: jest.fn().mockResolvedValue(null),
+    },
     reviewer: {
       findMany: jest.fn(),
       findUnique: jest.fn(),
       findFirst: jest.fn().mockResolvedValue({ id: 'reviewer-1' }),
     },
-    user: { findMany: jest.fn() },
+    user: { findMany: jest.fn(), findUnique: jest.fn() },
     reviewAssignment: {
       create: jest.fn(),
       findFirst: jest.fn(),
@@ -77,6 +80,7 @@ describe('ReviewAssignmentsService.findReviewsForAbstract', () => {
         'org-1',
         'conf-x',
         'abstract-1',
+        'organizer-1',
       ),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
@@ -132,6 +136,7 @@ describe('ReviewAssignmentsService.findReviewsForAbstract', () => {
       'org-1',
       'conf-1',
       'abstract-1',
+      'organizer-1',
     );
 
     expect(findAssignments).toHaveBeenCalledWith({
@@ -427,6 +432,7 @@ describe('ReviewAssignmentsService.findReviewsForAbstract', () => {
         'org-1',
         'conf-x',
         'abstract-1',
+        'organizer-1',
       ),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
@@ -474,6 +480,7 @@ const prisma = fakePrisma({
       'org-1',
       'conf-1',
       'abstract-1',
+      'organizer-1',
     );
 
     expect(findMany).toHaveBeenCalledWith({

@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { isOwnAbstract } from '../abstracts/own-abstract';
 import { PrismaService } from '../common/prisma/prisma.service';
 
 export interface ConflictCheckResult {
@@ -8,7 +9,7 @@ export interface ConflictCheckResult {
 
 /**
  * Automatic checks only cover what's actually derivable from data we have
- * (shared institution, reviewer-is-a-coauthor). "Prior collaboration" from
+ * (shared institution, reviewer submitted it or is a coauthor). "Prior collaboration" from
  * the original design notes would need a co-authorship/citation history
  * this system doesn't track yet — REV-003's "declared conflict" case is
  * handled separately, as a reviewer self-declaring on their own assignment
@@ -30,9 +31,6 @@ export class ConflictOfInterestService {
       throw new NotFoundException('Reviewer not found.');
     }
 
-    const reviewerUser = await this.prisma.user.findUnique({
-      where: { id: reviewer.userId },
-    });
     const abstractAuthors = await this.prisma.abstractAuthor.findMany({
       where: { abstractId },
       include: { author: true },
@@ -40,20 +38,15 @@ export class ConflictOfInterestService {
 
     const reasons: string[] = [];
 
-    const isCoAuthor = abstractAuthors.some(
-      (abstractAuthor) =>
-        reviewerUser?.email &&
-        abstractAuthor.author.email === reviewerUser.email,
-    );
-    if (isCoAuthor) {
-      reasons.push('Reviewer is a co-author on this abstract.');
+    if (await isOwnAbstract(this.prisma, reviewer.userId, abstractId)) {
+      reasons.push('Reviewer is an author of this abstract.');
     }
 
-    const reviewerInstitution = reviewer.profile?.institution;
+    const reviewerInstitution = plain(reviewer.profile?.institution);
     const sharesInstitution = abstractAuthors.some(
       (abstractAuthor) =>
         reviewerInstitution &&
-        abstractAuthor.author.institution === reviewerInstitution,
+        plain(abstractAuthor.author.institution) === reviewerInstitution,
     );
     if (sharesInstitution) {
       reasons.push(
@@ -64,3 +57,6 @@ export class ConflictOfInterestService {
     return { hasConflict: reasons.length > 0, reasons };
   }
 }
+
+const plain = (institution: string | null | undefined) =>
+  institution?.trim().toLowerCase();
