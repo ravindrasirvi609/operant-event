@@ -41,9 +41,7 @@ export function AuthorsField({
             style={{
               gap: spacing.lg,
               padding: spacing.lg,
-              borderWidth: 1,
-              borderColor: theme.border,
-              borderRadius: radius.md,
+              borderRadius: radius.lg,
               borderCurve: 'continuous',
               backgroundColor: theme.card,
             }}

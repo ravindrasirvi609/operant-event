@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
+    "@expo-google-fonts/bricolage-grotesque": "^0.4.2",
     "@expo/ui": "~58.2.1",
     "@react-native-community/datetimepicker": "9.2.1",
     "@tanstack/query-async-storage-persister": "^5.109.0",

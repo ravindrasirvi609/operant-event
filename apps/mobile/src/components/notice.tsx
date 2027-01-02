@@ -32,7 +32,7 @@ export function Notice({
       role={tone === 'danger' ? 'alert' : 'status'}
       style={{
         gap: spacing.md,
-        padding: spacing.md,
+        padding: spacing.lg,
         borderRadius: radius.md,
         borderCurve: 'continuous',
         backgroundColor: theme[`${tone}Fill`],

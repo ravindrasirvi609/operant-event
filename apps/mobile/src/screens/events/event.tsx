@@ -1,18 +1,18 @@
-import { Image } from 'expo-image';
 import { Stack, useRouter } from 'expo-router';
 import { openBrowserAsync } from 'expo-web-browser';
 import { Linking, Platform, View } from 'react-native';
-import { logoUrl, useEvent, useSponsors } from '@/api/events';
+import { useEvent, useSponsors } from '@/api/events';
 import { useMyRegistrations } from '@/api/registrations';
 import type { EventPage } from '@/api/types';
 import { Button } from '@/components/button';
 import { Notice } from '@/components/notice';
+import { Poster } from '@/components/poster';
 import { QueryScreen } from '@/components/query-view';
 import { Detail, Row, Section } from '@/components/section';
 import { Text } from '@/components/text';
-import { formatDateTime, formatEventDates, formatMoney, placeOf } from '@/lib/format';
-import { radius, spacing, useTheme } from '@/theme';
-import { brandOf } from '@/theme/brand';
+import { formatDateTime, formatMoney, placeOf } from '@/lib/format';
+import { useSession } from '@/session/session-provider';
+import { radius, spacing } from '@/theme';
 
 export function EventScreen({
   organizationSlug,
@@ -34,7 +34,8 @@ function EventDetails({ page: { organization, event, registration, abstracts } }
   const router = useRouter();
   const conferenceId = event.id;
   const sponsors = useSponsors(conferenceId);
-  const mine = useMyRegistrations().data?.find(
+  const signedIn = useSession().status === 'signedIn';
+  const mine = useMyRegistrations(signedIn).data?.find(
     ({ conference, status }) =>
       conference.id === conferenceId && status !== 'CANCELLED' && status !== 'REFUNDED',
   );
@@ -42,7 +43,9 @@ function EventDetails({ page: { organization, event, registration, abstracts } }
 
   return (
     <>
-      <EventBanner organization={organization} event={event} />
+      <View style={{ borderRadius: radius.lg, borderCurve: 'continuous', overflow: 'hidden' }}>
+        <Poster event={event} organizer={organization} />
+      </View>
 
       <View style={{ gap: spacing.md }}>
         {mine ? (
@@ -61,9 +64,11 @@ function EventDetails({ page: { organization, event, registration, abstracts } }
           />
         ) : registration.isOpen ? (
           <Button
-            title="Register"
+            title={signedIn ? 'Register' : 'Sign in to register'}
             onPress={() =>
-              router.push({ pathname: '/conferences/[conferenceId]/register', params: { conferenceId } })
+              signedIn
+                ? router.push({ pathname: '/conferences/[conferenceId]/register', params: { conferenceId } })
+                : router.push('/sign-in')
             }
           />
         ) : (
@@ -71,13 +76,15 @@ function EventDetails({ page: { organization, event, registration, abstracts } }
         )}
         {abstracts.isOpen ? (
           <Button
-            title="Submit an abstract"
+            title={signedIn ? 'Submit an abstract' : 'Sign in to submit an abstract'}
             variant="secondary"
             onPress={() =>
-              router.push({
-                pathname: '/my-abstracts/new',
-                params: { conferenceId, conferenceName: event.name },
-              })
+              signedIn
+                ? router.push({
+                    pathname: '/my-abstracts/new',
+                    params: { conferenceId, conferenceName: event.name },
+                  })
+                : router.push('/sign-in')
             }
           />
         ) : null}
@@ -93,7 +100,7 @@ function EventDetails({ page: { organization, event, registration, abstracts } }
           onPress={() =>
             router.push({
               pathname: '/programme/[conferenceId]',
-              params: { conferenceId, timezone: event.timezone },
+              params: { conferenceId },
             })
           }
         />
@@ -129,7 +136,11 @@ function EventDetails({ page: { organization, event, registration, abstracts } }
             key={name}
             title={name}
             detail={description ?? undefined}
-            end={<Text style={{ fontVariant: ['tabular-nums'] }}>{formatMoney(price, currency)}</Text>}
+            end={
+              <Text variant="heading" accessibilityRole="none" style={{ fontVariant: ['tabular-nums'] }}>
+                {formatMoney(price, currency)}
+              </Text>
+            }
           />
         ))}
       </Section>
@@ -151,45 +162,6 @@ function EventDetails({ page: { organization, event, registration, abstracts } }
         ))}
       </Section>
     </>
-  );
-}
-
-function EventBanner({ organization, event }: Pick<EventPage, 'organization' | 'event'>) {
-  const theme = useTheme();
-  const brand = brandOf(organization.brandColor, theme);
-  return (
-    <View
-      style={{
-        gap: spacing.lg,
-        padding: spacing.xl,
-        borderRadius: radius.lg,
-        borderCurve: 'continuous',
-        backgroundColor: brand.background,
-      }}
-    >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-        {organization.hasLogo ? (
-          <Image
-            source={logoUrl(organization.slug)}
-            accessible={false}
-            contentFit="contain"
-            style={{ width: 40, height: 40, borderRadius: radius.sm, backgroundColor: '#ffffff' }}
-          />
-        ) : null}
-        <Text variant="small" style={{ flex: 1, color: brand.text, fontWeight: '600' }}>
-          {organization.name}
-        </Text>
-      </View>
-      <View style={{ gap: spacing.sm }}>
-        <Text variant="display" style={{ color: brand.text }}>
-          {event.name}
-        </Text>
-        <Text style={{ color: brand.text }}>{formatEventDates(event)}</Text>
-        {event.city ? (
-          <Text style={{ color: brand.text }}>{placeOf(event.venueName, event.city)}</Text>
-        ) : null}
-      </View>
-    </View>
   );
 }
 

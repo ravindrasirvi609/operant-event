@@ -85,7 +85,7 @@ export function TicketScreen({ registrationId }: { registrationId: string }) {
                 onPress={() =>
                   router.push({
                     pathname: '/programme/[conferenceId]',
-                    params: { conferenceId, timezone: conference.timezone },
+                    params: { conferenceId },
                   })
                 }
               />

@@ -32,7 +32,7 @@ export const persistOptions = {
     storage: { getItem: storage.get, setItem: storage.set, removeItem: storage.remove },
   }),
   maxAge: KEEP_OFFLINE_FOR,
-  buster: '1',
+  buster: '2',
   dehydrateOptions: {
     shouldDehydrateQuery: (query: Query) => query.meta?.offline === true && query.state.status === 'success',
     shouldDehydrateMutation: () => false,

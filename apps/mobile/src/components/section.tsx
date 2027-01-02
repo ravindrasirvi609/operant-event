@@ -1,7 +1,7 @@
 import { Children, Fragment, type PropsWithChildren, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { radius, spacing, useTheme } from '@/theme';
-import { Icon, type IconName } from './icon';
+import { Icon, IconTile, type IconName } from './icon';
 import { Text } from './text';
 
 /** A titled group of rows on one surface, with a line between them. */
@@ -12,21 +12,21 @@ export function Section({ title, footer, children }: PropsWithChildren<{ title?:
     return null;
   }
   return (
-    <View style={{ gap: spacing.sm }}>
-      {title ? <Text variant="heading">{title}</Text> : null}
+    <View style={{ gap: spacing.md }}>
+      {title ? <Text variant="title">{title}</Text> : null}
       <View
         style={{
           backgroundColor: theme.card,
-          borderColor: theme.border,
-          borderWidth: 1,
-          borderRadius: radius.md,
+          borderRadius: radius.lg,
           borderCurve: 'continuous',
           overflow: 'hidden',
         }}
       >
         {rows.map((row, index) => (
           <Fragment key={index}>
-            {index > 0 ? <View style={{ height: 1, backgroundColor: theme.border }} /> : null}
+            {index > 0 ? (
+              <View style={{ height: 1, marginHorizontal: spacing.lg, backgroundColor: theme.fill }} />
+            ) : null}
             {row}
           </Fragment>
         ))}
@@ -63,7 +63,7 @@ export function Row({ title, detail, icon, end, below, onPress, opens = true, ti
       disabled={!onPress}
       onPress={onPress}
       style={({ pressed }) => ({
-        minHeight: 52,
+        minHeight: 60,
         flexDirection: 'row',
         alignItems: 'center',
         gap: spacing.md,
@@ -72,9 +72,9 @@ export function Row({ title, detail, icon, end, below, onPress, opens = true, ti
         backgroundColor: pressed ? theme.fill : undefined,
       })}
     >
-      {icon ? <Icon name={icon} /> : null}
+      {icon ? <IconTile name={icon} /> : null}
       <View style={{ flex: 1, gap: 2 }}>
-        <Text numberOfLines={titleLines} style={{ fontWeight: '500' }}>
+        <Text numberOfLines={titleLines} style={{ fontWeight: '600' }}>
           {title}
         </Text>
         {detail ? (

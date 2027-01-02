@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 import type { Tone } from '@/lib/labels';
-import { radius, spacing, useTheme } from '@/theme';
+import { radius, useTheme } from '@/theme';
 import { Text } from './text';
 
 /** Colour always comes with a word, so a status never depends on colour alone. */
@@ -10,8 +10,8 @@ export function Badge({ tone, label }: Tone) {
     <View
       style={{
         alignSelf: 'flex-start',
-        paddingHorizontal: spacing.sm,
-        paddingVertical: 2,
+        paddingHorizontal: 10,
+        paddingVertical: 4,
         borderRadius: radius.full,
         backgroundColor: tone === 'neutral' ? theme.fill : theme[`${tone}Fill`],
       }}

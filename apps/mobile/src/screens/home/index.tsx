@@ -12,6 +12,7 @@ import { Icon } from '@/components/icon';
 import { QueryScreen } from '@/components/query-view';
 import { Row, Section } from '@/components/section';
 import { Text } from '@/components/text';
+import { Tiles } from '@/components/tiles';
 import { countOf, formatDate, formatEventDates } from '@/lib/format';
 import { REGISTRATION_STATUS } from '@/lib/labels';
 import { arrangeRegistrations } from '@/lib/next-event';
@@ -50,7 +51,12 @@ export function HomeScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ headerRight: () => <NotificationsButton /> }} />
+      <Stack.Screen
+        options={{
+          title: me.data ? `Hi ${me.data.firstName}` : 'Home',
+          headerRight: () => <NotificationsButton />,
+        }}
+      />
       <QueryScreen query={registrations} refresh={refresh}>
         {(all) => {
           const { next, upcoming, past } = arrangeRegistrations(all);
@@ -65,7 +71,9 @@ export function HomeScreen() {
                     next.status === 'PENDING' ? null : (
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
                         <Icon name="ticket" color="link" />
-                        <Text color="link">Show the code for the door</Text>
+                        <Text color="link" style={{ fontWeight: '600' }}>
+                          Show the code for the door
+                        </Text>
                       </View>
                     )
                   }
@@ -79,6 +87,35 @@ export function HomeScreen() {
                   When you register for an event, your ticket is here.
                 </EmptyState>
               )}
+
+              <Tiles
+                items={[
+                  ...(next
+                    ? [
+                        {
+                          icon: 'programme' as const,
+                          title: 'Programme',
+                          onPress: () =>
+                            router.push({
+                              pathname: '/programme/[conferenceId]',
+                              params: { conferenceId: next.conference.id },
+                            }),
+                        },
+                        {
+                          icon: 'search' as const,
+                          title: 'Find events',
+                          onPress: () => router.navigate('/discover'),
+                        },
+                      ]
+                    : []),
+                  {
+                    icon: 'certificate',
+                    title: 'Certificates',
+                    onPress: () => router.push('/certificates'),
+                  },
+                  { icon: 'work', title: 'Abstracts', onPress: () => router.navigate('/work') },
+                ]}
+              />
 
               <Section title="Waiting for you">
                 {invitations.data?.length ? (
@@ -163,7 +200,7 @@ function NotificationsButton() {
             height: 10,
             borderRadius: radius.full,
             borderWidth: 2,
-            borderColor: theme.background,
+            borderColor: theme.canvas,
             backgroundColor: theme.danger,
           }}
         />

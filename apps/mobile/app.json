@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "operantevent",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
     "ios": {
       "bundleIdentifier": "com.operantevent.mobile",
       "supportsTablet": true,
@@ -33,11 +33,7 @@
         {
           "backgroundColor": "#ffffff",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 120,
-          "dark": {
-            "backgroundColor": "#0a0a0a",
-            "image": "./assets/images/splash-icon.png"
-          }
+          "imageWidth": 120
         }
       ],
       [

@@ -17,8 +17,9 @@ import type {
 
 const MINE = ['registrations', 'mine'];
 
-export const useMyRegistrations = () =>
+export const useMyRegistrations = (enabled = true) =>
   useQuery({
+    enabled,
     queryKey: MINE,
     queryFn: () => api.get<MyRegistration[]>('registrations/mine'),
     ...OFFLINE,

@@ -13,6 +13,8 @@ interface QueryListProps<Item> {
   /** Search and filters, which stay while the list changes. */
   header?: ReactNode;
   empty: ReactElement;
+  /** Items that are cards of their own, instead of rows on one surface. */
+  cards?: boolean;
 }
 
 /** A list of any length: rows on one surface, loading more while scrolling. */
@@ -22,6 +24,7 @@ export function QueryList<Item extends { id: string }>({
   renderItem,
   header,
   empty,
+  cards = false,
 }: QueryListProps<Item>) {
   const theme = useTheme();
   const padding = useScreenPadding();
@@ -36,13 +39,10 @@ export function QueryList<Item extends { id: string }>({
         <View
           style={{
             backgroundColor: theme.card,
-            borderColor: theme.border,
-            borderWidth: 1,
-            borderTopWidth: index === 0 ? 1 : 0,
-            borderTopLeftRadius: index === 0 ? radius.md : 0,
-            borderTopRightRadius: index === 0 ? radius.md : 0,
-            borderBottomLeftRadius: index === last ? radius.md : 0,
-            borderBottomRightRadius: index === last ? radius.md : 0,
+            borderTopLeftRadius: cards || index === 0 ? radius.lg : 0,
+            borderTopRightRadius: cards || index === 0 ? radius.lg : 0,
+            borderBottomLeftRadius: cards || index === last ? radius.lg : 0,
+            borderBottomRightRadius: cards || index === last ? radius.lg : 0,
             borderCurve: 'continuous',
             overflow: 'hidden',
           }}
@@ -50,6 +50,7 @@ export function QueryList<Item extends { id: string }>({
           {renderItem(item)}
         </View>
       )}
+      ItemSeparatorComponent={cards ? CardGap : RowLine}
       // An element, not a component: a component would be made anew on each render and drop the keyboard.
       ListHeaderComponent={
         <View style={{ gap: spacing.md }}>
@@ -72,5 +73,16 @@ export function QueryList<Item extends { id: string }>({
       keyboardDismissMode="on-drag"
       keyboardShouldPersistTaps="handled"
     />
+  );
+}
+
+const CardGap = () => <View style={{ height: spacing.lg }} />;
+
+function RowLine() {
+  const theme = useTheme();
+  return (
+    <View style={{ paddingHorizontal: spacing.lg, backgroundColor: theme.card }}>
+      <View style={{ height: 1, backgroundColor: theme.fill }} />
+    </View>
   );
 }

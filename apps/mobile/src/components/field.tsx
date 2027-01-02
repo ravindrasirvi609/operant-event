@@ -33,10 +33,10 @@ export function Field({ label, hint, error, children }: PropsWithChildren<FieldP
 export function useInputStyle(error?: string, focused = false) {
   const theme = useTheme();
   return {
-    minHeight: 48,
-    paddingHorizontal: spacing.md,
+    minHeight: 52,
+    paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: error ? theme.danger : focused ? theme.brand : theme.border,
     borderRadius: radius.md,
     borderCurve: 'continuous',

@@ -1,5 +1,6 @@
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
-import { useTheme, type Palette } from '@/theme';
+import { View } from 'react-native';
+import { hues, radius, useTheme, type Hue, type Palette } from '@/theme';
 
 /** Apple's symbol, and the Material one for Android and the web. */
 const symbol = <Apple extends string, Material extends string>(ios: Apple, material: Material) => ({
@@ -40,6 +41,24 @@ const ICONS = {
 
 export type IconName = keyof typeof ICONS;
 
+/** One colour for one subject, everywhere in the app. */
+const SUBJECT: Partial<Record<IconName, Hue>> = {
+  search: 'coral',
+  ticket: 'coral',
+  place: 'coral',
+  programme: 'violet',
+  review: 'pink',
+  people: 'pink',
+  mail: 'pink',
+  certificate: 'sun',
+  bell: 'sun',
+  warning: 'sun',
+  payment: 'mint',
+  scan: 'mint',
+  link: 'mint',
+};
+export const hueOf = (name: IconName): Hue => SUBJECT[name] ?? 'blue';
+
 export function Icon({
   name,
   size = 20,
@@ -54,4 +73,24 @@ export function Icon({
 }) {
   const theme = useTheme();
   return <SymbolView name={ICONS[name]} size={size} tintColor={tint ?? theme[color]} />;
+}
+
+/** An icon on a soft patch of its subject's colour. */
+export function IconTile({ name, size = 40 }: { name: IconName; size?: number }) {
+  const { soft, ink } = hues[hueOf(name)];
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: size > 48 ? radius.lg : radius.sm,
+        borderCurve: 'continuous',
+        backgroundColor: soft,
+      }}
+    >
+      <Icon name={name} size={size / 2} tint={ink} />
+    </View>
+  );
 }

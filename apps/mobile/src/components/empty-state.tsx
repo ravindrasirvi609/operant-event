@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { spacing } from '@/theme';
-import { Icon, type IconName } from './icon';
+import { IconTile, type IconName } from './icon';
 import { Text } from './text';
 
 /** What to do when there is nothing here yet. */
@@ -18,12 +18,12 @@ export function EmptyState({
 }) {
   return (
     <View style={{ alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xxl }}>
-      <Icon name={icon} size={32} />
-      <Text variant="heading" style={{ textAlign: 'center' }}>
+      <IconTile name={icon} size={72} />
+      <Text variant="title" style={{ marginTop: spacing.sm, textAlign: 'center' }}>
         {title}
       </Text>
       {children ? (
-        <Text variant="small" color="muted" style={{ textAlign: 'center', maxWidth: 320 }}>
+        <Text color="muted" style={{ textAlign: 'center', maxWidth: 320 }}>
           {children}
         </Text>
       ) : null}

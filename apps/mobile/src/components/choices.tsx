@@ -118,17 +118,15 @@ export function Chips<Value extends string>({
             hitSlop={{ top: spacing.xs, bottom: spacing.xs }}
             onPress={() => onSelect(option.value)}
             style={({ pressed }) => ({
-              minHeight: 36,
+              minHeight: 40,
               justifyContent: 'center',
-              paddingHorizontal: spacing.md,
+              paddingHorizontal: spacing.lg,
               borderRadius: radius.full,
-              borderWidth: 1,
-              borderColor: isSelected ? theme.text : theme.border,
-              backgroundColor: isSelected ? theme.text : theme.card,
+              backgroundColor: isSelected ? theme.brand : theme.card,
               opacity: pressed ? 0.7 : 1,
             })}
           >
-            <Text variant="small" color={isSelected ? 'background' : 'text'} style={{ fontWeight: '500' }}>
+            <Text variant="small" color={isSelected ? 'onBrand' : 'text'} style={{ fontWeight: '600' }}>
               {option.label}
             </Text>
           </Pressable>

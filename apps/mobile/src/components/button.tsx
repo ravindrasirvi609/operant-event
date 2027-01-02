@@ -25,7 +25,7 @@ export function Button({
   const theme = useTheme();
   const look = {
     primary: { fill: theme.brand, pressed: theme.brand, text: 'onBrand' },
-    secondary: { fill: theme.card, pressed: theme.fill, text: 'text' },
+    secondary: { fill: theme.infoFill, pressed: theme.border, text: 'link' },
     danger: { fill: theme.dangerFill, pressed: theme.dangerFill, text: 'danger' },
     plain: { fill: 'transparent', pressed: theme.fill, text: 'link' },
   } as const;
@@ -39,19 +39,17 @@ export function Button({
       onPress={onPress}
       style={({ pressed }) => [
         {
-          minHeight: 48,
+          minHeight: 52,
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'center',
           gap: spacing.sm,
-          paddingHorizontal: spacing.lg,
+          paddingHorizontal: spacing.xl,
           paddingVertical: spacing.md,
-          borderRadius: radius.md,
-          borderCurve: 'continuous',
-          borderWidth: 1,
-          borderColor: variant === 'secondary' ? theme.border : 'transparent',
+          borderRadius: radius.full,
           backgroundColor: pressed ? pressedFill : fill,
-          opacity: disabled ? 0.45 : pressed ? 0.8 : 1,
+          opacity: disabled ? 0.45 : pressed ? 0.85 : 1,
+          transform: [{ scale: pressed ? 0.98 : 1 }],
         },
         style,
       ]}

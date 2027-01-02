@@ -126,6 +126,7 @@ export interface Presentation {
 }
 
 export interface ProgramSessionDetail extends ProgramSession {
+  conference: { timezone: string };
   speakers: SessionSpeaker[];
   presentations: Presentation[];
 }

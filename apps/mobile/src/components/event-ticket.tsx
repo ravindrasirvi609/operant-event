@@ -1,11 +1,10 @@
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import type { MyRegistration } from '@/api/types';
-import { formatEventDates, placeOf } from '@/lib/format';
 import { REGISTRATION_STATUS } from '@/lib/labels';
 import { radius, spacing, useTheme } from '@/theme';
-import { brandOf } from '@/theme/brand';
 import { Badge } from './badge';
+import { lookOf, Poster } from './poster';
 import { Text } from './text';
 
 const NOTCH = 20;
@@ -23,8 +22,6 @@ export function EventTicket({
 }) {
   const theme = useTheme();
   const { conference, registrationType } = registration;
-  const brand = brandOf(conference.organization.brandColor, theme);
-  const place = placeOf(conference.venueName, conference.city);
   return (
     <Pressable
       accessible={onPress !== undefined}
@@ -32,29 +29,19 @@ export function EventTicket({
       accessibilityHint={onPress ? 'Opens your ticket' : undefined}
       disabled={!onPress}
       onPress={onPress}
-      style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
+      style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.985 : 1 }] })}
     >
       <View
         style={{
-          gap: spacing.lg,
-          padding: spacing.xl,
-          paddingBottom: spacing.xl + NOTCH / 2,
+          paddingBottom: NOTCH / 2,
           borderTopLeftRadius: radius.lg,
           borderTopRightRadius: radius.lg,
           borderCurve: 'continuous',
-          backgroundColor: brand.background,
+          overflow: 'hidden',
+          backgroundColor: lookOf(conference, conference.organization).background,
         }}
       >
-        <Text variant="small" style={{ color: brand.text, fontWeight: '600' }}>
-          {conference.organization.name}
-        </Text>
-        <View style={{ gap: spacing.sm }}>
-          <Text variant="display" style={{ color: brand.text }}>
-            {conference.name}
-          </Text>
-          <Text style={{ color: brand.text }}>{formatEventDates(conference)}</Text>
-          {place ? <Text style={{ color: brand.text }}>{place}</Text> : null}
-        </View>
+        <Poster event={conference} organizer={conference.organization} />
       </View>
       <View style={{ height: 0, zIndex: 1, justifyContent: 'center' }}>
         <View
@@ -83,9 +70,6 @@ export function EventTicket({
         style={{
           gap: spacing.lg,
           padding: spacing.xl,
-          borderWidth: 1,
-          borderTopWidth: 0,
-          borderColor: theme.border,
           borderBottomLeftRadius: radius.lg,
           borderBottomRightRadius: radius.lg,
           borderCurve: 'continuous',
