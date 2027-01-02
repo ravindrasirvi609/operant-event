@@ -24,10 +24,10 @@ describe('Mobile app routes (e2e)', () => {
   });
   afterAll(() => platform.stop());
 
-  const directory = async (search: string) =>
+  const directory = async (search: string, more = '') =>
     (
       await platform
-        .call('get', `/events?search=${encodeURIComponent(search)}`)
+        .call('get', `/events?search=${encodeURIComponent(search)}${more}`)
         .expect(200)
     ).body;
   const update = (data: object) =>
@@ -74,6 +74,9 @@ describe('Mobile app routes (e2e)', () => {
     const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
     await update({ startDate: daysAgo(4), endDate: daysAgo(3) });
     expect(await found()).toBe(0);
+    // The website lists those that are over by themselves.
+    expect((await directory(ONE, '&when=past')).total).toBe(1);
+    expect((await directory(TWO, '&when=past')).total).toBe(0);
     await update({ startDate: event.startDate, endDate: event.endDate });
 
     const setStatus = (status: 'ACTIVE' | 'SUSPENDED') =>

@@ -9,7 +9,7 @@ const PUBLIC_PATHS = ['/verify-email', '/password-reset', '/verify', '/events', 
 const PUBLIC_PATH_PATTERNS = [/^\/conferences\/[^/]+\/(program|sponsors)\/view$/];
 const REDIRECT_IF_AUTHENTICATED_PATHS = ['/login', '/register'];
 
-export type RouteAccessDecision = { action: 'next' } | { action: 'redirect'; to: string };
+export type RouteAccessDecision = { action: 'next' } | { action: 'redirect' | 'rewrite'; to: string };
 
 function isUnderPath(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
@@ -27,6 +27,11 @@ export function decideRouteAccess(pathname: string, hasSession: boolean): RouteA
 
   if (REDIRECT_IF_AUTHENTICATED_PATHS.some((path) => isUnderPath(pathname, path))) {
     return hasSession ? { action: 'redirect', to: '/' } : { action: 'next' };
+  }
+
+  // The home page: all events for visitors, the dashboard for everyone else.
+  if (pathname === '/' && !hasSession) {
+    return { action: 'rewrite', to: '/events' };
   }
 
   return hasSession ? { action: 'next' } : { action: 'redirect', to: '/login' };

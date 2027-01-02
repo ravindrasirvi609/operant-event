@@ -1,5 +1,5 @@
 import { Controller, Get, Query } from '@nestjs/common';
-import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import { PageQueryDto } from '../common/pagination/page';
 import { PublicEventsService } from './public-events.service';
 
@@ -9,6 +9,10 @@ export class EventDirectoryQueryDto extends PageQueryDto {
   @IsString()
   @MaxLength(200)
   search?: string;
+
+  @IsOptional()
+  @IsIn(['upcoming', 'past'])
+  when: 'upcoming' | 'past' = 'upcoming';
 }
 
 /** Events of every organization. Open to everyone, signed in or not. */
@@ -17,7 +21,7 @@ export class EventDirectoryController {
   constructor(private readonly publicEvents: PublicEventsService) {}
 
   @Get()
-  findUpcoming(@Query() query: EventDirectoryQueryDto) {
-    return this.publicEvents.findUpcoming(query);
+  findEvents(@Query() query: EventDirectoryQueryDto) {
+    return this.publicEvents.findEvents(query);
   }
 }

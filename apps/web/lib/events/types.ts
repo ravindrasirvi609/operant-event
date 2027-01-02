@@ -17,7 +17,7 @@ export interface PublicEventSummary {
   country: string | null;
 }
 
-/** One of the upcoming events of all organizations. */
+/** An event in the list of all organizations. */
 export interface DirectoryEvent extends PublicEventSummary {
   id: string;
   venueName: string | null;

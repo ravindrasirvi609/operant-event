@@ -37,6 +37,12 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(redirectUrl);
   }
 
+  if (decision.action === 'rewrite') {
+    const target = request.nextUrl.clone();
+    target.pathname = decision.to;
+    return NextResponse.rewrite(target);
+  }
+
   return NextResponse.next();
 }
 
