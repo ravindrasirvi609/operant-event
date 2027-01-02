@@ -14,6 +14,7 @@ Branch `feat/mobile-app`. Commit locally after each step; do not push. Design: [
 - [x] 10. Checks: types, lint, unit tests, bundle, screens looked at, app run on Android against a test API
 - [x] 11. README for the app, final report in Hinglish, delete the scheduled job
 - [x] 12. Events without signing in, and the light, colourful look
+- [x] 13. Every role of a person per event, talks and speaker profile
 
 ## Tried on Android (emulator, Android 10, Expo Go, test API)
 

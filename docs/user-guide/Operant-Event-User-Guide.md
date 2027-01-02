@@ -101,8 +101,9 @@ Once an organization has been created, *these* are the people inside your organi
 | **Organization Admin** | Almost as powerful as the Owner — can manage every part of every conference and the whole team — except they cannot hand out roles or change who has ownership-level control. |
 | **Conference Admin** | The day-to-day event manager. Runs registration, payments, the programme, check-in, certificates, sponsors, and reporting for the conferences they're assigned to. Does not handle the academic review side. |
 | **Track Chair** | The academic/scientific lead. Manages the reviewer pool, assigns papers to reviewers, and makes the final accept/reject decisions. Does not handle money or logistics. |
+| **Volunteer** | A helper on the day. Can only open the event and check people in. Limit the role to one event so that it ends with that event. |
 
-Your organization isn't limited to these four labels — an Owner can also create **custom roles** by picking and choosing exactly which capabilities a new role should have (see [Section 6](#6-managing-your-team-members-roles--permissions)).
+Your organization isn't limited to these labels — an Owner can also create **custom roles** by picking and choosing exactly which capabilities a new role should have (see [Section 6](#6-managing-your-team-members-roles--permissions)).
 
 ### Everyone Who Takes Part in Your Event
 
@@ -111,9 +112,9 @@ These people never need to be added to your organization's team. They simply cre
 | Who they are | What they do in the system |
 |---|---|
 | **Author / Submitter** | Anyone who wants to submit a paper, abstract, or proposal to one of your conferences. |
-| **Reviewer** | A subject-matter expert your Track Chair has added to the reviewer pool. Evaluates the papers assigned to them. A person can review for several different organizations at once. |
+| **Reviewer** | A subject-matter expert your team has added to the reviewers of an event. Evaluates the papers assigned to them. Being a reviewer counts for that event only, so the same person can be a delegate at your next one, and review for other organizations too. |
 | **Attendee / Registrant** | Anyone who registers to attend, pays the applicable fee, and later checks in on the day. |
-| **Speaker / Session Chair** | People who present, chair, or co-chair a session — added to the programme by your team, and optionally linked to their own personal account so they can download a speaker certificate. |
+| **Speaker / Session Chair** | People who present, chair, or co-chair a session — added to the programme by your team. With the email address of their own account they see their sessions under "My talks" and keep their speaker profile up to date. |
 | **Check-in Staff** | Anyone on your team given check-in permission — they use a purpose-built scanning screen on event day, usually on a tablet or laptop at the registration desk. |
 | **Exhibitor / Sponsor contact** | Companies and organizations supporting your event. Today, these are tracked as records by your team (booth number, tier, payment status) — they do not log in themselves. |
 
@@ -134,7 +135,7 @@ Operant Event shows a different, purpose-built screen depending on who you are a
 | **Check-in Kiosk** | Registration desk staff | A full-screen scanning station for event-day check-in |
 | **Public Pages** | Anyone, no account needed | Signing in, creating an account, the public event programme, and certificate verification |
 
-A single person can move between several of these without any extra effort — for example, someone who is both a conference organizer *and* a paper reviewer simply switches to whichever list ("My Reviews" or the organizer dashboard) matches what they're doing.
+A single person can move between several of these without any extra effort — for example, someone who is both a conference organizer *and* a paper reviewer finds everything under **My events**: each event is listed with what they do there (ticket, abstracts, reviews, talks, check-in, organizer workspace) and a link to each. Nobody can review or decide on their own paper, whatever other roles they have.
 
 ## 4. Getting Started: Creating Your Account
 
@@ -339,7 +340,7 @@ Once the submission window closes, the Track Chair takes over.
 
 **Step 1 — Build the Reviewer Pool**
 
-Go to your conference, select the relevant track, and open **Reviewers → Add Reviewers**. You can add people by email address. If they already have an account, they're in immediately; if not, they receive an invitation and appear in the pool once they accept. You can add as many reviewers as you need — there is no limit.
+Go to your conference and open **Reviewers → Add reviewer**. Pick somebody who already reviews for another of your events, or enter the email address they sign in with; people without an account must sign up first. Reviewers belong to this event only. To remove somebody who still has papers to review, give those papers to another reviewer first.
 
 **Step 2 — Assign Papers to Reviewers**
 
@@ -457,7 +458,7 @@ From your conference back-office, go to **Programme**.
 4. **Add session items.** Inside each session, add individual presentations. You can:
    - Link an item directly to an **accepted abstract** from your submission system — doing so automatically pulls in the paper title, authors, and abstract text.
    - Add a **free-form item** (for invited talks, keynotes, panels, or anything that didn't go through the submission process) — enter the title, speaker name, and a short description manually.
-5. **Assign speakers.** Link a speaker to their Operant Event account (optional but recommended — it lets them download their Speaker certificate later). If they don't have an account, just type their name; it still appears in the programme.
+5. **Assign speakers.** Enter the speaker's email address (optional but recommended). As soon as they have a confirmed account with that address, they see their sessions and can edit their own profile. Without an email, just type their name; it still appears in the programme. The address is never shown to the public.
 6. **Set a session chair.** Open a session and assign a chair — again, linkable to an account or entered as a free-form name.
 
 ### Publishing the Programme
