@@ -2,7 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
@@ -15,7 +15,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { listTimezones } from '@/lib/conferences/timezones';
+import { listTimezones, localTimezone } from '@/lib/conferences/timezones';
 import type { Conference } from '@/lib/conferences/types';
 
 // Mirrors apps/api/src/conferences/dto/create-conference.dto.ts /
@@ -91,6 +91,14 @@ export function ConferenceForm({
   });
 
   const timezone = watch('timezone');
+
+  // Only the browser knows where the organizer is; the server would render its own zone.
+  const hasTimezone = Boolean(defaultValues?.timezone);
+  useEffect(() => {
+    if (!hasTimezone) {
+      setValue('timezone', localTimezone());
+    }
+  }, [hasTimezone, setValue]);
 
   async function handleFormSubmit(values: ConferenceFormValues) {
     const cleanedValues: ConferenceFormValues = {

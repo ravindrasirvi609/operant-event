@@ -67,6 +67,7 @@ function validConference() {
     id: 'conf-1',
     startDate: new Date('2027-01-01T00:00:00.000Z'),
     endDate: new Date('2027-03-03T00:00:00.000Z'),
+    timezone: 'Asia/Kolkata',
   };
 }
 
@@ -495,6 +496,7 @@ describe('SessionsService.findAllPublished', () => {
       where: { conferenceId: 'conf-1', status: 'PUBLISHED' },
       orderBy: { startTime: 'asc' },
       include: {
+        conference: { select: { timezone: true } },
         track: true,
         speakers: { include: { speaker: true } },
         presentations: {
@@ -562,6 +564,7 @@ describe('SessionsService.findOneForOrganizer', () => {
     expect(findFirst).toHaveBeenCalledWith({
       where: { id: 'session-1', conference: { organizationId: 'org-1' } },
       include: {
+        conference: { select: { timezone: true } },
         track: true,
         speakers: { include: { speaker: true } },
         presentations: {
@@ -633,6 +636,7 @@ describe('SessionsService.findAllForOrganizer', () => {
       where: { conferenceId: 'conf-1' },
       orderBy: { startTime: 'asc' },
       include: {
+        conference: { select: { timezone: true } },
         track: true,
         speakers: { include: { speaker: true } },
         presentations: {

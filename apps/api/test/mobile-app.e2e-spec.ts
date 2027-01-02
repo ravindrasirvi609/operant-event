@@ -27,9 +27,7 @@ describe('Mobile app routes (e2e)', () => {
   const directory = async (search: string) =>
     (
       await platform
-        .call('get', `/events?search=${encodeURIComponent(search)}`, {
-          token: asha.token,
-        })
+        .call('get', `/events?search=${encodeURIComponent(search)}`)
         .expect(200)
     ).body;
   const update = (data: object) =>
@@ -38,8 +36,7 @@ describe('Mobile app routes (e2e)', () => {
       data,
     });
 
-  it('lists events of every organization to anyone signed in', async () => {
-    await platform.call('get', '/events').expect(401);
+  it('lists events of every organization to anyone, without signing in', async () => {
     const body = await directory(`conference ${run}`);
     const ids = body.items.map(({ id }: { id: string }) => id);
     expect(ids).toEqual(
@@ -173,5 +170,64 @@ describe('Mobile app routes (e2e)', () => {
     const response = await download(buyer.token).expect(200);
     expect(response.headers['content-type']).toBe('application/pdf');
     await download(asha.token).expect(404);
+  });
+
+  it('reads and shows session times on the clock of the event', async () => {
+    const as = {
+      token: tenant.admin.token,
+      organizationId: tenant.organizationId,
+    };
+    const { startDate } = await platform.prisma.conference.findUniqueOrThrow({
+      where: { id: tenant.conferenceId },
+    });
+    const day = startDate.toISOString().slice(0, 10);
+    const session = await platform
+      .call('post', `/conferences/${tenant.conferenceId}/sessions`, {
+        ...as,
+        body: {
+          title: 'Morning talks',
+          room: 'Hall A',
+          sessionDate: day,
+          startTime: `${day}T10:00:00`,
+          endTime: `${day}T12:00:00`,
+        },
+      })
+      .expect(201);
+    expect(session.body).toMatchObject({
+      startTime: `${day}T04:30:00.000Z`,
+      endTime: `${day}T06:30:00.000Z`,
+    });
+    const sessionId = session.body.id as string;
+
+    const talk = await platform
+      .call('post', `/sessions/${sessionId}/presentations`, {
+        ...as,
+        body: {
+          title: 'First talk',
+          startTime: `${day}T10:00`,
+          endTime: `${day}T10:30`,
+        },
+      })
+      .expect(201);
+    const moved = await platform
+      .call('patch', `/presentations/${talk.body.id}`, {
+        ...as,
+        body: { startTime: `${day}T11:00`, endTime: `${day}T11:30` },
+      })
+      .expect(200);
+    expect(moved.body.startTime).toBe(`${day}T05:30:00.000Z`);
+
+    await platform
+      .call('post', `/sessions/${sessionId}/publish`, as)
+      .expect(201);
+    const { body: programme } = await platform
+      .call('get', `/conferences/${tenant.conferenceId}/program`)
+      .expect(200);
+    expect(
+      programme.find(({ id }: { id: string }) => id === sessionId),
+    ).toMatchObject({
+      startTime: `${day}T04:30:00.000Z`,
+      conference: { timezone: 'Asia/Kolkata' },
+    });
   });
 });

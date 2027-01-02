@@ -4,23 +4,7 @@
 import Link from 'next/link';
 import { AsyncBoundary } from '@/components/query/async-boundary';
 import { usePublicProgram } from '@/hooks/use-sessions';
-
-function formatTime(value: string) {
-  return new Date(value).toLocaleTimeString([], {
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'Asia/Kolkata',
-  });
-}
-
-function formatDate(value: string) {
-  return new Date(value).toLocaleDateString('en-GB', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'Asia/Kolkata',
-  });
-}
+import { formatEventDay, formatEventTimes } from '@/lib/program/event-time';
 
 function isSpecialSession(sessionType: string | null) {
   const type = (sessionType ?? '').trim().toUpperCase();
@@ -129,15 +113,14 @@ export function PublicProgramView({
                             <span className="font-medium text-slate-800">
                               Date:
                             </span>{' '}
-                            {formatDate(session.sessionDate)}
+                            {formatEventDay(session.startTime, session.conference.timezone)}
                           </span>
 
                           <span>
                             <span className="font-medium text-slate-800">
                               Time:
                             </span>{' '}
-                            {formatTime(session.startTime)} –{' '}
-                            {formatTime(session.endTime)}
+                            {formatEventTimes(session, session.conference.timezone)}
                           </span>
 
                           {session.room && (
@@ -234,8 +217,7 @@ export function PublicProgramView({
                                       </div>
 
                                       <span className="inline-flex w-fit shrink-0 items-center rounded-lg bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">
-                                        {formatTime(presentation.startTime)} –{' '}
-                                        {formatTime(presentation.endTime)}
+                                        {formatEventTimes(presentation, session.conference.timezone)}
                                       </span>
                                     </div>
 
