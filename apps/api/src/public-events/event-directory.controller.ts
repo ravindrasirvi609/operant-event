@@ -1,6 +1,5 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Query } from '@nestjs/common';
 import { IsOptional, IsString, MaxLength } from 'class-validator';
-import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { PageQueryDto } from '../common/pagination/page';
 import { PublicEventsService } from './public-events.service';
 
@@ -12,8 +11,7 @@ export class EventDirectoryQueryDto extends PageQueryDto {
   search?: string;
 }
 
-/** Events of every organization, for anyone who is signed in. */
-@UseGuards(JwtAuthGuard)
+/** Events of every organization. Open to everyone, signed in or not. */
 @Controller('events')
 export class EventDirectoryController {
   constructor(private readonly publicEvents: PublicEventsService) {}
