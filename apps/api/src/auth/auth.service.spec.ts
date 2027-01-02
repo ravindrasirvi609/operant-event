@@ -65,6 +65,7 @@ function fakeMailer(): AuthMailer {
     sendPasswordReset: jest.fn().mockResolvedValue(undefined),
     sendOrganizationInvitation: jest.fn().mockResolvedValue(undefined),
     sendMembershipInvitation: jest.fn().mockResolvedValue(undefined),
+    sendAccountDeletion: jest.fn().mockResolvedValue(undefined),
   };
 }
 

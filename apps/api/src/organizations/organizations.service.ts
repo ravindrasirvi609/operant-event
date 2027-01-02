@@ -9,7 +9,14 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import type { Prisma } from '@operant-event/database';
+import {
+  ACTIVE_EVENT_STATUSES,
+  isPlanExpired,
+  limitsOf,
+  PLAN_FIELDS,
+  type Prisma,
+} from '@operant-event/database';
+import { OWNER_ROLE_NAME } from '../common/permissions/owner-role';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { TokenService } from '../common/tokens/token.service';
 import {
@@ -28,6 +35,8 @@ import type { UpdateOrganizationDto } from './dto/update-organization.dto';
 import type { InviteMemberDto } from './dto/invite-member.dto';
 import type { RoleGrantDto } from './dto/role-grant.dto';
 import type { UpdateMembershipDto } from './dto/update-membership.dto';
+import type { UpdatePlanDto } from './dto/update-plan.dto';
+import { assertRoomForMember } from './plan-room';
 
 const WITH_PERMISSIONS = {
   permissions: { include: { permission: true } },
@@ -45,7 +54,6 @@ interface RoleScope {
   trackId: string | null;
 }
 
-const OWNER_ROLE_NAME = 'Organization Owner';
 const INVITE_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
 
 /** Not answered yet, or cancelled before it was. */
@@ -222,6 +230,64 @@ export class OrganizationsService {
     });
   }
 
+  /** The plan, what it allows and how much of that is used. */
+  async findPlan(organizationId: string) {
+    const organization = await this.prisma.organization.findUnique({
+      where: { id: organizationId },
+      select: PLAN_FIELDS,
+    });
+    if (!organization) {
+      throw new NotFoundException('Organization not found.');
+    }
+    const [activeEvents, members, largest] = await Promise.all([
+      this.prisma.conference.count({
+        where: { organizationId, status: { in: ACTIVE_EVENT_STATUSES } },
+      }),
+      this.prisma.organizationMembership.count({
+        where: { organizationId, status: { in: ['ACTIVE', 'INVITED'] } },
+      }),
+      this.prisma.registration.groupBy({
+        by: ['conferenceId'],
+        where: {
+          conference: {
+            organizationId,
+            status: { in: ACTIVE_EVENT_STATUSES },
+          },
+          status: { notIn: ['CANCELLED', 'REFUNDED'] },
+        },
+        _count: true,
+        orderBy: { _count: { conferenceId: 'desc' } },
+        take: 1,
+      }),
+    ]);
+    return {
+      ...organization,
+      isExpired: isPlanExpired(organization),
+      limits: limitsOf(organization),
+      usage: {
+        activeEvents,
+        members,
+        /** Of the active event with the most registrations. */
+        registrationsPerEvent: largest[0]?._count ?? 0,
+      },
+    };
+  }
+
+  /** Platform Super Admin only, after the organization has paid. */
+  async updatePlan(organizationId: string, dto: UpdatePlanDto) {
+    await this.prisma.organization.update({
+      where: { id: organizationId },
+      data: {
+        plan: dto.plan,
+        planExpiresAt: dto.planExpiresAt ? new Date(dto.planExpiresAt) : null,
+        maxActiveEvents: dto.maxActiveEvents ?? null,
+        maxRegistrationsPerEvent: dto.maxRegistrationsPerEvent ?? null,
+        maxMembers: dto.maxMembers ?? null,
+      },
+    });
+    return this.findPlan(organizationId);
+  }
+
   async update(organizationId: string, dto: UpdateOrganizationDto) {
     if (dto.logoFileId) {
       await this.assertOwnImage(organizationId, dto.logoFileId);
@@ -321,23 +387,29 @@ export class OrganizationsService {
 
     const roles = this.toMembershipRoles(grants);
     // Inviting somebody again sends the email again, with the roles given now.
-    const membership = existing
-      ? await this.prisma.organizationMembership.update({
-          where: { id: existing.id },
-          data: {
-            status: 'INVITED',
-            invitedAt: new Date(),
-            roles: { deleteMany: {}, create: roles },
-          },
-        })
-      : await this.prisma.organizationMembership.create({
-          data: {
-            organizationId,
-            userId: user.id,
-            status: 'INVITED',
-            roles: { create: roles },
-          },
-        });
+    const membership = await this.prisma.$transaction(async (tx) => {
+      // An open invitation has its place already.
+      if (existing?.status !== 'INVITED') {
+        await assertRoomForMember(tx, organizationId);
+      }
+      return existing
+        ? tx.organizationMembership.update({
+            where: { id: existing.id },
+            data: {
+              status: 'INVITED',
+              invitedAt: new Date(),
+              roles: { deleteMany: {}, create: roles },
+            },
+          })
+        : tx.organizationMembership.create({
+            data: {
+              organizationId,
+              userId: user.id,
+              status: 'INVITED',
+              roles: { create: roles },
+            },
+          });
+    });
 
     try {
       await this.sendInvitation(user, membership.id, {
@@ -503,6 +575,9 @@ export class OrganizationsService {
           'Only they can accept the invitation. You can send it again.',
         );
       }
+      if (dto.status === 'ACTIVE' && membership.status === 'DEACTIVATED') {
+        await assertRoomForMember(tx, organizationId);
+      }
       if (dto.status !== undefined) {
         await tx.organizationMembership.update({
           where: { id: membershipId },
@@ -532,6 +607,7 @@ export class OrganizationsService {
           where: {
             organizationId,
             status: 'ACTIVE',
+            user: { deletionRequestedAt: null },
             roles: {
               some: { role: { organizationId: null, name: OWNER_ROLE_NAME } },
             },

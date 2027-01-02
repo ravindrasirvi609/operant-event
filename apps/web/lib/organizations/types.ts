@@ -1,3 +1,5 @@
+import type { PlanSettings } from './plan';
+
 export const ORGANIZATION_STATUSES = ['ACTIVE', 'SUSPENDED', 'ARCHIVED'] as const;
 export type OrganizationStatus = (typeof ORGANIZATION_STATUSES)[number];
 
@@ -21,7 +23,7 @@ export interface MyOrganization extends Organization {
 }
 
 /** Shape returned only by GET /organizations (Super Admin's all-organizations list). */
-export interface OrganizationWithMemberCount extends Organization {
+export interface OrganizationWithMemberCount extends Organization, PlanSettings {
   _count: { memberships: number };
 }
 

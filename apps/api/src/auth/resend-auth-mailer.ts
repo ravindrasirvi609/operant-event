@@ -1,5 +1,6 @@
 
 import { createHash } from 'node:crypto';
+import { formatDeletionDate } from './account-deletion';
 import type {
   AuthMailer,
   AuthMailerRecipient,
@@ -189,6 +190,30 @@ export class ResendAuthMailer implements AuthMailer {
         <p style="font-size:13px;overflow-wrap:anywhere;"><a href="${url}">${url}</a></p>
       `),
       `Hello ${recipient.firstName},\n\n${details.organizationName} invited you to join them on Operant Event as ${details.roleName}.\n\nSign in with your existing account to accept or decline:\n${url}\n\nThe Operant Event Team`,
+    );
+  }
+
+  sendAccountDeletion(
+    recipient: AuthMailerRecipient,
+    deletesAt: Date,
+  ): Promise<void> {
+    const url = `${this.frontendUrl}/login`;
+    const date = formatDeletionDate(deletesAt);
+
+    return this.dispatch(
+      recipient,
+      'account-deletion',
+      `${recipient.email}/${deletesAt.toISOString()}`,
+      'Your account will be deleted | Operant Event',
+      emailLayout(`
+        <h1 style="font-size:24px;margin:0 0 20px;">Your account will be deleted on ${date}</h1>
+        <p style="font-size:15px;line-height:1.7;">Hello ${escapeHtml(recipient.firstName)},</p>
+        <p style="font-size:15px;line-height:1.7;">Your Operant Event account is closed, and you are logged out everywhere. On ${date} we remove your name and email address from it.</p>
+        <p style="font-size:15px;line-height:1.7;">Changed your mind, or was this not you? Log in before then and choose to keep the account.</p>
+        ${this.button(url, 'Keep my account')}
+        <p style="font-size:13px;overflow-wrap:anywhere;"><a href="${url}">${url}</a></p>
+      `),
+      `Hello ${recipient.firstName},\n\nYour Operant Event account is closed, and you are logged out everywhere. On ${date} we remove your name and email address from it.\n\nChanged your mind, or was this not you? Log in before then and choose to keep the account:\n${url}`,
     );
   }
 

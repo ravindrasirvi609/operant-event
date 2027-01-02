@@ -278,4 +278,10 @@ export class FilesService {
 
     return { file, buffer };
   }
+
+  /** Deletes a file with its contents. The record goes last, so a failure can be tried again. */
+  async delete(file: { id: string; storageKey: string }): Promise<void> {
+    await this.storage.delete(file.storageKey);
+    await this.prisma.file.deleteMany({ where: { id: file.id } });
+  }
 }

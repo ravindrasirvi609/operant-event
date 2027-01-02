@@ -15,6 +15,7 @@ import { findUserByEmail } from '../common/utils/find-user-by-email.util';
 import { normalizeEmail } from '../common/utils/same-email.util';
 import { linkSpeakerProfiles } from '../speakers/link-speaker-profiles';
 
+import { deletesAt, formatDeletionDate } from './account-deletion';
 import { AUTH_MAILER, type AuthMailer } from './auth-mailer.interface';
 
 import type { RegisterDto } from './dto/register.dto';
@@ -125,6 +126,22 @@ export class AuthService {
       throw new ForbiddenException('This account is not active.');
     }
 
+    if (user.deletionRequestedAt) {
+      if (!dto.keepAccount) {
+        throw new ForbiddenException({
+          error: 'ACCOUNT_DELETION_PENDING',
+          message: `This account will be deleted on ${formatDeletionDate(deletesAt(user.deletionRequestedAt))}. You can keep it until then: log in on the website and choose “Keep my account”.`,
+        });
+      }
+      const { count } = await this.prisma.user.updateMany({
+        where: { id: user.id, deletedAt: null },
+        data: { deletionRequestedAt: null },
+      });
+      if (count === 0) {
+        throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
+      }
+    }
+
     await this.prisma.user.update({
       where: { id: user.id },
       data: { lastLoginAt: new Date() },
@@ -174,7 +191,7 @@ export class AuthService {
       },
     });
 
-    if (!user || this.isBlocked(user)) {
+    if (!user || this.isBlocked(user) || user.deletionRequestedAt) {
       throw new UnauthorizedException(
         'Refresh token is invalid or has expired.',
       );

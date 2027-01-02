@@ -7,51 +7,62 @@ datasource db {
 }
 
 model Organization {
-  id             String                   @id @default(cuid())
-  name           String
-  slug           String                   @unique
-  status         OrganizationStatus       @default(ACTIVE)
-  contactEmail   String?
-  contactPhone   String?
-  website        String?
-  logoFileId     String?
+  id                       String                   @id @default(cuid())
+  name                     String
+  slug                     String                   @unique
+  status                   OrganizationStatus       @default(ACTIVE)
+  contactEmail             String?
+  contactPhone             String?
+  website                  String?
+  logoFileId               String?
   /// "#rrggbb", used on the public pages.
-  brandColor     String?
-  createdAt      DateTime                 @default(now())
-  updatedAt      DateTime                 @updatedAt
-  auditLogs      AuditLog[]
-  authors        Author[]
-  invoices                Invoice[]
-  conferences    Conference[]
-  emailTemplates EmailTemplate[]
-  exportJobs     ExportJob[]
-  files          File[]
-  importJobs     ImportJob[]
-  notifications  Notification[]
-  memberships    OrganizationMembership[]
-  reviewers      Reviewer[]
-  roles          Role[]
+  brandColor               String?
+  plan                     OrganizationPlan         @default(FREE)
+  /// The last day of the plan, as midnight UTC. After it, the limits of FREE count. Null: no end.
+  planExpiresAt            DateTime?
+  /// Agreed with this organization instead of the plan's own limits. Null: the plan's.
+  maxActiveEvents          Int?
+  maxRegistrationsPerEvent Int?
+  maxMembers               Int?
+  createdAt                DateTime                 @default(now())
+  updatedAt                DateTime                 @updatedAt
+  auditLogs                AuditLog[]
+  authors                  Author[]
+  invoices                 Invoice[]
+  conferences              Conference[]
+  emailTemplates           EmailTemplate[]
+  exportJobs               ExportJob[]
+  files                    File[]
+  importJobs               ImportJob[]
+  notifications            Notification[]
+  memberships              OrganizationMembership[]
+  reviewers                Reviewer[]
+  roles                    Role[]
 
   @@map("organizations")
 }
 
 model User {
-  id                 String                   @id @default(cuid())
-  email              String                   @unique
-  passwordHash       String
-  firstName          String
-  lastName           String
-  status             UserStatus               @default(INVITED)
-  emailVerifiedAt    DateTime?
-  lastLoginAt        DateTime?
-  createdAt          DateTime                 @default(now())
-  updatedAt          DateTime                 @updatedAt
-  isSuperAdmin       Boolean                  @default(false)
-  emailVerifications EmailVerificationToken[]
-  memberships        OrganizationMembership[]
-  passwordResets     PasswordResetToken[]
-  registrations      Registration[]
-  sessions           Session[]
+  id                  String                   @id @default(cuid())
+  email               String                   @unique
+  passwordHash        String
+  firstName           String
+  lastName            String
+  status              UserStatus               @default(INVITED)
+  emailVerifiedAt     DateTime?
+  lastLoginAt         DateTime?
+  createdAt           DateTime                 @default(now())
+  updatedAt           DateTime                 @updatedAt
+  isSuperAdmin        Boolean                  @default(false)
+  /// Asked to delete the account. Signing in and keeping it clears this; 30 days later it is deleted.
+  deletionRequestedAt DateTime?
+  /// The name, address and password are gone. The row stays for the records that point to it.
+  deletedAt           DateTime?
+  emailVerifications  EmailVerificationToken[]
+  memberships         OrganizationMembership[]
+  passwordResets      PasswordResetToken[]
+  registrations       Registration[]
+  sessions            Session[]
   conferenceFeedbacks ConferenceFeedback[]
 
   @@map("users")
@@ -228,46 +239,46 @@ model Conference {
 }
 
 model ConferenceSetting {
-  id                             String      @id @default(cuid())
-  conferenceId                   String      @unique
-  abstractEnabled                Boolean     @default(false)
-  abstractStartDate              DateTime?
-  abstractEndDate                DateTime?
-  reviewEnabled                  Boolean     @default(false)
-  reviewMode                     ReviewMode  @default(SINGLE_BLIND)
-  registrationEnabled            Boolean     @default(false)
-  registrationStartDate          DateTime?
-  registrationEndDate            DateTime?
-  paymentEnabled                 Boolean     @default(false)
-  paymentMode                    PaymentMode @default(MANUAL)
-  manualPaymentInstructions      String?
-  certificateEnabled             Boolean     @default(false)
-  checkinEnabled                 Boolean     @default(false)
-  preventSpeakerOverlap          Boolean     @default(false)
-  certificateAttendanceThreshold Int         @default(1)
-  certificateReviewThreshold     Int         @default(1)
-  certificateShowFullName        Boolean     @default(true)
-  certificateTemplateFileId          String?   @map("certificatetemplatefileid")
-  certificateTemplateMimeType        String?   @map("certificatetemplatemimetype")
-  certificateTemplateFieldPositions  Json?     @map("certificatetemplatefieldpositions")
-  certificateTemplateUpdatedAt       DateTime? @map("certificatetemplateupdatedat")
-  createdAt                      DateTime    @default(now())
-  updatedAt                      DateTime    @updatedAt
-  conference                     Conference  @relation(fields: [conferenceId], references: [id])
+  id                                String      @id @default(cuid())
+  conferenceId                      String      @unique
+  abstractEnabled                   Boolean     @default(false)
+  abstractStartDate                 DateTime?
+  abstractEndDate                   DateTime?
+  reviewEnabled                     Boolean     @default(false)
+  reviewMode                        ReviewMode  @default(SINGLE_BLIND)
+  registrationEnabled               Boolean     @default(false)
+  registrationStartDate             DateTime?
+  registrationEndDate               DateTime?
+  paymentEnabled                    Boolean     @default(false)
+  paymentMode                       PaymentMode @default(MANUAL)
+  manualPaymentInstructions         String?
+  certificateEnabled                Boolean     @default(false)
+  checkinEnabled                    Boolean     @default(false)
+  preventSpeakerOverlap             Boolean     @default(false)
+  certificateAttendanceThreshold    Int         @default(1)
+  certificateReviewThreshold        Int         @default(1)
+  certificateShowFullName           Boolean     @default(true)
+  certificateTemplateFileId         String?     @map("certificatetemplatefileid")
+  certificateTemplateMimeType       String?     @map("certificatetemplatemimetype")
+  certificateTemplateFieldPositions Json?       @map("certificatetemplatefieldpositions")
+  certificateTemplateUpdatedAt      DateTime?   @map("certificatetemplateupdatedat")
+  createdAt                         DateTime    @default(now())
+  updatedAt                         DateTime    @updatedAt
+  conference                        Conference  @relation(fields: [conferenceId], references: [id])
 
   @@map("conference_settings")
 }
 
 model ConferenceTrack {
-  id           String           @id @default(cuid())
+  id           String                @id @default(cuid())
   conferenceId String
   name         String
   code         String?
   description  String?
-  sortOrder    Int              @default(0)
-  status       String           @default("ACTIVE")
+  sortOrder    Int                   @default(0)
+  status       String                @default("ACTIVE")
   abstracts    Abstract[]
-  conference   Conference       @relation(fields: [conferenceId], references: [id])
+  conference   Conference            @relation(fields: [conferenceId], references: [id])
   sessions     ProgramSession[]
   roleScopes   MembershipRoleScope[]
 
@@ -377,20 +388,20 @@ model AbstractVersion {
 /// One row per abstract (or per imported directory entry). Never shared
 /// between organizations, and never matched by email when submitting.
 model Author {
-  id          String           @id @default(cuid())
+  id             String           @id @default(cuid())
   organizationId String?
-  firstName   String
-  lastName    String
-  email       String?
-  mobile      String?
-  designation String?
-  institution String?
-  department  String?
-  city        String?
-  country     String?
-  createdAt   DateTime         @default(now())
-  abstracts   AbstractAuthor[]
-  organization Organization?   @relation(fields: [organizationId], references: [id])
+  firstName      String
+  lastName       String
+  email          String?
+  mobile         String?
+  designation    String?
+  institution    String?
+  department     String?
+  city           String?
+  country        String?
+  createdAt      DateTime         @default(now())
+  abstracts      AbstractAuthor[]
+  organization   Organization?    @relation(fields: [organizationId], references: [id])
 
   @@index([organizationId, email])
   @@map("authors")
@@ -412,15 +423,15 @@ model AbstractAuthor {
 }
 
 model Reviewer {
-  id             String             @id @default(cuid())
+  id             String               @id @default(cuid())
   organizationId String
   userId         String
-  status         String             @default("ACTIVE")
-  createdAt      DateTime           @default(now())
+  status         String               @default("ACTIVE")
+  createdAt      DateTime             @default(now())
   assignments    ReviewAssignment[]
   conferences    ReviewerConference[]
   profile        ReviewerProfile?
-  organization   Organization       @relation(fields: [organizationId], references: [id])
+  organization   Organization         @relation(fields: [organizationId], references: [id])
 
   @@unique([organizationId, userId])
   @@map("reviewers")
@@ -640,17 +651,17 @@ model WebhookEvent {
 }
 
 model Invoice {
-  id             String   @id @default(cuid())
+  id             String       @id @default(cuid())
   organizationId String
   invoiceNumber  String
-  orderId        String   @unique
-  subtotal       Decimal  @db.Decimal(10, 2)
-  discount       Decimal  @db.Decimal(10, 2)
-  tax            Decimal  @db.Decimal(10, 2)
-  total          Decimal  @db.Decimal(10, 2)
+  orderId        String       @unique
+  subtotal       Decimal      @db.Decimal(10, 2)
+  discount       Decimal      @db.Decimal(10, 2)
+  tax            Decimal      @db.Decimal(10, 2)
+  total          Decimal      @db.Decimal(10, 2)
   documentFileId String?
-  issuedAt       DateTime @default(now())
-  order          Order    @relation(fields: [orderId], references: [id])
+  issuedAt       DateTime     @default(now())
+  order          Order        @relation(fields: [orderId], references: [id])
   organization   Organization @relation(fields: [organizationId], references: [id])
 
   @@unique([organizationId, invoiceNumber])
@@ -917,16 +928,15 @@ model ImportJob {
   @@map("import_jobs")
 }
 
-
 model ConferenceFeedback {
-  id             String   @id @default(cuid())
-  conferenceId   String
-  userId         String
-  rating         Int
-  contentRating  String
-  comments       String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id            String   @id @default(cuid())
+  conferenceId  String
+  userId        String
+  rating        Int
+  contentRating String
+  comments      String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   conference Conference @relation(fields: [conferenceId], references: [id], onDelete: Cascade)
   user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -936,6 +946,12 @@ model ConferenceFeedback {
   @@map("conference_feedback")
 }
 
+/// What each plan allows is in packages/database/src/plan-limits.ts.
+enum OrganizationPlan {
+  FREE
+  STARTER
+  PRO
+}
 
 enum OrganizationStatus {
   ACTIVE
@@ -1067,5 +1083,3 @@ enum CertificateStatus {
   ISSUED
   REVOKED
 }
-
-

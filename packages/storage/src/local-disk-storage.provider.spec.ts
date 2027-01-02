@@ -44,4 +44,14 @@ describe('LocalDiskStorageProvider', () => {
 
     expect(content.toString()).toBe('a,b\n1,2');
   });
+
+  it('deletes a file, and does not mind one that is gone', async () => {
+    const provider = new LocalDiskStorageProvider(baseDir);
+    await provider.upload({ key: 'org-1/data.csv', buffer: Buffer.from('a'), mimeType: 'text/csv' });
+
+    await provider.delete('org-1/data.csv');
+    await provider.delete('org-1/data.csv');
+
+    await expect(provider.download('org-1/data.csv')).rejects.toThrow();
+  });
 });

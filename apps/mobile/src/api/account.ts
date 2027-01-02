@@ -42,6 +42,13 @@ export function useRevokeSession() {
   });
 }
 
+/** Closes the account. It is deleted at `deletesAt`, unless they log in and keep it. */
+export const useDeleteAccount = () =>
+  useMutation({
+    mutationFn: (password: string) =>
+      api.post<{ deletesAt: string }>('auth/account-deletion', { body: { password } }),
+  });
+
 export const requestPasswordReset = (email: string) =>
   api.post('auth/password-reset/request', { body: { email } });
 

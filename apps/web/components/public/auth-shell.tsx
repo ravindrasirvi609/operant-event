@@ -53,6 +53,14 @@ export function AuthShell({ title, description, hue, seed, busy, slogan, panel, 
           </div>
           {children}
         </main>
+        <nav aria-label="About this website" className="flex gap-6 text-sm text-muted-foreground">
+          <Link href="/privacy" className="py-2 underline-offset-4 hover:underline">
+            Privacy
+          </Link>
+          <Link href="/terms" className="py-2 underline-offset-4 hover:underline">
+            Terms
+          </Link>
+        </nav>
       </div>
     </div>
   );

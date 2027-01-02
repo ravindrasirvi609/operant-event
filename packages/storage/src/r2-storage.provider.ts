@@ -1,4 +1,4 @@
-import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type { StorageProvider, UploadInput, UploadResult } from './storage-provider.interface';
 
@@ -61,5 +61,9 @@ export class R2StorageProvider implements StorageProvider {
       throw new Error(`R2 returned no content for ${storageKey}.`);
     }
     return Buffer.from(await Body.transformToByteArray());
+  }
+
+  async delete(storageKey: string): Promise<void> {
+    await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: storageKey }));
   }
 }

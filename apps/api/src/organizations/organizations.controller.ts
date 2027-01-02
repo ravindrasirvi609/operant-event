@@ -16,6 +16,7 @@ import { UpdateOrganizationDto } from './dto/update-organization.dto';
 import { UpdateOrganizationStatusDto } from './dto/update-organization-status.dto';
 import { InviteMemberDto } from './dto/invite-member.dto';
 import { UpdateMembershipDto } from './dto/update-membership.dto';
+import { UpdatePlanDto } from './dto/update-plan.dto';
 
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../common/guards/permissions.guard';
@@ -102,6 +103,26 @@ export class OrganizationsController {
     @Body() dto: UpdateOrganizationStatusDto,
   ) {
     return this.organizationsService.updateStatus(id, dto.status);
+  }
+
+  /** The plan with its limits and use, for those who run the organization. */
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @AllowSuperAdmin()
+  @RequirePermissions(PERMISSIONS.ORGANIZATION_UPDATE)
+  @Get(':id/plan')
+  findPlan(
+    @Param('id') id: string,
+    @CurrentOrganizationId() organizationId: string,
+  ) {
+    assertMatchingOrganizationId(id, organizationId);
+    return this.organizationsService.findPlan(organizationId);
+  }
+
+  /** Organizations pay outside the app, so only a platform Super Admin sets their plan. */
+  @UseGuards(JwtAuthGuard, SuperAdminGuard)
+  @Patch(':id/plan')
+  updatePlan(@Param('id') id: string, @Body() dto: UpdatePlanDto) {
+    return this.organizationsService.updatePlan(id, dto);
   }
 
   /**

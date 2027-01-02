@@ -13,6 +13,12 @@ function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
     findFirst: jest.fn(),
   };
   const base = {
+    // No limits; test/plans.e2e-spec.ts is about those.
+    conference: {
+      findUniqueOrThrow: jest.fn().mockResolvedValue({
+        organization: { plan: 'PRO', planExpiresAt: null },
+      }),
+    },
     registrationCategory: { findFirst: jest.fn() },
     registration,
     numberSequence: { upsert: jest.fn().mockResolvedValue({ lastValue: 1 }) },

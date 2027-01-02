@@ -8,6 +8,7 @@ import {
   hasFreeSeat,
   newRegistrationState,
   nextBusinessNumber,
+  planHasRoomForRegistration,
   type Prisma,
 } from '@operant-event/database';
 import { registrationClosedReason } from '../public-events/public-conference';
@@ -82,6 +83,7 @@ export class RegistrationsService {
 
     return this.prisma.$transaction(
       async (tx) => {
+        const withinPlan = await planHasRoomForRegistration(tx, conferenceId);
         const free = await hasFreeSeat(tx, registrationType.id);
 
         // Recheck now that the lock is held: a double click sends two
@@ -99,6 +101,11 @@ export class RegistrationsService {
         if (!free) {
           throw new ConflictException(
             'This registration category is at capacity.',
+          );
+        }
+        if (!withinPlan) {
+          throw new ConflictException(
+            'This event cannot take more registrations right now. Please contact the organizer.',
           );
         }
 

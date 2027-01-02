@@ -23,6 +23,12 @@ class FakeR2 {
         response.end();
         return;
       }
+      if (request.method === 'DELETE') {
+        this.objects.delete(key);
+        response.statusCode = 204;
+        response.end();
+        return;
+      }
       const object = this.objects.get(key);
       response.statusCode = object ? 200 : 404;
       response.end(object?.body ?? '<Error><Code>NoSuchKey</Code></Error>');
@@ -66,6 +72,13 @@ describe('R2StorageProvider', () => {
     expect(stored).toEqual({ body: buffer, type: 'image/png' });
     expect(r2.authorizations.at(-1)).toContain('key-id/');
     expect(await provider.download(result.storageKey)).toEqual(buffer);
+  });
+
+  it('deletes a file, and does not mind one that is gone', async () => {
+    await provider.upload({ key: 'org-1/old.pdf', buffer: Buffer.from('a'), mimeType: 'application/pdf' });
+    await provider.delete('org-1/old.pdf');
+    await provider.delete('org-1/old.pdf');
+    await expect(provider.download('org-1/old.pdf')).rejects.toThrow();
   });
 
   it('fails for a file that is not there', async () => {

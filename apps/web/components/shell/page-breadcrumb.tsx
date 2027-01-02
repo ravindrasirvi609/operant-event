@@ -21,6 +21,7 @@ const PAGE_NAMES: Record<string, string> = {
   '/organizations/new': 'New organization',
   '/notifications': 'Notifications',
   '/invitations': 'Invitations',
+  '/account': 'Account',
   '/account/sessions': 'Active sessions',
 };
 

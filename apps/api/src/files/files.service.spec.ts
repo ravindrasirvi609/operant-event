@@ -27,6 +27,7 @@ function fakeStorage(
       .fn()
       .mockResolvedValue('file:///tmp/uploads/org-1/abc-photo.png'),
     download: jest.fn().mockResolvedValue(Buffer.from('')),
+    delete: jest.fn().mockResolvedValue(undefined),
     ...overrides,
   };
 }

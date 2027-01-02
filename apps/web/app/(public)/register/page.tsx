@@ -90,6 +90,17 @@ export default function RegisterPage() {
         <SubmitButton busy={isSubmitting} busyLabel="Creating account…">
           Create account
         </SubmitButton>
+        <p className="text-sm text-muted-foreground">
+          By creating an account you agree to the{' '}
+          <Link href="/terms" className="underline underline-offset-4">
+            terms
+          </Link>
+          . What we do with your data is on the{' '}
+          <Link href="/privacy" className="underline underline-offset-4">
+            privacy page
+          </Link>
+          .
+        </p>
       </form>
       <p className="text-muted-foreground">
         Already have an account?{' '}

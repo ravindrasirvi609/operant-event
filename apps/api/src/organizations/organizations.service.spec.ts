@@ -18,7 +18,12 @@ function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
   // having a different shape to the model sub-records.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const base: any = {
+    $queryRaw: jest.fn(),
     organization: {
+      // No limits; test/plans.e2e-spec.ts is about those.
+      findUniqueOrThrow: jest
+        .fn()
+        .mockResolvedValue({ plan: 'PRO', planExpiresAt: null }),
       findUnique: jest.fn(),
       findFirst: jest.fn(),
       findMany: jest.fn(),
@@ -78,6 +83,7 @@ function fakeMailer(): AuthMailer {
     sendEmailVerification: jest.fn().mockResolvedValue(undefined),
     sendPasswordReset: jest.fn().mockResolvedValue(undefined),
     sendOrganizationInvitation: jest.fn().mockResolvedValue(undefined),
+    sendAccountDeletion: jest.fn(),
     sendMembershipInvitation: jest.fn().mockResolvedValue(undefined),
   };
 }
@@ -385,7 +391,11 @@ describe('OrganizationsService.inviteMember', () => {
         findUnique: jest.fn().mockResolvedValue(null),
       },
       organization: {
-        findUniqueOrThrow: jest.fn().mockResolvedValue({ name: 'APTICON' }),
+        findUniqueOrThrow: jest.fn().mockResolvedValue({
+          name: 'APTICON',
+          plan: 'PRO',
+          planExpiresAt: null,
+        }),
       },
     });
 
@@ -441,7 +451,11 @@ describe('OrganizationsService.inviteMember', () => {
         create: tokenCreate,
       },
       organization: {
-        findUniqueOrThrow: jest.fn().mockResolvedValue({ name: 'APTICON' }),
+        findUniqueOrThrow: jest.fn().mockResolvedValue({
+          name: 'APTICON',
+          plan: 'PRO',
+          planExpiresAt: null,
+        }),
       },
     });
 

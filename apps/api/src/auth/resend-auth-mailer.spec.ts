@@ -118,3 +118,29 @@ describe('ResendAuthMailer.sendPasswordReset', () => {
     ).rejects.toThrow('rate limited');
   });
 });
+
+describe('ResendAuthMailer.sendAccountDeletion', () => {
+  it('says when the account goes and how to keep it', async () => {
+    const send = jest
+      .fn()
+      .mockResolvedValue({ data: { id: 'email-1' }, error: null });
+    const mailer = new ResendAuthMailer(
+      send,
+      'noreply@example.com',
+      'https://app.example.com',
+    );
+
+    await mailer.sendAccountDeletion(
+      { email: 'jane@example.com', firstName: '<b>Jane</b>' },
+      new Date('2027-02-01T20:00:00Z'),
+    );
+
+    const payload = send.mock.calls[0][0];
+    expect(payload.to).toEqual(['jane@example.com']);
+    for (const content of [payload.html, payload.text]) {
+      expect(content).toContain('1 February 2027');
+      expect(content).toContain('https://app.example.com/login');
+    }
+    expect(payload.html).not.toContain('<b>Jane</b>');
+  });
+});

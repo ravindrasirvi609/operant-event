@@ -7,6 +7,8 @@ import {
 
 import type { Prisma, ConferenceStatus } from '@operant-event/database';
 
+import { assertRoomForEvent } from '../organizations/plan-room';
+
 import { PrismaService } from '../common/prisma/prisma.service';
 
 import { slugOr } from '../common/utils/slugify';
@@ -335,14 +337,12 @@ export class ConferencesService {
       });
     }
 
-    return this.prisma.conference.update({
-      where: {
-        id: conferenceId,
-      },
-
-      data: {
-        status: 'OPEN',
-      },
+    return this.prisma.$transaction(async (tx) => {
+      await assertRoomForEvent(tx, organizationId, conferenceId);
+      return tx.conference.update({
+        where: { id: conferenceId },
+        data: { status: 'OPEN' },
+      });
     });
   }
 }
