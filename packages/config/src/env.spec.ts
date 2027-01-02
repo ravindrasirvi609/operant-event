@@ -13,6 +13,10 @@ const prodBase = {
   NODE_ENV: 'production' as const,
   JWT_ACCESS_SECRET: 'prod-access-secret-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
   JWT_REFRESH_SECRET: 'prod-refresh-secret-yyyyyyyyyyyyyyyyyyyyyyyyyyyy',
+  RESEND_API_KEY: 'test-key',
+  EMAIL_FROM_ADDRESS: 'noreply@example.com',
+  FRONTEND_URL: 'https://events.example.com',
+  UPLOADS_DIR: '/var/uploads',
 };
 
 describe('loadEnv', () => {
@@ -221,5 +225,28 @@ describe('Cloudflare R2 settings', () => {
     expect(() =>
       loadEnv({ ...validBase, ...r2, CLOUDFLARE_R2_SECRET_ACCESS_KEY: ' ' }),
     ).toThrow(/CLOUDFLARE_R2_SECRET_ACCESS_KEY: .*R2/);
+  });
+
+  it.each([
+    ['RESEND_API_KEY', undefined],
+    ['EMAIL_FROM_ADDRESS', undefined],
+    ['FRONTEND_URL', undefined],
+    ['FRONTEND_URL', 'http://localhost:3000'],
+    ['UPLOADS_DIR', './uploads'],
+  ])('refuses to start in production with %s=%s', (key, value) => {
+    expect(() => loadEnv({ ...prodBase, [key]: value })).toThrow(key);
+    expect(() => loadEnv({ ...validBase, [key]: value })).not.toThrow();
+  });
+
+  it('needs no folder in production when files go to Cloudflare R2', () => {
+    const r2 = {
+      CLOUDFLARE_ACCOUNT_ID: 'account',
+      CLOUDFLARE_R2_ACCESS_KEY_ID: 'key',
+      CLOUDFLARE_R2_SECRET_ACCESS_KEY: 'secret',
+      CLOUDFLARE_R2_BUCKET_NAME: 'bucket',
+    };
+    expect(() =>
+      loadEnv({ ...prodBase, UPLOADS_DIR: undefined, ...r2 }),
+    ).not.toThrow();
   });
 });

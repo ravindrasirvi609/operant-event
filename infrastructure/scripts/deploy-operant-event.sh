@@ -14,8 +14,85 @@
 #     See: infrastructure/aws/ssm-policy.json and docs/runbooks/secrets-management.md
 #   - PM2 installed globally: npm install -g pm2
 #   - Logs directory exists: mkdir -p /home/ubuntu/logs
+#
+# Usage: deploy-operant-event.sh [commit]   (default: the tip of main)
+#   FORCE=1 also deploys a commit that is older than the running one.
 
 set -euo pipefail
+
+SSM_PATH="/operant-event/prod"
+# The last commit that passed the health checks: where a rollback goes.
+HEALTHY_SHA_FILE="$HOME/.operant-event-healthy-sha"
+SECRETS_TMP=""
+trap 'rm -f "$SECRETS_TMP"' EXIT
+
+# All production secrets live at /operant-event/prod/<VAR_NAME> in SSM. They
+# are exported into this shell and inherited by the PM2 processes via
+# --update-env. No .env file on disk is needed or sourced.
+#
+# Troubleshooting: run `aws ssm get-parameters-by-path --path /operant-event/prod/
+#   --with-decryption` manually to verify the instance role has access.
+load_secrets() {
+  echo "Fetching production secrets from AWS SSM..."
+  SECRETS_TMP=$(mktemp)
+  chmod 600 "$SECRETS_TMP"
+  # jq @sh applies POSIX shell single-quote escaping so values with special
+  # characters (URLs, passwords) are exported safely.
+  aws ssm get-parameters-by-path \
+    --path "${SSM_PATH}/" \
+    --with-decryption \
+    --recursive \
+    --query "Parameters[*].{Name:Name,Value:Value}" \
+    --output json \
+  | jq -r --arg prefix "${SSM_PATH}/" \
+    '.[] | @sh "export \(.Name | ltrimstr($prefix))=\(.Value)"' \
+  > "$SECRETS_TMP"
+  # shellcheck source=/dev/null
+  source "$SECRETS_TMP"
+  rm -f "$SECRETS_TMP"
+  if [ -z "${DATABASE_URL:-}" ]; then
+    echo "ERROR: no DATABASE_URL found under ${SSM_PATH}/ in SSM." >&2
+    exit 1
+  fi
+}
+
+install_and_build() {
+  echo "Installing dependencies..."
+  pnpm install --frozen-lockfile
+  echo "Building..."
+  pnpm --filter @operant-event/config build
+  pnpm --filter @operant-event/database build
+  pnpm --filter @operant-event/storage build
+  pnpm --filter api build
+  pnpm --filter worker build
+  # NEXT_PUBLIC_* and other build-time variables come from SSM as well.
+  pnpm --filter web build
+}
+
+# startOrReload starts processes that don't exist yet (safe on a fresh host)
+# and reloads the running ones with this shell's variables (--update-env).
+restart_services() {
+  echo "Restarting services..."
+  mkdir -p /home/ubuntu/logs
+  pm2 startOrReload ecosystem.config.cjs --env production --update-env
+  pm2 save
+}
+
+# Up to a minute for the API and the website to answer. The ports are the ones
+# in ecosystem.config.cjs.
+is_healthy() {
+  local attempt
+  for attempt in $(seq 1 12); do
+    if curl --silent --fail --max-time 3 http://localhost:3001/api/v1/health > /dev/null 2>&1 \
+      && curl --silent --fail --max-time 3 http://localhost:3000/login > /dev/null 2>&1; then
+      echo "✓ API and website answer (attempt ${attempt}/12)"
+      return 0
+    fi
+    echo "  Not ready yet (attempt ${attempt}/12), retrying in 5s..."
+    sleep 5
+  done
+  return 1
+}
 
 # ── Repository ──────────────────────────────────────────────────────────────
 # Pull the latest code FIRST. .nvmrc, like everything else the rest of this
@@ -31,12 +108,20 @@ cd /home/ubuntu/operant-event
 echo "Pulling latest code..."
 git fetch origin main
 
-# Capture the current commit so we can roll back if health checks fail.
-PREV_SHA=$(git rev-parse HEAD)
-echo "Current SHA (rollback target): $PREV_SHA"
+# An earlier deploy may have failed halfway, so what is checked out is not
+# necessarily what worked last.
+PREV_SHA=$(cat "$HEALTHY_SHA_FILE" 2>/dev/null || git rev-parse HEAD)
+NEW_SHA=$(git rev-parse --verify "${1:-origin/main}^{commit}")
+echo "Rollback target: $PREV_SHA"
 
-git reset --hard origin/main
-NEW_SHA=$(git rev-parse HEAD)
+# CI runs can finish out of order.
+if [ "$NEW_SHA" != "$PREV_SHA" ] && [ "${FORCE:-}" != "1" ] \
+  && git merge-base --is-ancestor "$NEW_SHA" "$PREV_SHA"; then
+  echo "$NEW_SHA is older than the running $PREV_SHA. Nothing to deploy."
+  exit 0
+fi
+
+git reset --hard "$NEW_SHA"
 echo "Deploying SHA: $NEW_SHA"
 
 # ── Node version ────────────────────────────────────────────────────────────
@@ -75,128 +160,42 @@ fi
 corepack enable
 corepack prepare pnpm@11.23.0 --activate
 
-echo "Installing dependencies..."
-pnpm install --frozen-lockfile
+# ── Build, then migrate ──────────────────────────────────────────────────────
+# Everything that can fail without touching the database or the running
+# processes comes first.
+load_secrets
+install_and_build
 
-# ── Secrets (AWS SSM Parameter Store) ───────────────────────────────────────
-# All production secrets live at /operant-event/prod/<VAR_NAME> in SSM.
-# They are fetched here, exported into this shell, and inherited by PM2
-# processes via --update-env.  No .env file on disk is needed or sourced.
-#
-# Troubleshooting: run `aws ssm get-parameters-by-path --path /operant-event/prod/
-#   --with-decryption` manually to verify the instance role has access.
-echo "Fetching production secrets from AWS SSM..."
-SSM_PATH="/operant-event/prod"
-SECRETS_TMP=$(mktemp)
-chmod 600 "$SECRETS_TMP"
-# Ensure the temp file is removed even if the script exits early.
-trap 'rm -f "$SECRETS_TMP"' EXIT
+echo "Checking the production settings..."
+NODE_ENV=production node -e "require('./packages/config').loadEnv()"
 
-# jq @sh applies POSIX shell single-quote escaping so values with special
-# characters (URLs, passwords) are exported safely.
-aws ssm get-parameters-by-path \
-  --path "${SSM_PATH}/" \
-  --with-decryption \
-  --recursive \
-  --query "Parameters[*].{Name:Name,Value:Value}" \
-  --output json \
-| jq -r --arg prefix "${SSM_PATH}/" \
-  '.[] | @sh "export \(.[0] | ltrimstr($prefix))=\(.[1])"' \
-> "$SECRETS_TMP"
-
-# shellcheck source=/dev/null
-set -a
-source "$SECRETS_TMP"
-set +a
-rm -f "$SECRETS_TMP"
-
-# ── Database migrations ──────────────────────────────────────────────────────
-# DATABASE_URL is now available from SSM (exported above).
 echo "Running database migrations..."
 pnpm --filter api exec prisma migrate deploy
 
-# ── Build ────────────────────────────────────────────────────────────────────
-echo "Building shared packages..."
-pnpm --filter @operant-event/config build
-pnpm --filter @operant-event/database build
-pnpm --filter @operant-event/storage build
+# Permissions and built-in roles belong to the code, so they follow it.
+echo "Updating permissions and built-in roles..."
+pnpm --filter api run db:seed
 
-echo "Building API and worker..."
-pnpm --filter api build
-pnpm --filter worker build
+# ── Services, health check, rollback ─────────────────────────────────────────
+restart_services
 
-echo "Building web..."
-# NEXT_PUBLIC_* and other build-time env vars are also available from SSM
-# (already exported into this shell above).
-pnpm --filter web build
-
-# ── Services ─────────────────────────────────────────────────────────────────
-# startOrReload: starts new processes if they don't exist yet (safe on a
-# fresh host) and does a graceful reload if they're already running.
-# --update-env: snapshots the current shell's env vars into PM2's process
-# record — this is how SSM-sourced secrets reach the running application.
-echo "Restarting services..."
-mkdir -p /home/ubuntu/logs
-pm2 startOrReload ecosystem.config.js --env production --update-env
-pm2 save
-
-# ── Health check + rollback ──────────────────────────────────────────────────
-# The API exposes GET /api/v1/health (added in AppController). We wait up to
-# 60 s for it to respond, then roll back to PREV_SHA if it never does.
-echo "Waiting for API health check..."
-API_PORT="${PORT:-3001}"
-HEALTH_URL="http://localhost:${API_PORT}/api/v1/health"
-MAX_ATTEMPTS=12
-RETRY_DELAY=5   # seconds
-
-for i in $(seq 1 "$MAX_ATTEMPTS"); do
-  if curl --silent --fail --max-time 3 "$HEALTH_URL" > /dev/null 2>&1; then
-    echo "✓ Health check passed (attempt ${i}/${MAX_ATTEMPTS})"
-    break
-  fi
-
-  if [ "$i" -eq "$MAX_ATTEMPTS" ]; then
-    echo "✗ Health check failed after $((MAX_ATTEMPTS * RETRY_DELAY))s — rolling back to $PREV_SHA"
-
-    git reset --hard "$PREV_SHA"
-    pnpm install --frozen-lockfile
-
-    # Re-fetch secrets at the old commit (schema may differ).
-    SECRETS_TMP=$(mktemp)
-    chmod 600 "$SECRETS_TMP"
-    aws ssm get-parameters-by-path \
-      --path "${SSM_PATH}/" \
-      --with-decryption \
-      --recursive \
-      --query "Parameters[*].{Name:Name,Value:Value}" \
-      --output json \
-    | jq -r --arg prefix "${SSM_PATH}/" \
-      '.[] | @sh "export \(.[0] | ltrimstr($prefix))=\(.[1])"' \
-    > "$SECRETS_TMP"
-    # shellcheck source=/dev/null
-    set -a; source "$SECRETS_TMP"; set +a
-    rm -f "$SECRETS_TMP"
-
-    pnpm --filter @operant-event/config build
-    pnpm --filter @operant-event/database build
-    pnpm --filter @operant-event/storage build
-    pnpm --filter api build
-    pnpm --filter worker build
-    pnpm --filter web build
-
-    pm2 startOrReload ecosystem.config.js --env production --update-env
-    pm2 save
-
+if ! is_healthy; then
+  echo "✗ Health check failed — rolling back to $PREV_SHA"
+  # Migrations stay applied: they only add to what the older code knows.
+  git reset --hard "$PREV_SHA"
+  load_secrets
+  install_and_build
+  restart_services
+  if is_healthy; then
     echo "Rollback complete. The box is running $PREV_SHA."
-    echo "Investigate the failure before re-deploying."
-    exit 1
+  else
+    echo "The rollback to $PREV_SHA is not healthy either. See 'pm2 logs'." >&2
   fi
+  echo "Investigate the failure before re-deploying."
+  exit 1
+fi
 
-  echo "  Health check pending (attempt ${i}/${MAX_ATTEMPTS}), retrying in ${RETRY_DELAY}s..."
-  sleep "$RETRY_DELAY"
-done
-
-echo "Checking PM2 status..."
+echo "$NEW_SHA" > "$HEALTHY_SHA_FILE"
 pm2 status
 
 echo "Deployment completed successfully. Running: $NEW_SHA"

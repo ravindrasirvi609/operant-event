@@ -32,7 +32,8 @@ async function main() {
         fromAddress: env.EMAIL_FROM_ADDRESS ?? 'noreply@example.com',
       });
     },
-    { connection },
+    // Resend accepts two requests a second on its smaller plans.
+    { connection, limiter: { max: 2, duration: 1000 } },
   );
 
   const exportWorker = new Worker<{ exportJobId: string }>(

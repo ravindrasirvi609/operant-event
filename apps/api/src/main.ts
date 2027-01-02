@@ -16,6 +16,8 @@ async function bootstrap() {
   });
 
   configureApp(app);
+  // On a restart, open requests are answered and connections closed first.
+  app.enableShutdownHooks();
 
   // Swagger is only mounted outside production — exposing the full API
   // schema in prod leaks endpoint shapes and is an unnecessary attack surface.

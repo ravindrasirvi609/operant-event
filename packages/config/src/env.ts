@@ -80,6 +80,33 @@ const envSchema = z
   .superRefine((data, ctx) => {
     if (data.NODE_ENV !== 'production') return;
 
+    // Without these the apps would start and quietly lose emails, send links
+    // to localhost, or keep files where the other app does not find them.
+    const required = {
+      RESEND_API_KEY: data.RESEND_API_KEY,
+      EMAIL_FROM_ADDRESS: data.EMAIL_FROM_ADDRESS,
+      FRONTEND_URL: !/^https?:\/\/(localhost|127\.)/.test(data.FRONTEND_URL),
+      UPLOADS_DIR:
+        data.CLOUDFLARE_R2_BUCKET_NAME || data.UPLOADS_DIR.startsWith('/'),
+    };
+    const reasons: Record<keyof typeof required, string> = {
+      RESEND_API_KEY: 'Required in production to send emails.',
+      EMAIL_FROM_ADDRESS: 'Required in production to send emails.',
+      FRONTEND_URL:
+        'Must be the public address of the website in production: it is used in emails.',
+      UPLOADS_DIR:
+        'Must be an absolute path in production, unless Cloudflare R2 is set up.',
+    };
+    for (const key of Object.keys(required) as (keyof typeof required)[]) {
+      if (!required[key]) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [key],
+          message: reasons[key],
+        });
+      }
+    }
+
     // In production, JWT secrets must not be the example placeholder values,
     // must not look like dev/test values, and must be distinct from each other.
     const badSecretPatterns = [

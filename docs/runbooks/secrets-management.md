@@ -71,11 +71,12 @@ aws ssm put-parameter --region "$REGION" --type SecureString \
   --name "${PREFIX}/JWT_REFRESH_SECRET" \
   --value "<64-char random string — DIFFERENT from JWT_ACCESS_SECRET>"
 
-# ── Optional overrides (sensible defaults exist in code) ─────────────────
+# The public address of the website, used for the links in emails.
 aws ssm put-parameter --region "$REGION" --type SecureString \
   --name "${PREFIX}/FRONTEND_URL" \
   --value "https://your-domain.com"
 
+# File storage: this folder (an absolute path), or Cloudflare R2 below.
 aws ssm put-parameter --region "$REGION" --type SecureString \
   --name "${PREFIX}/UPLOADS_DIR" \
   --value "/home/ubuntu/operant-event-uploads"
@@ -97,7 +98,7 @@ aws ssm put-parameter --region "$REGION" --type SecureString \
 # After the first deploy with R2, copy the files uploaded before it:
 #   pnpm --filter api storage:copy-to-r2
 
-# Resend (email delivery) — only needed if sending real emails
+# Resend (email delivery) — required: accounts are confirmed by email
 aws ssm put-parameter --region "$REGION" --type SecureString \
   --name "${PREFIX}/RESEND_API_KEY" \
   --value "re_live_..."
@@ -125,15 +126,17 @@ aws ssm put-parameter --region "$REGION" --type SecureString \
   --name "${PREFIX}/STRIPE_WEBHOOK_SECRET" \
   --value "whsec_..."
 
-# Web process
+# Web process. Required, and the local address: the API limits sign-in
+# attempts per visitor, and only trusts the website on this machine to say
+# who is visiting.
 aws ssm put-parameter --region "$REGION" --type SecureString \
   --name "${PREFIX}/BACKEND_API_URL" \
-  --value "https://your-domain.com/api/v1"
-
-aws ssm put-parameter --region "$REGION" --type SecureString \
-  --name "${PREFIX}/COOKIE_DOMAIN" \
-  --value ".your-domain.com"
+  --value "http://127.0.0.1:3001/api/v1"
 ```
+
+The deploy script stops before it touches the database when a required value
+is missing. Leave `COOKIE_DOMAIN` unset: the website and its sign-in cookies
+live on one address, and only that address should receive them.
 
 ### 4. Remove the old hand-placed `.env` file from the server
 
@@ -156,7 +159,7 @@ aws ssm put-parameter --region "$REGION" --type SecureString \
   --overwrite
 ```
 
-Then trigger a deploy (or `pm2 reload ecosystem.config.js --update-env` on
+Then trigger a deploy (or `pm2 reload ecosystem.config.cjs --update-env` on
 the box after manually sourcing the new value) so the running processes pick
 up the change.
 
