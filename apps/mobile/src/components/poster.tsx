@@ -12,7 +12,6 @@ export interface PosterEvent {
   slug: string;
   startDate: string;
   endDate: string;
-  timezone: string;
   venueName?: string | null;
   city?: string | null;
 }

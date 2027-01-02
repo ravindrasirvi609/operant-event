@@ -5,6 +5,7 @@ import {
   useMutation,
   useQuery,
   type UseQueryOptions,
+  useQueryClient,
 } from '@tanstack/react-query';
 
 import { apiGet, apiPost } from '@/lib/api/client';
@@ -13,26 +14,14 @@ import type {
   Order,
 } from '@/lib/registrations/types';
 
-/**
- * Existing order returned by the registration orders endpoint.
- */
+/** The order of one registration, with its payments. */
 export interface ExistingRegistrationOrder {
   order: Order;
   paymentMode: 'GATEWAY' | 'MANUAL';
   manualPaymentInstructions?: string;
 }
 
-/**
- * Fetch an existing order for the current user's registration.
- * Returns null when the registration has no order yet.
- */
-
-export interface ExistingRegistrationOrder {
-  order: Order;
-  paymentMode: 'GATEWAY' | 'MANUAL';
-  manualPaymentInstructions?: string;
-}
-
+/** Returns null when the registration has no order yet. */
 export function useRegistrationOrder(registrationId: string) {
   return useQuery({
     queryKey: ['registrations', registrationId, 'order'],
@@ -47,15 +36,18 @@ export function useRegistrationOrder(registrationId: string) {
 
 
 /**
- * Create an order for a registration.
+ * Start paying for a registration: creates its order, and for online payment a
+ * payment page. Asking again for an unpaid online order gives a new payment page.
  */
 export function useCreateOrder(registrationId: string) {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (provider?: string) =>
       apiPost<CreateOrderResult>(
         `registrations/${registrationId}/orders`,
         provider ? { provider } : undefined,
       ),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['registrations', registrationId] }),
   });
 }
 

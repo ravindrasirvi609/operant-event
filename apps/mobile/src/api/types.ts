@@ -16,6 +16,7 @@ export interface Me {
   lastName: string;
   isSuperAdmin: boolean;
   isReviewer: boolean;
+  isSpeaker: boolean;
 }
 
 export interface Organization {
@@ -109,9 +110,11 @@ export interface ProgramSession {
   status: 'DRAFT' | 'PUBLISHED';
 }
 
+export type SpeakerRole = 'SPEAKER' | 'CHAIR' | 'CO_CHAIR' | 'KEYNOTE';
+
 export interface SessionSpeaker {
   speakerId: string;
-  role: 'SPEAKER' | 'CHAIR' | 'CO_CHAIR' | 'KEYNOTE';
+  role: SpeakerRole;
   speaker: { id: string; name: string; designation: string | null; institution: string | null };
 }
 
@@ -172,12 +175,47 @@ interface TypeName {
   registrationType: { name: string; category: { name: string } };
 }
 
+export interface MyConference extends EventSummary {
+  id: string;
+  venueName: string | null;
+  organization: { name: string; slug: string; brandColor: string | null };
+}
+
 export interface MyRegistration extends Registration, TypeName {
-  conference: EventSummary & {
+  conference: MyConference;
+}
+
+/** Everything one person does at one event. `null` means: not that. */
+export interface MyEvent {
+  conference: MyConference;
+  registrations: { id: string; registrationNumber: string; status: RegistrationStatus; category: string }[];
+  abstracts: { total: number; needRevision: number } | null;
+  reviews: { total: number; open: number } | null;
+  talks: { sessions: number } | null;
+  team: { organizationId: string; roles: string[]; canCheckIn: boolean } | null;
+}
+
+export interface SpeakerProfile {
+  name: string;
+  designation: string | null;
+  institution: string | null;
+  country: string | null;
+  bio: string | null;
+}
+
+/** A speaker's profile and published sessions at one event. */
+export interface MyTalks extends SpeakerProfile {
+  id: string;
+  conference: MyConference;
+  sessions: {
     id: string;
-    venueName: string | null;
-    organization: { name: string; slug: string; brandColor: string | null };
-  };
+    title: string;
+    room: string | null;
+    startTime: string;
+    endTime: string;
+    roles: SpeakerRole[];
+    talks: { id: string; title: string | null; startTime: string; endTime: string }[];
+  }[];
 }
 
 export interface Registrant extends Registration, TypeName {
@@ -438,7 +476,8 @@ export interface Conference extends EventSummary {
 export interface ConferenceOverview {
   totalAbstracts: number;
   totalRegistrations: number;
-  totalRevenue: number;
+  /** One amount per currency. */
+  revenue: { currency: string; amount: number }[];
   totalCheckins: number;
 }
 

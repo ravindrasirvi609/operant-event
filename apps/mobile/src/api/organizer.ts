@@ -172,8 +172,12 @@ export const useDecide = (conferenceId: string, abstractId: string) =>
         : api.post(`abstracts/${abstractId}/decision`, { ...scope, body: { decision, reason } }),
   );
 
-export const useReviewers = (enabled: boolean) =>
-  useOrganizerQuery<Reviewer[]>(['reviewers'], 'reviewers', { enabled });
+/** Who reviews for this event. */
+export const useReviewers = (conferenceId: string) =>
+  useOrganizerQuery<Reviewer[]>(
+    ['conference', conferenceId, 'reviewers'],
+    `conferences/${conferenceId}/reviewers`,
+  );
 
 export const useConflictCheck = (conferenceId: string, abstractId: string, reviewerId?: string) =>
   useOrganizerQuery<{ hasConflict: boolean; reasons: string[] }>(

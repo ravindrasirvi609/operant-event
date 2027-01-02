@@ -1,13 +1,15 @@
 import { IsIn } from 'class-validator';
 
-const EXPORT_TYPES = [
+export const EXPORT_TYPES = [
   'ABSTRACTS',
   'REGISTRATIONS',
   'PAYMENTS',
   'AUDIT_LOG',
 ] as const;
 
+export type ExportType = (typeof EXPORT_TYPES)[number];
+
 export class CreateExportDto {
   @IsIn(EXPORT_TYPES)
-  type!: (typeof EXPORT_TYPES)[number];
+  type!: ExportType;
 }

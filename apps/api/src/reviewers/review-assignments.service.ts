@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -6,12 +7,29 @@ import {
 } from '@nestjs/common';
 
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { Cron, CronExpression } from '@nestjs/schedule';
 
+import { assertNotOwnAbstract } from '../abstracts/own-abstract';
 import { PrismaService } from '../common/prisma/prisma.service';
+import { isUniqueConstraintViolation } from '../common/utils/prisma-errors.util';
 
 import { ConflictOfInterestService } from './conflict-of-interest.service';
+import { OPEN_ASSIGNMENT_STATUSES } from './open-assignment-statuses';
 
 import { NOTIFICATION_EVENTS } from '../notifications/notification.events';
+
+const DAY_MS = 86_400_000;
+
+/** What a reviewer can be asked about without somebody choosing it by hand. */
+const AWAITING_DECISION = [
+  'SUBMITTED',
+  'SCREENING',
+  'UNDER_REVIEW',
+  'RESUBMITTED',
+] as const;
+
+const ALREADY_ASSIGNED =
+  'This reviewer is already assigned to this abstract.';
 
 export interface ReviewerAbstractProjection {
   id: string;
@@ -26,6 +44,7 @@ export interface ReviewAssignmentProjection {
   status: string;
   dueDate: Date | null;
   assignedAt: Date;
+  conferenceId: string;
   conferenceName: string;
   abstract: ReviewerAbstractProjection;
   review: unknown;
@@ -70,10 +89,36 @@ export class ReviewAssignmentsService {
       );
     }
 
-    await this.assertActiveReviewerInOrganization(
+    if (abstract.status === 'DRAFT' || abstract.status === 'WITHDRAWN') {
+      throw new BadRequestException(
+        'Only a submitted abstract can be reviewed.',
+      );
+    }
+
+    await this.assertReviewsForConference(
       organizationId,
+      conferenceId,
       reviewerId,
     );
+
+    // A reviewer may be asked again once the author sent a new version.
+    const earlier = await this.prisma.reviewAssignment.findFirst({
+      where: {
+        abstractId,
+        reviewerId,
+        OR: [
+          { status: { in: [...OPEN_ASSIGNMENT_STATUSES] } },
+          {
+            status: 'COMPLETED',
+            review: { submittedAt: { gte: abstract.submittedAt ?? new Date(0) } },
+          },
+        ],
+      },
+      select: { id: true },
+    });
+    if (earlier) {
+      throw new ConflictException(ALREADY_ASSIGNED);
+    }
 
     const conflict =
       await this.conflictOfInterest.check(
@@ -87,8 +132,8 @@ export class ReviewAssignmentsService {
       );
     }
 
-    const assignment =
-      await this.prisma.reviewAssignment.create({
+    const assignment = await this.prisma.reviewAssignment
+      .create({
         data: {
           conferenceId,
           abstractId,
@@ -97,7 +142,8 @@ export class ReviewAssignmentsService {
           status: 'PENDING',
           conflictOfInterest: false,
         },
-      });
+      })
+      .catch(refuseSecondAssignment);
 
     await this.emitReviewAssigned(
       organizationId,
@@ -140,14 +186,15 @@ export class ReviewAssignmentsService {
     }
 
     /*
-     * Only active reviewers belonging to the current organization
-     * participate in auto-assignment.
+     * Only active reviewers of this event: somebody may review for another
+     * event of the organization and attend this one.
      */
     const reviewers =
       await this.prisma.reviewer.findMany({
         where: {
           organizationId,
           status: 'ACTIVE',
+          conferences: { some: { conferenceId } },
         },
         orderBy: {
           createdAt: 'asc',
@@ -156,27 +203,17 @@ export class ReviewAssignmentsService {
 
     if (reviewers.length === 0) {
       throw new NotFoundException(
-        'No active reviewers are available for this organization.',
+        'This event has no active reviewers yet. Add reviewers first.',
       );
     }
 
-    /*
-     * Do not auto-assign drafts or withdrawn abstracts.
-     *
-     * Other existing submission/review statuses remain eligible,
-     * while existing assignments prevent duplicate assignment.
-     */
+    // Nobody is asked about work that is unfinished, withdrawn or decided.
     const abstracts =
       await this.prisma.abstract.findMany({
         where: {
           conferenceId,
           trackId: trackIds && { in: trackIds },
-          status: {
-            notIn: [
-              'DRAFT',
-              'WITHDRAWN',
-            ],
-          },
+          status: { in: [...AWAITING_DECISION] },
         },
         orderBy: {
           createdAt: 'asc',
@@ -194,41 +231,22 @@ export class ReviewAssignmentsService {
       };
     }
 
-    /*
-     * Load existing assignments once.
-     *
-     * This allows auto-assignment to:
-     * - avoid duplicates
-     * - preserve existing assignments
-     * - calculate reviewer workload
-     */
-    const existingAssignments =
-      await this.prisma.reviewAssignment.findMany({
-        where: {
-          conferenceId,
-          status: {
-            notIn: [
-              'CANCELLED',
-              'DECLINED',
-            ],
-          },
-        },
-        select: {
-          abstractId: true,
-          reviewerId: true,
-        },
-      });
-
-    /*
-     * Pair key:
-     *
-     * abstractId:reviewerId
-     */
+    const everyAssignment = await this.prisma.reviewAssignment.findMany({
+      where: { conferenceId },
+      select: { abstractId: true, reviewerId: true, status: true },
+    });
+    // Somebody who declined an abstract is not asked about it again.
     const existingPairs = new Set(
-      existingAssignments.map(
-        (assignment) =>
-          `${assignment.abstractId}:${assignment.reviewerId}`,
+      everyAssignment.map(
+        ({ abstractId, reviewerId }) => `${abstractId}:${reviewerId}`,
       ),
+    );
+    const existingAssignments = everyAssignment.filter(
+      ({ status }) => status !== 'CANCELLED' && status !== 'DECLINED',
+    );
+    const conflictBetween = await this.conflictOfInterest.load(
+      reviewers.map(({ id }) => id),
+      abstracts.map(({ id }) => id),
     );
 
     /*
@@ -302,18 +320,6 @@ export class ReviewAssignmentsService {
       }> = [];
 
       for (const reviewer of reviewers) {
-        /*
-         * Don't assign the same reviewer twice to the
-         * same abstract.
-         */
-        if (
-          currentReviewerIds.has(
-            reviewer.id,
-          )
-        ) {
-          continue;
-        }
-
         const pairKey =
           `${abstract.id}:${reviewer.id}`;
 
@@ -321,17 +327,7 @@ export class ReviewAssignmentsService {
           continue;
         }
 
-        /*
-         * Reuse the same conflict-of-interest
-         * service used by manual assignment.
-         */
-        const conflict =
-          await this.conflictOfInterest.check(
-            reviewer.id,
-            abstract.id,
-          );
-
-        if (conflict.hasConflict) {
+        if (conflictBetween(reviewer.id, abstract.id).hasConflict) {
           continue;
         }
 
@@ -378,18 +374,21 @@ export class ReviewAssignmentsService {
       }
 
       for (const candidate of selectedReviewers) {
-        const assignment =
-          await this.prisma.reviewAssignment.create({
+        const assignment = await this.prisma.reviewAssignment
+          .create({
             data: {
               conferenceId,
               abstractId: abstract.id,
-              reviewerId:
-                candidate.reviewerId,
+              reviewerId: candidate.reviewerId,
               dueDate,
               status: 'PENDING',
               conflictOfInterest: false,
             },
-          });
+          })
+          .catch(ignoreSecondAssignment);
+        if (!assignment) {
+          continue;
+        }
 
         /*
          * Keep local state updated so later abstracts
@@ -459,8 +458,9 @@ export class ReviewAssignmentsService {
       oldAssignment.conferenceId,
     );
 
-    await this.assertActiveReviewerInOrganization(
+    await this.assertReviewsForConference(
       organizationId,
+      oldAssignment.conferenceId,
       newReviewerId,
     );
 
@@ -476,29 +476,33 @@ export class ReviewAssignmentsService {
       );
     }
 
-    await this.prisma.reviewAssignment.update({
-      where: {
-        id: assignmentId,
-      },
-      data: {
-        status: 'CANCELLED',
-      },
-    });
-
-    const newAssignment =
-      await this.prisma.reviewAssignment.create({
-        data: {
-          conferenceId:
-            oldAssignment.conferenceId,
-          abstractId:
-            oldAssignment.abstractId,
-          reviewerId: newReviewerId,
-          dueDate,
-          status: 'PENDING',
-          conflictOfInterest: false,
-          reassignedFromId: assignmentId,
-        },
-      });
+    const newAssignment = await this.prisma
+      .$transaction(async (tx) => {
+        const { count } = await tx.reviewAssignment.updateMany({
+          where: {
+            id: assignmentId,
+            status: { in: [...OPEN_ASSIGNMENT_STATUSES] },
+          },
+          data: { status: 'CANCELLED' },
+        });
+        if (count === 0) {
+          throw new ConflictException(
+            'This review is finished or cancelled, so it cannot be given to somebody else.',
+          );
+        }
+        return tx.reviewAssignment.create({
+          data: {
+            conferenceId: oldAssignment.conferenceId,
+            abstractId: oldAssignment.abstractId,
+            reviewerId: newReviewerId,
+            dueDate,
+            status: 'PENDING',
+            conflictOfInterest: false,
+            reassignedFromId: assignmentId,
+          },
+        });
+      })
+      .catch(refuseSecondAssignment);
 
     const abstract =
       await this.prisma.abstract.findUnique({
@@ -564,51 +568,6 @@ export class ReviewAssignmentsService {
     );
   }
 
-  async decline(
-    reviewerId: string,
-    assignmentId: string,
-  ): Promise<void> {
-    const result =
-      await this.prisma.reviewAssignment.updateMany({
-        where: {
-          id: assignmentId,
-          reviewerId,
-        },
-        data: {
-          status: 'DECLINED',
-        },
-      });
-
-    if (result.count === 0) {
-      throw new ForbiddenException(
-        'This assignment does not belong to you.',
-      );
-    }
-  }
-
-  async declareConflict(
-    reviewerId: string,
-    assignmentId: string,
-  ): Promise<void> {
-    const result =
-      await this.prisma.reviewAssignment.updateMany({
-        where: {
-          id: assignmentId,
-          reviewerId,
-        },
-        data: {
-          status: 'CANCELLED',
-          conflictOfInterest: true,
-        },
-      });
-
-    if (result.count === 0) {
-      throw new ForbiddenException(
-        'This assignment does not belong to you.',
-      );
-    }
-  }
-
   /**
    * REV-004:
    *
@@ -616,36 +575,7 @@ export class ReviewAssignmentsService {
    *
    * For OPEN review mode, submittedBy is exposed.
    * Otherwise even submittedBy is removed.
-   */
-  async findMine(
-    reviewerId: string,
-  ): Promise<ReviewAssignmentProjection[]> {
-    const assignments =
-      await this.prisma.reviewAssignment.findMany({
-        where: {
-          reviewerId,
-        },
-        include: {
-          review: true,
-          abstract: {
-            include: {
-              conference: {
-                include: {
-                  settings: true,
-                },
-              },
-            },
-          },
-        },
-      });
-
-    return assignments.map(
-      (assignment) =>
-        this.toProjection(assignment),
-    );
-  }
-
-  /**
+   *
    * A User can be a Reviewer in more than one organization.
    *
    * Reviewer-facing "mine" therefore means all reviewer rows
@@ -698,53 +628,38 @@ export class ReviewAssignmentsService {
     );
   }
 
-  async declineByUserId(
-    userId: string,
-    assignmentId: string,
-  ): Promise<void> {
-    const result =
-      await this.prisma.reviewAssignment.updateMany({
-        where: {
-          id: assignmentId,
-          reviewer: {
-            userId,
-          },
-        },
-        data: {
-          status: 'DECLINED',
-        },
-      });
-
-    if (result.count === 0) {
-      throw new ForbiddenException(
-        'This assignment does not belong to you.',
-      );
-    }
+  async declineByUserId(userId: string, assignmentId: string): Promise<void> {
+    await this.answer(userId, assignmentId, { status: 'DECLINED' });
   }
 
   async declareConflictByUserId(
     userId: string,
     assignmentId: string,
   ): Promise<void> {
-    const result =
-      await this.prisma.reviewAssignment.updateMany({
-        where: {
-          id: assignmentId,
-          reviewer: {
-            userId,
-          },
-        },
-        data: {
-          status: 'CANCELLED',
-          conflictOfInterest: true,
-        },
-      });
+    await this.answer(userId, assignmentId, {
+      status: 'CANCELLED',
+      conflictOfInterest: true,
+    });
+  }
 
-    if (result.count === 0) {
-      throw new ForbiddenException(
-        'This assignment does not belong to you.',
-      );
+  /** Only while the review is open: a submitted one stays as it is. */
+  private async answer(
+    userId: string,
+    assignmentId: string,
+    data: { status: 'DECLINED' | 'CANCELLED'; conflictOfInterest?: boolean },
+  ): Promise<void> {
+    const mine = { id: assignmentId, reviewer: { userId } };
+    const { count } = await this.prisma.reviewAssignment.updateMany({
+      where: { ...mine, status: { in: [...OPEN_ASSIGNMENT_STATUSES] } },
+      data,
+    });
+    if (count > 0) {
+      return;
     }
+    if (await this.prisma.reviewAssignment.findFirst({ where: mine })) {
+      throw new ConflictException('This review is already closed.');
+    }
+    throw new ForbiddenException('This assignment does not belong to you.');
   }
 
   private toProjection(assignment: {
@@ -759,6 +674,7 @@ export class ReviewAssignmentsService {
       submissionType: string;
       status: string;
       submittedBy: string;
+      conferenceId: string;
       conference: {
         name: string;
         settings: {
@@ -793,6 +709,7 @@ export class ReviewAssignmentsService {
       status: assignment.status,
       dueDate: assignment.dueDate,
       assignedAt: assignment.assignedAt,
+      conferenceId: assignment.abstract.conferenceId,
       conferenceName: assignment.abstract.conference.name,
       abstract,
       review: assignment.review,
@@ -820,7 +737,7 @@ export class ReviewAssignmentsService {
       overdue,
     ] = await Promise.all([
       this.prisma.reviewAssignment.count({
-        where,
+        where: { ...where, status: { notIn: ['CANCELLED', 'DECLINED'] } },
       }),
 
       this.prisma.reviewAssignment.count({
@@ -854,10 +771,18 @@ export class ReviewAssignmentsService {
     organizationId: string,
     conferenceId: string,
     abstractId: string,
+    userId: string,
   ) {
     await this.assertConferenceInOrganization(
       organizationId,
       conferenceId,
+    );
+    // Reviewers were promised that authors do not learn who they are.
+    await assertNotOwnAbstract(
+      this.prisma,
+      userId,
+      abstractId,
+      'You are an author of this abstract, so its reviews are hidden from you.',
     );
 
 const assignments =
@@ -906,8 +831,9 @@ return assignments.map((assignment) => ({
 }));
   }
 
-  private async assertActiveReviewerInOrganization(
+  private async assertReviewsForConference(
     organizationId: string,
+    conferenceId: string,
     reviewerId: string,
   ): Promise<void> {
     const reviewer = await this.prisma.reviewer.findFirst({
@@ -915,13 +841,14 @@ return assignments.map((assignment) => ({
         id: reviewerId,
         organizationId,
         status: 'ACTIVE',
+        conferences: { some: { conferenceId } },
       },
       select: { id: true },
     });
 
     if (!reviewer) {
       throw new NotFoundException(
-        'Reviewer not found.',
+        'This person is not a reviewer for this event.',
       );
     }
   }
@@ -940,8 +867,9 @@ return assignments.map((assignment) => ({
       conferenceId,
     );
 
-    await this.assertActiveReviewerInOrganization(
+    await this.assertReviewsForConference(
       organizationId,
+      conferenceId,
       reviewerId,
     );
 
@@ -969,8 +897,10 @@ return assignments.map((assignment) => ({
    * REV-007:
    *
    * Moves PENDING/IN_PROGRESS assignments to OVERDUE
-   * when their due date has passed.
+   * when their due date has passed. A due date is stored as the start of
+   * that day, and the whole day belongs to the reviewer.
    */
+  @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
   async markOverdue(): Promise<{
     count: number;
   }> {
@@ -983,7 +913,7 @@ return assignments.map((assignment) => ({
           ],
         },
         dueDate: {
-          lt: new Date(),
+          lt: new Date(Date.now() - DAY_MS),
         },
       },
       data: {
@@ -1010,4 +940,18 @@ return assignments.map((assignment) => ({
       );
     }
   }
+}
+
+/** The index on open assignments refused it: somebody was quicker. */
+function refuseSecondAssignment(error: unknown): never {
+  throw isUniqueConstraintViolation(error)
+    ? new ConflictException(ALREADY_ASSIGNED)
+    : error;
+}
+
+function ignoreSecondAssignment(error: unknown): null {
+  if (isUniqueConstraintViolation(error)) {
+    return null;
+  }
+  throw error;
 }

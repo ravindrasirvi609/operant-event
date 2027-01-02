@@ -31,6 +31,13 @@ export DATABASE_URL="<your-prod-database-url>"
 pnpm --filter api run migrate:resolve -- --applied 20260926120000_baseline
 ```
 
+Check the result before the first deploy, and take a backup of the database:
+
+```bash
+pnpm --filter api exec prisma migrate status
+pg_dump --format=custom --file=before-migrations.dump "$DATABASE_URL"
+```
+
 After that one-time step, `prisma migrate deploy` will correctly see "no
 pending migrations" and all future migrations will apply normally.
 
@@ -60,7 +67,9 @@ pending migrations" and all future migrations will apply normally.
 5. CI's `migration-check` job will apply the migration against a fresh
    Postgres instance. If it fails, fix the SQL before merging.
 
-6. On deploy, `prisma migrate deploy` runs automatically before the build step.
+6. On deploy, `prisma migrate deploy` runs automatically after a successful
+   build and before the services restart. The running version therefore meets
+   the new schema for a moment: add first, remove in a later release.
 
 ---
 
@@ -84,5 +93,10 @@ incident:
 pnpm --filter api run db:seed
 ```
 
-Seed data is in `apps/api/prisma/seed.ts`. Never run the seeder against
-production.
+It writes the permissions and built-in roles that the code expects, and never
+touches the data of organizations. The deploy script runs it after every
+migration, so that new permissions reach production. It can be run again at
+any time.
+
+With `SUPER_ADMIN_EMAIL` and `SUPER_ADMIN_PASSWORD` set it also creates the
+platform administrator, or promotes that account. Set them for one run only.

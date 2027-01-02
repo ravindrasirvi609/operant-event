@@ -3,12 +3,14 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useForm } from 'react-hook-form';
+import { toast } from 'sonner';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { AsyncBoundary } from '@/components/query/async-boundary';
 import { useCreateTrack, useReorderTracks, useTracks } from '@/hooks/use-tracks';
+import { errorMessage } from '@/lib/api/error-message';
 
 const trackSchema = z.object({
   name: z.string().min(1, 'Enter a track name.'),
@@ -30,8 +32,12 @@ export function TrackList({ conferenceId }: { conferenceId: string }) {
   } = useForm<TrackValues>({ resolver: zodResolver(trackSchema) });
 
   async function onCreate(values: TrackValues) {
-    await createTrack.mutateAsync(values);
-    reset();
+    try {
+      await createTrack.mutateAsync(values);
+      reset();
+    } catch (error) {
+      toast.error(errorMessage(error, 'The track was not added. Try again.'));
+    }
   }
 
   function move(trackIds: string[], index: number, direction: -1 | 1) {
@@ -41,7 +47,9 @@ export function TrackList({ conferenceId }: { conferenceId: string }) {
     }
     const next = [...trackIds];
     [next[index], next[targetIndex]] = [next[targetIndex], next[index]];
-    reorderTracks.mutate(next);
+    reorderTracks.mutate(next, {
+      onError: (error) => toast.error(errorMessage(error, 'The order was not changed. Try again.')),
+    });
   }
 
   return (

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { uploadFile as defaultUploadFile } from '@/lib/api/upload-file';
+import type { Payment } from '@/lib/registrations/types';
 
 interface PaymentProofUploadProps {
   onSubmit: (input: {
@@ -12,19 +13,22 @@ interface PaymentProofUploadProps {
     proofFileId?: string;
   }) => Promise<void>;
   uploadFile?: (file: File) => Promise<string>;
+  /** What was sent before and still waits for the organizer. */
+  sent?: Payment;
 }
 
 export function PaymentProofUpload({
   onSubmit,
   uploadFile = defaultUploadFile,
+  sent,
 }: PaymentProofUploadProps) {
-  const [reference, setReference] = useState('');
+  const [reference, setReference] = useState(sent?.reference ?? '');
   const [proofFileId, setProofFileId] = useState<string | undefined>();
   const [uploading, setUploading] = useState(false);
   const [uploadFailed, setUploadFailed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [submitted, setSubmitted] = useState(false);
+  const [submitted, setSubmitted] = useState(sent !== undefined);
 
   async function handleFileChange(
     event: React.ChangeEvent<HTMLInputElement>,
@@ -73,8 +77,11 @@ export function PaymentProofUpload({
       <div className="w-full rounded-lg border p-4">
         <p className="font-medium">Payment proof submitted</p>
         <p className="mt-1 text-sm text-muted-foreground">
-          Awaiting organizer verification.
+          The organizer checks your payment. Your registration is confirmed after that.
         </p>
+        <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => setSubmitted(false)}>
+          Change what you sent
+        </Button>
       </div>
     );
   }

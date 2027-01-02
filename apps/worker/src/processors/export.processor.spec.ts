@@ -7,6 +7,7 @@ function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
     registration: { findMany: jest.fn().mockResolvedValue([]) },
     payment: { findMany: jest.fn().mockResolvedValue([]) },
     auditLog: { findMany: jest.fn().mockResolvedValue([]) },
+    user: { findMany: jest.fn().mockResolvedValue([]) },
     file: { create: jest.fn() },
   };
   const baseRecord = base as unknown as Record<string, Record<string, jest.Mock>>;
@@ -42,7 +43,7 @@ describe('processExportJob', () => {
     const update = jest.fn();
     const fileCreate = jest.fn().mockResolvedValue({ id: 'file-1' });
     const abstractFindMany = jest.fn().mockResolvedValue([
-      { id: 'abs-1', submissionNumber: 'ABS-000001', title: 'A Study', submissionType: 'ORAL', status: 'ACCEPTED', trackId: null, submittedBy: 'user-2' },
+      { id: 'abs-1', submissionNumber: 'ABS-000001', title: 'A Study', submissionType: 'ORAL', status: 'ACCEPTED', track: null, submittedAt: null, submittedBy: 'user-2' },
     ]);
     const upload = jest.fn().mockResolvedValue({ bucket: 'local', storageKey: 'org-1/exports/job-1.csv' });
     const prisma = fakePrisma({
@@ -54,7 +55,9 @@ describe('processExportJob', () => {
     await processExportJob('job-1', { prisma, storage: fakeStorage(upload) as never });
 
     expect(update).toHaveBeenCalledWith({ where: { id: 'job-1' }, data: { status: 'RUNNING' } });
-    expect(abstractFindMany).toHaveBeenCalledWith({ where: { conferenceId: 'conf-1' } });
+    expect(abstractFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { conferenceId: 'conf-1', conference: { organizationId: 'org-1' } } }),
+    );
     expect(upload).toHaveBeenCalledWith(
       expect.objectContaining({ key: 'org-1/exports/job-1.csv', mimeType: 'text/csv' }),
     );

@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 
+import { RECOMMENDATION_LABELS } from '@/lib/reviewers/summary';
 import {
   REVIEW_RECOMMENDATIONS,
   type ReviewRecommendation,
@@ -216,7 +217,7 @@ export function ReviewScoreForm({
                 );
               }}
             >
-              {option}
+              {RECOMMENDATION_LABELS[option]}
             </Button>
           ))}
         </div>

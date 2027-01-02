@@ -9,6 +9,8 @@ import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { apiPost } from '@/lib/api/client';
+import { errorMessage } from '@/lib/api/error-message';
 
 // Mirrors apps/api/src/auth/dto/register.dto.ts exactly.
 const registerSchema = z.object({
@@ -31,14 +33,10 @@ export default function RegisterPage() {
 
   async function onSubmit(values: RegisterValues) {
     setSubmitError(null);
-    const response = await fetch('/api/proxy/auth/register', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(values),
-    });
-    if (!response.ok) {
-      const body = await response.json().catch(() => ({ message: 'Registration failed.' }));
-      setSubmitError(body.message ?? 'Registration failed.');
+    try {
+      await apiPost('auth/register', values);
+    } catch (error) {
+      setSubmitError(errorMessage(error, 'Your account could not be created. Please try again.'));
       return;
     }
     // Registration never auto-logs in — apps/api issues a verification

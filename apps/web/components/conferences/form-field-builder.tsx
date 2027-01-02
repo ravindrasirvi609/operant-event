@@ -3,6 +3,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { toast } from 'sonner';
 import { z } from 'zod';
 
 import { Badge } from '@/components/ui/badge';
@@ -31,7 +32,11 @@ import {
   useUpdateFormField,
 } from '@/hooks/use-form-fields';
 
+import { errorMessage } from '@/lib/api/error-message';
+
 import {
+  FORM_FIELD_STATUS_LABELS,
+  FORM_FIELD_TYPE_LABELS,
   fieldTypeHasOptions,
   FORM_FIELD_TYPES,
   type FormFieldType,
@@ -200,24 +205,29 @@ export function FormFieldBuilder({
       getOptionsJson(values);
 
 
-    await createField.mutateAsync({
-      section:
-        values.section.trim(),
+    try {
+      await createField.mutateAsync({
+        section:
+          values.section.trim(),
 
-      fieldKey:
-        values.fieldKey.trim(),
+        fieldKey:
+          values.fieldKey.trim(),
 
-      label:
-        values.label.trim(),
+        label:
+          values.label.trim(),
 
-      fieldType:
-        values.fieldType,
+        fieldType:
+          values.fieldType,
 
-      isRequired:
-        values.isRequired,
+        isRequired:
+          values.isRequired,
 
-      optionsJson,
-    });
+        optionsJson,
+      });
+    } catch (error) {
+      toast.error(errorMessage(error, 'The field was not added. Try again.'));
+      return;
+    }
 
 
     /*
@@ -330,23 +340,28 @@ export function FormFieldBuilder({
      * Section and Field Key are intentionally
      * NOT sent and therefore cannot be changed.
      */
-    await updateField.mutateAsync({
-      fieldId,
+    try {
+      await updateField.mutateAsync({
+        fieldId,
 
-      input: {
-        label:
-          values.label.trim(),
+        input: {
+          label:
+            values.label.trim(),
 
-        fieldType:
-          values.fieldType,
+          fieldType:
+            values.fieldType,
 
-        isRequired:
-          values.isRequired,
+          isRequired:
+            values.isRequired,
 
-        optionsJson:
-          optionsJson ?? [],
-      },
-    });
+          optionsJson:
+            optionsJson ?? [],
+        },
+      });
+    } catch (error) {
+      toast.error(errorMessage(error, 'The field was not saved. Try again.'));
+      return;
+    }
 
 
     /*
@@ -429,7 +444,7 @@ export function FormFieldBuilder({
                     <p className="text-xs text-muted-foreground">
                       {field.section}
                       {' · '}
-                      {field.fieldType}
+                      {FORM_FIELD_TYPE_LABELS[field.fieldType]}
                       {' · '}
                       {field.fieldKey}
                     </p>
@@ -451,7 +466,7 @@ export function FormFieldBuilder({
                           : 'outline'
                       }
                     >
-                      {field.status}
+                      {FORM_FIELD_STATUS_LABELS[field.status]}
                     </Badge>
 
 
@@ -490,20 +505,24 @@ export function FormFieldBuilder({
                       size="sm"
                       disabled={isBusy}
                       onClick={async () => {
-                        await updateField.mutateAsync({
-                          fieldId:
-                            field.id,
+                        try {
+                          await updateField.mutateAsync({
+                            fieldId:
+                              field.id,
 
-                          input: {
-                            status:
-                              field.status ===
-                              'ACTIVE'
-                                ? 'DISABLED'
-                                : 'ACTIVE',
-                          },
-                        });
+                            input: {
+                              status:
+                                field.status ===
+                                'ACTIVE'
+                                  ? 'DISABLED'
+                                  : 'ACTIVE',
+                            },
+                          });
 
-                        await fieldsQuery.refetch();
+                          await fieldsQuery.refetch();
+                        } catch (error) {
+                          toast.error(errorMessage(error, 'The field was not changed. Try again.'));
+                        }
                       }}
                     >
                       {field.status ===
@@ -686,7 +705,9 @@ export function FormFieldBuilder({
               id="field-type"
               className="w-full"
             >
-              <SelectValue />
+              <SelectValue>
+                {FORM_FIELD_TYPE_LABELS[fieldType]}
+              </SelectValue>
             </SelectTrigger>
 
 
@@ -698,7 +719,7 @@ export function FormFieldBuilder({
                     key={type}
                     value={type}
                   >
-                    {type}
+                    {FORM_FIELD_TYPE_LABELS[type]}
                   </SelectItem>
                 ),
               )}

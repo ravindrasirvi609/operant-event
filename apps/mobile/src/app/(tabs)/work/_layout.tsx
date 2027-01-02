@@ -1,5 +1,5 @@
-import { TabStack } from '@/components/tab-stack';
+import { MemberTab } from '@/components/member-tab';
 
 export default function Layout() {
-  return <TabStack title="Abstracts" />;
+  return <MemberTab title="Abstracts" />;
 }

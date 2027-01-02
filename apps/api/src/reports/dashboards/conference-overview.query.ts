@@ -15,9 +15,11 @@ export class ConferenceOverviewQuery {
     ] = await Promise.all([
       this.prisma.abstract.count({ where: { conferenceId } }),
       this.prisma.registration.count({ where: { conferenceId } }),
-      this.prisma.order.aggregate({
+      this.prisma.order.groupBy({
+        by: ['currency'],
         where: { conferenceId, status: 'PAID' },
         _sum: { total: true },
+        orderBy: { currency: 'asc' },
       }),
       this.prisma.checkin.count({ where: { conferenceId } }),
       this.prisma.certificate.count({
@@ -28,7 +30,10 @@ export class ConferenceOverviewQuery {
     return {
       totalAbstracts,
       totalRegistrations,
-      totalRevenue: Number(revenue._sum.total ?? 0),
+      revenue: revenue.map(({ currency, _sum }) => ({
+        currency,
+        amount: Number(_sum.total),
+      })),
       totalCheckins,
       totalCertificatesIssued,
     };

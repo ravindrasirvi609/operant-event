@@ -1,7 +1,7 @@
 'use client';
 
 import { useFileDownloadUrl } from '@/hooks/use-files';
-import type { JobStatus } from '@/lib/jobs/types';
+import { JOB_STATUS_LABELS, type JobStatus } from '@/lib/jobs/types';
 
 interface JobStatusPollerProps {
   status: JobStatus;
@@ -45,12 +45,11 @@ export function JobStatusPoller({ status, error, resultFileId, exceededMaxAttemp
 
   return (
     <div className="space-y-2">
-      <p className="text-sm text-muted-foreground">Status: {status}…</p>
+      <p className="text-sm text-muted-foreground">{JOB_STATUS_LABELS[status]}…</p>
       {extra}
       {exceededMaxAttempts ? (
         <p className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-700 dark:text-amber-400">
-          Taking longer than expected. This isn&apos;t necessarily a client-side error — check back later or contact
-          an admin if it stays {status} for an unusually long time.
+          This takes longer than usual. Check back later, and contact your administrator if it does not finish.
         </p>
       ) : null}
     </div>

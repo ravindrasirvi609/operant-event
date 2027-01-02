@@ -23,6 +23,7 @@ import {
 import { useActiveOrganization } from '@/hooks/use-active-organization';
 import { useConferenceNav } from '@/hooks/use-conference-nav';
 import { useCurrentUser } from '@/hooks/use-current-user';
+import { useOrganizationCan } from '@/hooks/use-organization-can';
 import {
   ALL_ORGANIZATIONS_ITEM,
   conferenceIdFromPath,
@@ -56,11 +57,13 @@ export function AppSidebar() {
 function WorkspaceMenu() {
   const { activeOrgId } = useActiveOrganization();
   const { data: currentUser } = useCurrentUser();
+  const can = useOrganizationCan(activeOrgId);
+  const organizationPages = activeOrgId ? organizationNav(activeOrgId, can) : [];
 
   return (
     <>
       <MenuGroup label={null} items={[CONFERENCES_ITEM]} />
-      {activeOrgId ? <MenuGroup label="Organization" items={organizationNav(activeOrgId)} /> : null}
+      {organizationPages.length > 0 ? <MenuGroup label="Organization" items={organizationPages} /> : null}
       {/* Platform-wide, so it stays reachable for a Super Admin with no organization. */}
       {currentUser?.isSuperAdmin ? <MenuGroup label="Platform" items={[ALL_ORGANIZATIONS_ITEM]} /> : null}
     </>

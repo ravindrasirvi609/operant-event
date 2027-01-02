@@ -14,6 +14,12 @@ export interface Organization {
   brandColor: string | null;
 }
 
+/** One of the caller's own organizations. */
+export interface MyOrganization extends Organization {
+  /** What they may do in all of it. Roles limited to an event do not count. */
+  permissions: string[];
+}
+
 /** Shape returned only by GET /organizations (Super Admin's all-organizations list). */
 export interface OrganizationWithMemberCount extends Organization {
   _count: { memberships: number };

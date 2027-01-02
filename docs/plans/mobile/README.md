@@ -5,6 +5,7 @@ One React Native app (`apps/mobile`, Expo SDK 58, Expo Router, TypeScript) for e
 ## How it works
 
 - **One account, many organizations.** Attendee, author and reviewer screens need no organization, as in the API. The Organize tab appears for members of an organization and works in one organization at a time; its id goes out as `x-organization-id` on organizer calls only.
+- **A different role at each event.** `GET my-events` says what somebody does at every event. Home lists those events with the roles, and one screen per event leads to the ticket, reviews, abstracts, talks, check-in or workspace. Team pages first switch to the organization of that event.
 - **Roles come from the API.** Each organizer screen asks `conferences/:id/my-permissions` and shows only what the member may do. The API still checks every call.
 - **No account needed to look around.** Events of every organization, event pages and programmes are open to everyone. Registering or submitting an abstract asks to sign in and leads back to the event.
 - **Light and colourful.** The app is light even on a phone in dark mode. Six colours (`src/theme/index.ts`) each stand for a subject, so payments are always green and certificates always yellow. A test checks that text can be read on all of them.

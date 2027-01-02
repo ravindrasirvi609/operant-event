@@ -19,7 +19,8 @@ import {
   useImportJob,
 } from '@/hooks/use-imports';
 import { uploadFileToOrganization } from '@/lib/api/upload-file';
-import { IMPORT_TYPES, type ImportType } from '@/lib/jobs/types';
+import { IMPORT_TYPE_LABELS, IMPORT_TYPES, type ImportType } from '@/lib/jobs/types';
+import { formatDateTime } from '@/lib/format/date';
 
 export function ImportRequestForm({
   conferenceId,
@@ -81,13 +82,13 @@ export function ImportRequestForm({
               aria-label="Import type"
               className="h-11 w-full"
             >
-              <SelectValue placeholder="Import type" />
+              <SelectValue>{IMPORT_TYPE_LABELS[type]}</SelectValue>
             </SelectTrigger>
 
             <SelectContent>
               {IMPORT_TYPES.map((item) => (
                 <SelectItem key={item} value={item}>
-                  {item}
+                  {IMPORT_TYPE_LABELS[item]}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -100,6 +101,7 @@ export function ImportRequestForm({
             ref={fileInputRef}
             id="import-csv-file"
             type="file"
+            aria-label="CSV file"
             accept=".csv,text/csv"
             className="sr-only"
             onChange={(event) =>
@@ -207,7 +209,7 @@ function ImportJobRow({
   createdAt,
 }: {
   importId: string;
-  type: string;
+  type: ImportType;
   createdAt: string;
 }) {
   const job = useImportJob(importId);
@@ -223,7 +225,7 @@ function ImportJobRow({
   return (
     <div className="space-y-2">
       <p className="text-xs text-muted-foreground">
-        {type} · {new Date(createdAt).toLocaleString()}
+        {IMPORT_TYPE_LABELS[type]} · {formatDateTime(createdAt)}
       </p>
 
       <JobStatusPoller

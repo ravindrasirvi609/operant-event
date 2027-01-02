@@ -1,9 +1,8 @@
 'use client';
 
-import { ChevronsUpDown, ClipboardCheck, LogOut, Monitor, Ticket } from 'lucide-react';
+import { CalendarDays, ChevronsUpDown, ClipboardCheck, LogOut, Mic2, Monitor, Ticket } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
   DropdownMenu,
@@ -18,17 +17,11 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuSkeleton } from '@/components/ui/sidebar';
 import { useCurrentUser } from '@/hooks/use-current-user';
+import { logOut } from '@/lib/auth/log-out';
 
 export function AccountMenu() {
-  const router = useRouter();
   const { theme, setTheme } = useTheme();
   const { data: user, isPending } = useCurrentUser();
-
-  async function handleLogout() {
-    await fetch('/api/auth/logout', { method: 'POST' });
-    router.push('/login');
-    router.refresh();
-  }
 
   if (isPending) {
     return <SidebarMenuSkeleton showIcon />;
@@ -53,12 +46,20 @@ export function AccountMenu() {
           </DropdownMenuTrigger>
           <DropdownMenuContent side="top" align="start" className="min-w-60">
             <DropdownMenuGroup>
+              <DropdownMenuItem render={<Link href="/my-events" />}>
+                <CalendarDays /> My events
+              </DropdownMenuItem>
               <DropdownMenuItem render={<Link href="/registrations" />}>
                 <Ticket /> My registrations
               </DropdownMenuItem>
               {user?.isReviewer ? (
                 <DropdownMenuItem render={<Link href="/my-reviews" />}>
                   <ClipboardCheck /> My reviews
+                </DropdownMenuItem>
+              ) : null}
+              {user?.isSpeaker ? (
+                <DropdownMenuItem render={<Link href="/my-talks" />}>
+                  <Mic2 /> My talks
                 </DropdownMenuItem>
               ) : null}
               <DropdownMenuItem render={<Link href="/account/sessions" />}>
@@ -75,7 +76,7 @@ export function AccountMenu() {
               </DropdownMenuRadioGroup>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={handleLogout}>
+            <DropdownMenuItem onClick={logOut}>
               <LogOut /> Log out
             </DropdownMenuItem>
           </DropdownMenuContent>

@@ -2,10 +2,12 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
+import { toast } from 'sonner';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { errorMessage } from '@/lib/api/error-message';
 import { endOfDayIso, startOfDayIso } from '@/lib/dates/date-input';
 import { useCreateRegistrationType } from '@/hooks/use-registration-categories';
 
@@ -33,15 +35,19 @@ export function RegistrationTypeForm({ conferenceId, categoryId }: { conferenceI
   } = useForm<TypeValues>({ resolver: zodResolver(typeSchema) });
 
   async function onSubmit(values: TypeValues) {
-    await createType.mutateAsync({
-      name: values.name,
-      price: Number(values.price),
-      currency: values.currency,
-      startDate: startOfDayIso(values.startDate)!,
-      endDate: endOfDayIso(values.endDate)!,
-      capacity: values.capacity ? Number(values.capacity) : undefined,
-    });
-    reset();
+    try {
+      await createType.mutateAsync({
+        name: values.name,
+        price: Number(values.price),
+        currency: values.currency,
+        startDate: startOfDayIso(values.startDate)!,
+        endDate: endOfDayIso(values.endDate)!,
+        capacity: values.capacity ? Number(values.capacity) : undefined,
+      });
+      reset();
+    } catch (error) {
+      toast.error(errorMessage(error, 'The pricing window was not added. Try again.'));
+    }
   }
 
   return (

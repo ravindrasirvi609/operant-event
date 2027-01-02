@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { apiPost } from '@/lib/api/client';
+import { errorMessage } from '@/lib/api/error-message';
 
 type Status = 'idle' | 'verifying' | 'success' | 'error';
 
@@ -11,31 +13,20 @@ export function VerifyEmailForm() {
   const searchParams = useSearchParams();
   const token = searchParams.get('token');
   const [status, setStatus] = useState<Status>(token ? 'verifying' : 'idle');
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!token) {
       return;
     }
     let cancelled = false;
-    fetch('/api/proxy/auth/verify-email', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ token }),
-    })
-      .then(async (response) => {
-        if (cancelled) return;
-        if (response.ok) {
-          setStatus('success');
-        } else {
-          const body = await response.json().catch(() => ({ message: 'Verification failed.' }));
-          setErrorMessage(body.message ?? 'Verification failed.');
-          setStatus('error');
-        }
+    apiPost('auth/verify-email', { token })
+      .then(() => {
+        if (!cancelled) setStatus('success');
       })
-      .catch(() => {
+      .catch((reason: unknown) => {
         if (!cancelled) {
-          setErrorMessage('Something went wrong. Please try again.');
+          setError(errorMessage(reason, 'Something went wrong. Please try again.'));
           setStatus('error');
         }
       });
@@ -63,9 +54,20 @@ export function VerifyEmailForm() {
         </>
       ) : null}
       {status === 'error' ? (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage}
-        </p>
+        <>
+          <h1 className="text-xl font-semibold">Your email was not verified</h1>
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            If you opened this link before, your address is already verified. Otherwise{' '}
+            <Link href="/password-reset" className="underline underline-offset-4">
+              reset your password
+            </Link>
+            : the link in that email verifies your address too.
+          </p>
+          <Button render={<Link href="/login" />}>Continue to log in</Button>
+        </>
       ) : null}
     </div>
   );

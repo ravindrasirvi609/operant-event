@@ -1,6 +1,7 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { describe, expect, it, vi } from 'vitest';
 import { DynamicFormField } from './dynamic-field-renderer';
 import type { ConferenceFormField } from '@/lib/conferences/form-field.types';
@@ -169,4 +170,23 @@ describe('DynamicFormField', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent('This field is required.');
   });
+});
+
+it('says when a file was not uploaded', async () => {
+  const error = vi.spyOn(toast, 'error');
+  const onChange = vi.fn();
+  render(
+    <DynamicFormField
+      field={makeField({ fieldType: 'FILE' })}
+      value={undefined}
+      onChange={onChange}
+      uploadFile={() => Promise.reject(new Error('The file is too large.'))}
+    />,
+  );
+  await userEvent.upload(
+    screen.getByLabelText('Upload PDF'),
+    new File(['x'], 'abstract.pdf', { type: 'application/pdf' }),
+  );
+  await waitFor(() => expect(error).toHaveBeenCalledWith('The file is too large.'));
+  expect(onChange).not.toHaveBeenCalled();
 });

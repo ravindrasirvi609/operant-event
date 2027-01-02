@@ -8,7 +8,7 @@ export function Figures({ className, children }: { className?: string; children:
   );
 }
 
-export function Figure({ label, value, isUrgent = false }: { label: string; value: number; isUrgent?: boolean }) {
+export function Figure({ label, value, isUrgent = false }: { label: string; value: number | string; isUrgent?: boolean }) {
   return (
     <div className="flex flex-col-reverse justify-end gap-1 bg-card p-4 md:p-5">
       <dt className="text-sm text-muted-foreground">{label}</dt>

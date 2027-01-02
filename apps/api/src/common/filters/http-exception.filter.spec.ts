@@ -42,6 +42,25 @@ describe('HttpExceptionFilter', () => {
     );
   });
 
+  it.each([
+    ['PayloadTooLargeError', undefined, 413],
+    ['PrismaClientValidationError', undefined, 400],
+    ['PrismaClientKnownRequestError', 'P2002', 409],
+    ['PrismaClientKnownRequestError', 'P2003', 400],
+    ['PrismaClientKnownRequestError', 'P2025', 404],
+    ['PrismaClientKnownRequestError', 'P1001', 500],
+  ])('answers %s %s with %i, without its details', (name, code, status) => {
+    const { host, response } = buildHost();
+
+    filter.catch(
+      Object.assign(new Error('secret detail'), { name, code }),
+      host,
+    );
+
+    expect(response.status).toHaveBeenCalledWith(status);
+    expect(JSON.stringify(response.json.mock.calls)).not.toContain('secret');
+  });
+
   it('joins a class-validator array message into a single string', () => {
     const { host, response } = buildHost();
 

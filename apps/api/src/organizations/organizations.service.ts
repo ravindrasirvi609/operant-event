@@ -5,14 +5,24 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
+import type { Prisma } from '@operant-event/database';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { TokenService } from '../common/tokens/token.service';
-import { AUTH_MAILER, type AuthMailer } from '../auth/auth-mailer.interface';
+import {
+  AUTH_MAILER,
+  type AuthInvitationDetails,
+  type AuthMailer,
+} from '../auth/auth-mailer.interface';
 import { toPermissionKey } from '../common/permissions/permission-resolver';
+import { permissionsAt } from '../common/permissions/scoped-access';
 import { TRACK_PERMISSIONS } from '../common/permissions/permissions.catalogue';
-import { slugify } from '../common/utils/slugify';
+import { findUserByEmail } from '../common/utils/find-user-by-email.util';
+import { normalizeEmail } from '../common/utils/same-email.util';
+import { slugOr } from '../common/utils/slugify';
 import type { CreateOrganizationDto } from './dto/create-organization.dto';
 import type { UpdateOrganizationDto } from './dto/update-organization.dto';
 import type { InviteMemberDto } from './dto/invite-member.dto';
@@ -38,8 +48,20 @@ interface RoleScope {
 const OWNER_ROLE_NAME = 'Organization Owner';
 const INVITE_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
 
+/** Not answered yet, or cancelled before it was. */
+const isInvitation = ({
+  status,
+  joinedAt,
+}: {
+  status: string;
+  joinedAt: Date | null;
+}): boolean =>
+  status === 'INVITED' || (status === 'DEACTIVATED' && joinedAt === null);
+
 @Injectable()
 export class OrganizationsService {
+  private readonly logger = new Logger(OrganizationsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly tokenService: TokenService,
@@ -52,14 +74,14 @@ export class OrganizationsService {
    * Called exclusively by SuperAdmin-gated routes. The caller supplies the
    * intended owner's email and name; if no account exists for that email, one
    * is created with INVITED status and a set-password email is dispatched so
-   * the owner can activate their account. If an account already exists, they
-   * are simply added as Organization Owner of the new org.
+   * the owner can activate their account. An account with a confirmed address
+   * becomes the owner at once; any other has to accept an invitation first.
    *
    * All DB writes run inside a single transaction to keep the org, owner, and
    * membership consistent even on partial failure.
    */
   async create(dto: CreateOrganizationDto) {
-    const slug = slugify(dto.slug ?? dto.name);
+    const slug = slugOr('organization', dto.slug ?? dto.name);
 
     // Not findUnique on the compound (organizationId, name) index: Postgres
     // never treats two NULLs as equal, even under a unique constraint, so
@@ -74,97 +96,104 @@ export class OrganizationsService {
       );
     }
 
-    // Check whether the designated owner already has an account before we
-    // enter the transaction, so we know whether to send an invite after commit.
-    const existingOwner = await this.prisma.user.findUnique({
-      where: { email: dto.ownerEmail },
-      select: { id: true },
-    });
+    const existingOwner = await findUserByEmail(this.prisma, dto.ownerEmail);
+    // Anyone can register with an address they don't own, so an account only
+    // gets the organization straight away once its address is confirmed.
+    const isConfirmed = Boolean(existingOwner?.emailVerifiedAt);
 
-    let newOwnerCreated = false;
-    let inviteToken: string | undefined;
+    const { organization, owner, membership } = await this.prisma.$transaction(
+      async (tx) => {
+        // Guard slug uniqueness inside the transaction.
+        const slugTaken = await tx.organization.findUnique({ where: { slug } });
+        if (slugTaken) {
+          throw new ConflictException(
+            `An organization with slug "${slug}" already exists.`,
+          );
+        }
 
-    const organization = await this.prisma.$transaction(async (tx) => {
-      // Guard slug uniqueness inside the transaction.
-      const slugTaken = await tx.organization.findUnique({ where: { slug } });
-      if (slugTaken) {
-        throw new ConflictException(
-          `An organization with slug "${slug}" already exists.`,
-        );
-      }
+        const owner =
+          existingOwner ??
+          (await tx.user.create({
+            data: {
+              email: normalizeEmail(dto.ownerEmail),
+              firstName: dto.ownerFirstName,
+              lastName: dto.ownerLastName,
+              passwordHash: this.unusablePasswordHash(),
+              status: 'INVITED',
+            },
+          }));
 
-      let ownerId: string;
-      if (!existingOwner) {
-        // Create a stub account; the owner will set their password via the
-        // token we issue below (same "invite by email" pattern as inviteMember).
-        const newUser = await tx.user.create({
+        const organization = await tx.organization.create({
           data: {
-            email: dto.ownerEmail,
-            firstName: dto.ownerFirstName,
-            lastName: dto.ownerLastName,
-            passwordHash: this.unusablePasswordHash(),
-            status: 'INVITED',
+            name: dto.name,
+            slug,
+            contactEmail: dto.contactEmail,
+            contactPhone: dto.contactPhone,
+            website: dto.website,
           },
         });
-        ownerId = newUser.id;
-        newOwnerCreated = true;
 
-        const { token, tokenHash } = this.tokenService.issueRefreshToken();
-        inviteToken = token;
-        await tx.passwordResetToken.create({
+        const membership = await tx.organizationMembership.create({
           data: {
-            userId: ownerId,
-            tokenHash,
-            expiresAt: new Date(Date.now() + INVITE_TTL_MS),
+            organizationId: organization.id,
+            userId: owner.id,
+            status: isConfirmed ? 'ACTIVE' : 'INVITED',
+            joinedAt: isConfirmed ? new Date() : null,
+            roles: { create: { roleId: ownerRole.id } },
           },
         });
-      } else {
-        ownerId = existingOwner.id;
-      }
 
-      const org = await tx.organization.create({
-        data: {
-          name: dto.name,
-          slug,
-          contactEmail: dto.contactEmail,
-          contactPhone: dto.contactPhone,
-          website: dto.website,
-        },
-      });
+        return { organization, owner, membership };
+      },
+    );
 
-      await tx.organizationMembership.create({
-        data: {
-          organizationId: org.id,
-          userId: ownerId,
-          status: 'ACTIVE',
-          joinedAt: new Date(),
-          roles: { create: { roleId: ownerRole.id } },
-        },
-      });
-
-      return org;
-    });
-
-    // Send invite after the transaction commits so a mailer failure doesn't
-    // roll back the already-created org.
-    if (newOwnerCreated && inviteToken) {
-      await this.mailer.sendOrganizationInvitation(
-        { email: dto.ownerEmail, firstName: dto.ownerFirstName },
-        inviteToken,
-        {
-          organizationName: organization.name,
-          roleName: OWNER_ROLE_NAME,
-        },
-      );
+    if (!isConfirmed) {
+      // The organization exists by now. Without the email, the invitation can
+      // be sent again from its list of members.
+      await this.sendInvitation(owner, membership.id, {
+        organizationName: organization.name,
+        roleName: OWNER_ROLE_NAME,
+      }).catch((error: unknown) => this.logUnsent(membership.id, error));
     }
 
     return organization;
   }
 
+  /** With what the caller may do in each one as a whole. Roles limited to an event do not count. */
   async findMine(userId: string) {
-    return this.prisma.organization.findMany({
+    const organizations = await this.prisma.organization.findMany({
       where: { memberships: { some: { userId, status: 'ACTIVE' } } },
+      include: {
+        memberships: {
+          where: { userId },
+          select: {
+            roles: {
+              select: {
+                scopes: { select: { conferenceId: true, trackId: true } },
+                role: {
+                  select: {
+                    permissions: { select: { permission: true } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
     });
+    return organizations.map(({ memberships, ...organization }) => ({
+      ...organization,
+      permissions: [
+        ...permissionsAt(
+          memberships
+            .flatMap(({ roles }) => roles)
+            .map(({ role, scopes }) => ({
+              scopes,
+              permissions: role.permissions.map(({ permission }) => permission),
+            })),
+        ),
+      ],
+    }));
   }
 
   /** Platform Super Admin only — every organization on the platform, regardless
@@ -259,70 +288,101 @@ export class OrganizationsService {
       select: { name: true },
     });
 
-    let user = await this.prisma.user.findUnique({
-      where: { email: dto.email },
-    });
-
-    if (user) {
-      const existingMembership =
-        await this.prisma.organizationMembership.findUnique({
-          where: {
-            organizationId_userId: { organizationId, userId: user.id },
-          },
-        });
-      if (existingMembership) {
-        throw new ConflictException(
-          'This user is already a member or has a pending invitation for this organization.',
-        );
-      }
-    } else {
-      user = await this.prisma.user.create({
+    const user =
+      (await findUserByEmail(this.prisma, dto.email)) ??
+      (await this.prisma.user.create({
         data: {
-          email: dto.email,
+          email: normalizeEmail(dto.email),
           firstName: dto.firstName,
           lastName: dto.lastName,
           passwordHash: this.unusablePasswordHash(),
           status: 'INVITED',
         },
-      });
-    }
+      }));
 
-    const membership = await this.prisma.organizationMembership.create({
-      data: {
-        organizationId,
-        userId: user.id,
-        status: 'INVITED',
-        roles: { create: this.toMembershipRoles(grants) },
-      },
+    const existing = await this.prisma.organizationMembership.findUnique({
+      where: { organizationId_userId: { organizationId, userId: user.id } },
+      include: { roles: { include: { role: { include: WITH_PERMISSIONS } } } },
     });
-
-    const recipient = { email: user.email, firstName: user.firstName };
-    const details = {
-      organizationName: organization.name,
-      roleName: grants.map(({ role }) => role.name).join(', '),
-    };
-
-    // INVITED means they have never chosen a password, whichever organization
-    // invited them first. Everyone else signs in and answers the invitation.
-    if (user.status === 'INVITED') {
-      const { token, tokenHash } = this.tokenService.issueRefreshToken();
-      await this.prisma.passwordResetToken.create({
-        data: {
-          userId: user.id,
-          tokenHash,
-          expiresAt: new Date(Date.now() + INVITE_TTL_MS),
-        },
-      });
-      await this.mailer.sendOrganizationInvitation(recipient, token, details);
-    } else {
-      await this.mailer.sendMembershipInvitation(
-        recipient,
-        details,
-        membership.id,
+    if (existing && !isInvitation(existing)) {
+      throw new ConflictException(
+        existing.status === 'DEACTIVATED'
+          ? 'This person was deactivated. Reactivate them in the list of members.'
+          : 'This person is already a member of this organization.',
+      );
+    }
+    if (existing) {
+      this.assertWithinPermissions(
+        actorPermissions,
+        existing.roles.map(({ role }) => role),
+        'You cannot change a member who has more access than you.',
       );
     }
 
+    const roles = this.toMembershipRoles(grants);
+    // Inviting somebody again sends the email again, with the roles given now.
+    const membership = existing
+      ? await this.prisma.organizationMembership.update({
+          where: { id: existing.id },
+          data: {
+            status: 'INVITED',
+            invitedAt: new Date(),
+            roles: { deleteMany: {}, create: roles },
+          },
+        })
+      : await this.prisma.organizationMembership.create({
+          data: {
+            organizationId,
+            userId: user.id,
+            status: 'INVITED',
+            roles: { create: roles },
+          },
+        });
+
+    try {
+      await this.sendInvitation(user, membership.id, {
+        organizationName: organization.name,
+        roleName: grants.map(({ role }) => role.name).join(', '),
+      });
+    } catch (error) {
+      this.logUnsent(membership.id, error);
+      throw new ServiceUnavailableException(
+        'The invitation is saved, but its email could not be sent. Send it again in a few minutes.',
+      );
+    }
     return membership;
+  }
+
+  private async sendInvitation(
+    user: { id: string; email: string; firstName: string; status: string },
+    membershipId: string,
+    details: AuthInvitationDetails,
+  ): Promise<void> {
+    const recipient = { email: user.email, firstName: user.firstName };
+    // INVITED means they have never chosen a password, whichever organization
+    // invited them first. Everyone else signs in and answers the invitation.
+    if (user.status !== 'INVITED') {
+      // The mail service drops an email it has already sent under the same id.
+      const id = `${membershipId}:${Date.now()}`;
+      await this.mailer.sendMembershipInvitation(recipient, details, id);
+      return;
+    }
+    const { token, tokenHash } = this.tokenService.issueRefreshToken();
+    await this.prisma.passwordResetToken.create({
+      data: {
+        userId: user.id,
+        tokenHash,
+        expiresAt: new Date(Date.now() + INVITE_TTL_MS),
+      },
+    });
+    await this.mailer.sendOrganizationInvitation(recipient, token, details);
+  }
+
+  private logUnsent(membershipId: string, error: unknown): void {
+    this.logger.error(
+      `The email of invitation ${membershipId} could not be sent.`,
+      error instanceof Error ? error.stack : String(error),
+    );
   }
 
   /** Invitations this user has not answered yet. */
@@ -367,14 +427,21 @@ export class OrganizationsService {
   /** Removes the invitation, so the organization can invite them again. */
   async declineInvitation(userId: string, membershipId: string): Promise<void> {
     await this.assertInvitation(userId, membershipId);
-    await this.prisma.$transaction([
-      this.prisma.membershipRole.deleteMany({
-        where: { membership: { id: membershipId, userId, status: 'INVITED' } },
-      }),
-      this.prisma.organizationMembership.deleteMany({
-        where: { id: membershipId, userId, status: 'INVITED' },
-      }),
-    ]);
+    await this.prisma.$transaction((tx) =>
+      this.removeInvitation(tx, membershipId),
+    );
+  }
+
+  private async removeInvitation(
+    tx: Prisma.TransactionClient,
+    membershipId: string,
+  ): Promise<void> {
+    await tx.membershipRole.deleteMany({
+      where: { membership: { id: membershipId, status: 'INVITED' } },
+    });
+    await tx.organizationMembership.deleteMany({
+      where: { id: membershipId, status: 'INVITED' },
+    });
   }
 
   private async assertInvitation(
@@ -427,6 +494,15 @@ export class OrganizationsService {
         'You cannot change a member who has more access than you.',
       );
 
+      if (membership.status === 'INVITED' && dto.status === 'DEACTIVATED') {
+        await this.removeInvitation(tx, membershipId);
+        return;
+      }
+      if (dto.status === 'ACTIVE' && isInvitation(membership)) {
+        throw new ConflictException(
+          'Only they can accept the invitation. You can send it again.',
+        );
+      }
       if (dto.status !== undefined) {
         await tx.organizationMembership.update({
           where: { id: membershipId },

@@ -39,7 +39,9 @@ import { OrganizationsService } from './organizations.service';
 // real SuperAdminGuard can proceed to its DB check.
 class StubJwtGuard implements CanActivate {
   canActivate(ctx: ExecutionContext): boolean {
-    const req = ctx.switchToHttp().getRequest<{ headers: Record<string, string>; user?: unknown }>();
+    const req = ctx
+      .switchToHttp()
+      .getRequest<{ headers: Record<string, string>; user?: unknown }>();
     const userId = req.headers['x-test-user-id'];
     if (!userId) {
       throw new UnauthorizedException('No authentication token provided.');
@@ -60,7 +62,11 @@ const VALID_DTO = {
 };
 
 /** Stub org returned by the mocked OrganizationsService.create(). */
-const STUB_ORG = { id: 'org-1', name: 'Test Conference Society', slug: 'test-conference-society' };
+const STUB_ORG = {
+  id: 'org-1',
+  name: 'Test Conference Society',
+  slug: 'test-conference-society',
+};
 
 // ── Test suite ─────────────────────────────────────────────────────────────
 
@@ -83,9 +89,12 @@ describe('POST /api/v1/organizations — guard chain', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [OrganizationsController],
       providers: [
-        { provide: OrganizationsService, useValue: { create: orgsServiceCreate } },
+        {
+          provide: OrganizationsService,
+          useValue: { create: orgsServiceCreate },
+        },
         { provide: PrismaService, useValue: mockPrisma },
-        SuperAdminGuard,  // ← real guard under test; injected with the mock above
+        SuperAdminGuard, // ← real guard under test; injected with the mock above
       ],
     })
       // Replace JwtAuthGuard everywhere in this module with our stub.
@@ -97,7 +106,11 @@ describe('POST /api/v1/organizations — guard chain', () => {
     // Mirror the global prefix and ValidationPipe applied in main.ts.
     app.setGlobalPrefix('api/v1');
     app.useGlobalPipes(
-      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
     );
     await app.init();
   });
@@ -154,7 +167,7 @@ describe('POST /api/v1/organizations — guard chain', () => {
     const res = await request(app.getHttpServer())
       .post('/api/v1/organizations')
       .set('x-test-user-id', 'super-admin-id')
-      .send({ name: 'No Owner Fields Here' });  // ownerEmail/First/Last omitted
+      .send({ name: 'No Owner Fields Here' }); // ownerEmail/First/Last omitted
     expect(res.status).toBe(400);
     expect(orgsServiceCreate).not.toHaveBeenCalled();
   });
@@ -203,9 +216,13 @@ describe('GET /api/v1/organizations and PATCH /:id/status — guard chain', () =
   beforeEach(async () => {
     prismaUserFindUnique = jest.fn();
     orgsServiceFindAll = jest.fn().mockResolvedValue([STUB_ORG]);
-    orgsServiceUpdateStatus = jest.fn().mockResolvedValue({ ...STUB_ORG, status: 'SUSPENDED' });
+    orgsServiceUpdateStatus = jest
+      .fn()
+      .mockResolvedValue({ ...STUB_ORG, status: 'SUSPENDED' });
 
-    const mockPrisma = { user: { findUnique: prismaUserFindUnique } } as unknown as PrismaService;
+    const mockPrisma = {
+      user: { findUnique: prismaUserFindUnique },
+    } as unknown as PrismaService;
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [OrganizationsController],
@@ -228,7 +245,11 @@ describe('GET /api/v1/organizations and PATCH /:id/status — guard chain', () =
     app = module.createNestApplication();
     app.setGlobalPrefix('api/v1');
     app.useGlobalPipes(
-      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
     );
     await app.init();
   });

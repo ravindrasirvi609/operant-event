@@ -35,14 +35,19 @@ export function FileField({
     setProblem(undefined);
     try {
       const file = await pick();
-      if (!file) {
-        return;
+      if (file) {
+        await upload(file);
       }
-      report(true);
-      onChange(await uploadOwnFile(file));
-      setName(file.name);
     } catch (error) {
       setProblem(errorMessage(error, "This file couldn't be opened. Choose another one."));
+    }
+  }
+
+  async function upload(file: PickedFile) {
+    report(true);
+    try {
+      onChange(await uploadOwnFile(file));
+      setName(file.name);
     } finally {
       report(false);
     }

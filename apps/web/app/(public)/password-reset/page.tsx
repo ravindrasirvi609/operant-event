@@ -8,6 +8,8 @@ import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { apiPost } from '@/lib/api/client';
+import { errorMessage } from '@/lib/api/error-message';
 
 const requestSchema = z.object({
   email: z.string().email('Enter a valid email address.'),
@@ -17,6 +19,7 @@ type RequestValues = z.infer<typeof requestSchema>;
 
 export default function PasswordResetRequestPage() {
   const [submitted, setSubmitted] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const {
     register,
     handleSubmit,
@@ -24,14 +27,15 @@ export default function PasswordResetRequestPage() {
   } = useForm<RequestValues>({ resolver: zodResolver(requestSchema) });
 
   async function onSubmit(values: RequestValues) {
-    await fetch('/api/proxy/auth/password-reset/request', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(values),
-    });
-    // Always show the same confirmation regardless of outcome — never
-    // reveal whether an email address has an account.
-    setSubmitted(true);
+    setSubmitError(null);
+    try {
+      // Also succeeds for an address without an account, so an error never
+      // reveals whether there is one.
+      await apiPost('auth/password-reset/request', values);
+      setSubmitted(true);
+    } catch (error) {
+      setSubmitError(errorMessage(error, 'The link could not be sent. Please try again.'));
+    }
   }
 
   if (submitted) {
@@ -57,6 +61,11 @@ export default function PasswordResetRequestPage() {
         <FormField label="Email" htmlFor="email" error={errors.email?.message}>
           <Input id="email" type="email" autoComplete="email" {...register('email')} />
         </FormField>
+        {submitError ? (
+          <p role="alert" className="text-sm text-destructive">
+            {submitError}
+          </p>
+        ) : null}
         <Button type="submit" className="w-full" disabled={isSubmitting}>
           {isSubmitting ? 'Sending…' : 'Send reset link'}
         </Button>

@@ -8,8 +8,24 @@ import type { PrismaService } from '../common/prisma/prisma.service';
 
 function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
   const base = {
-    reviewAssignment: { findFirst: jest.fn(), update: jest.fn() },
+    reviewAssignment: {
+      findFirst: jest.fn(),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
     review: { create: jest.fn() },
+    abstract: {
+      findUnique: jest
+        .fn()
+        .mockResolvedValue({ submittedBy: 'author-1', authors: [] }),
+    },
+    user: {
+      findUnique: jest.fn().mockResolvedValue({ email: 'user@example.com' }),
+    },
+    $transaction: jest.fn((work: unknown) =>
+      typeof work === 'function'
+        ? (work as (tx: unknown) => unknown)(base)
+        : Promise.all(work as Promise<unknown>[]),
+    ),
   };
   const baseRecord = base as unknown as Record<
     string,
@@ -30,15 +46,15 @@ const validDto = {
   recommendation: 'ACCEPT' as const,
 };
 
-describe('ReviewsService.submitReview', () => {
+describe('ReviewsService.submitReviewByUserId', () => {
   it('throws NotFoundException for an assignment that is not the reviewer’s', async () => {
     const prisma = fakePrisma({
       reviewAssignment: { findFirst: jest.fn().mockResolvedValue(null) },
     });
 
     await expect(
-      new ReviewsService(prisma).submitReview(
-        'reviewer-1',
+      new ReviewsService(prisma).submitReviewByUserId(
+        'user-1',
         'assignment-1',
         validDto,
       ),
@@ -57,8 +73,8 @@ describe('ReviewsService.submitReview', () => {
     });
 
     await expect(
-      new ReviewsService(prisma).submitReview(
-        'reviewer-1',
+      new ReviewsService(prisma).submitReviewByUserId(
+        'user-1',
         'assignment-1',
         validDto,
       ),
@@ -77,8 +93,8 @@ describe('ReviewsService.submitReview', () => {
     });
 
     await expect(
-      new ReviewsService(prisma).submitReview(
-        'reviewer-1',
+      new ReviewsService(prisma).submitReviewByUserId(
+        'user-1',
         'assignment-1',
         validDto,
       ),
@@ -87,7 +103,7 @@ describe('ReviewsService.submitReview', () => {
 
   it('creates the review and marks the assignment COMPLETED', async () => {
     const create = jest.fn().mockResolvedValue({ id: 'review-1' });
-    const update = jest.fn().mockResolvedValue(undefined);
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
     const prisma = fakePrisma({
       reviewAssignment: {
         findFirst: jest.fn().mockResolvedValue({
@@ -95,13 +111,13 @@ describe('ReviewsService.submitReview', () => {
           status: 'PENDING',
           review: null,
         }),
-        update,
+        updateMany,
       },
       review: { create },
     });
 
-    await new ReviewsService(prisma).submitReview(
-      'reviewer-1',
+    await new ReviewsService(prisma).submitReviewByUserId(
+      'user-1',
       'assignment-1',
       validDto,
     );
@@ -119,14 +135,39 @@ describe('ReviewsService.submitReview', () => {
         recommendation: 'ACCEPT',
       },
     });
-    expect(update).toHaveBeenCalledWith({
-      where: { id: 'assignment-1' },
+    expect(updateMany).toHaveBeenCalledWith({
+      where: {
+        id: 'assignment-1',
+        status: { in: ['PENDING', 'IN_PROGRESS', 'OVERDUE'] },
+      },
       data: { status: 'COMPLETED' },
     });
   });
-});
 
-describe('ReviewsService.submitReviewByUserId', () => {
+  it('writes nothing when another submit was quicker', async () => {
+    const create = jest.fn();
+    const prisma = fakePrisma({
+      reviewAssignment: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'assignment-1',
+          status: 'PENDING',
+          review: null,
+        }),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
+      review: { create },
+    });
+
+    await expect(
+      new ReviewsService(prisma).submitReviewByUserId(
+        'user-1',
+        'assignment-1',
+        validDto,
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it('resolves the assignment through the reviewer.userId relation instead of a reviewerId', async () => {
     const findFirst = jest.fn().mockResolvedValue({
       id: 'assignment-1',
@@ -134,7 +175,7 @@ describe('ReviewsService.submitReviewByUserId', () => {
       review: null,
     });
     const prisma = fakePrisma({
-      reviewAssignment: { findFirst, update: jest.fn() },
+      reviewAssignment: { findFirst },
       review: { create: jest.fn().mockResolvedValue({ id: 'review-1' }) },
     });
 

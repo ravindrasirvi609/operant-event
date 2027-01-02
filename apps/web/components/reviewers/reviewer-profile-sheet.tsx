@@ -13,26 +13,25 @@ import { personName } from '@/lib/reviewers/summary';
 import type { Reviewer } from '@/lib/reviewers/types';
 
 interface ReviewerProfileSheetProps {
-  organizationId: string;
   /** The reviewer being edited; the sheet is closed without one. */
   reviewer: Reviewer | undefined;
   onClose: () => void;
 }
 
-export function ReviewerProfileSheet({ organizationId, reviewer, onClose }: ReviewerProfileSheetProps) {
+export function ReviewerProfileSheet({ reviewer, onClose }: ReviewerProfileSheetProps) {
   return (
     <Sheet open={Boolean(reviewer)} onOpenChange={(open) => (open ? undefined : onClose())}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-md">
         {reviewer ? (
-          <ProfileForm key={reviewer.id} organizationId={organizationId} reviewer={reviewer} onClose={onClose} />
+          <ProfileForm key={reviewer.id} reviewer={reviewer} onClose={onClose} />
         ) : null}
       </SheetContent>
     </Sheet>
   );
 }
 
-function ProfileForm({ organizationId, reviewer, onClose }: ReviewerProfileSheetProps & { reviewer: Reviewer }) {
-  const updateProfile = useUpdateReviewerProfile(organizationId);
+function ProfileForm({ reviewer, onClose }: ReviewerProfileSheetProps & { reviewer: Reviewer }) {
+  const updateProfile = useUpdateReviewerProfile();
   const { profile } = reviewer;
   const { register, handleSubmit } = useForm({
     defaultValues: {

@@ -1,9 +1,9 @@
-'use client';
-
-import { use } from 'react';
+import type { Metadata } from 'next';
 import { OrderStatusView } from '@/components/registrations/order-status-view';
 
-export default function OrderPage({ params }: { params: Promise<{ orderId: string }> }) {
-  const { orderId } = use(params);
+export const metadata: Metadata = { title: 'Order' };
+
+export default async function OrderPage({ params }: { params: Promise<{ orderId: string }> }) {
+  const { orderId } = await params;
   return <OrderStatusView orderId={orderId} />;
 }

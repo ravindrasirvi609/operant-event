@@ -17,8 +17,7 @@ function checkin(
     registration: {
       id: registrationId,
       registrationNumber: `REG-${registrationId}`,
-      userId: `user-${registrationId}`,
-      status: 'CHECKED_IN',
+      user: { firstName: 'Asha', lastName: 'Rao' },
     },
   };
 }

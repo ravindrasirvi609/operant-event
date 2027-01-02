@@ -81,6 +81,7 @@ export class TestPlatform {
       .compile();
     const app = module.createNestApplication<NestExpressApplication>({
       logger: false,
+      rawBody: true, // As in main.ts: payment webhooks are signed over it.
     });
     configureApp(app);
     // One listening server: otherwise every parallel request starts its own.
@@ -163,7 +164,11 @@ export class TestPlatform {
     ]);
     const event = await this.createEvent(organizationId, owner.userId, name);
     const reviewer = await this.prisma.reviewer.create({
-      data: { organizationId, userId: chair.userId },
+      data: {
+        organizationId,
+        userId: chair.userId,
+        conferences: { create: { conferenceId: event.conferenceId } },
+      },
     });
     return {
       ...event,
@@ -258,6 +263,7 @@ export class TestPlatform {
     { conferenceId }: TestEvent,
     submittedBy: string,
     trackId?: string,
+    status: 'DRAFT' | 'SUBMITTED' = 'SUBMITTED',
   ) {
     return this.prisma.abstract.create({
       data: {
@@ -265,7 +271,7 @@ export class TestPlatform {
         trackId,
         title: 'An abstract',
         submissionType: 'ORAL',
-        status: 'SUBMITTED',
+        status,
         submittedBy,
       },
     });

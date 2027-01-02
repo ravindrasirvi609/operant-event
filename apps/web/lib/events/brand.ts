@@ -17,10 +17,10 @@ export function externalHref(website: string): string {
   return /^https?:\/\//i.test(website) ? website : `https://${website}`;
 }
 
-/** "1 March 2027 – 2 March 2027", in the event's own time zone. */
-export function formatEventDates({ startDate, endDate, timezone }: { startDate: string; endDate: string; timezone: string }) {
+/** "1 March 2027 – 2 March 2027". The days are saved as midnight UTC, wherever the event is. */
+export function formatEventDates({ startDate, endDate }: { startDate: string; endDate: string }) {
   const format = (date: string) =>
-    new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: timezone });
+    new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   const [start, end] = [format(startDate), format(endDate)];
   return start === end ? start : `${start} – ${end}`;
 }

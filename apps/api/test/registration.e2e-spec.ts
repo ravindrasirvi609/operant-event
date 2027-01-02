@@ -248,8 +248,48 @@ describe('Registration', () => {
     });
   });
 
-  async function importRegistrations(tenant: Tenant, emails: string[]) {
-    const csv = `email,categoryName,typeName\n${emails.map((email) => `${email},Standard,Standard\n`).join('')}`;
+  describe('imported lists', () => {
+    it('register nobody twice, however the address is written', async () => {
+      const tenant = await platform.createTenant('alpha');
+      const { email } = people[0];
+      await importRegistrations(tenant, [email, email.toUpperCase()]);
+      await importRegistrations(tenant, [email]);
+      const registrations = await platform.prisma.registration.findMany({
+        where: { conferenceId: tenant.conferenceId },
+      });
+      expect(registrations).toMatchObject([{ status: 'PENDING' }]);
+    });
+
+    it('add reviewers to the event, also those of an earlier one', async () => {
+      const tenant = await platform.createTenant('alpha');
+      await platform.prisma.reviewerConference.deleteMany({
+        where: { reviewerId: tenant.reviewerId },
+      });
+      await importRows(
+        tenant,
+        'REVIEWERS',
+        `email\n${tenant.chair.email}\n${people[0].email}\n`,
+      );
+      expect(
+        await platform.prisma.reviewerConference.count({
+          where: { conferenceId: tenant.conferenceId },
+        }),
+      ).toBe(2);
+    });
+  });
+
+  const importRegistrations = (tenant: Tenant, emails: string[]) =>
+    importRows(
+      tenant,
+      'REGISTRATIONS',
+      `email,categoryName,typeName\n${emails.map((email) => `${email},Standard,Standard\n`).join('')}`,
+    );
+
+  async function importRows(
+    tenant: Tenant,
+    type: 'REGISTRATIONS' | 'REVIEWERS',
+    csv: string,
+  ) {
     const file = await platform.prisma.file.create({
       data: {
         organizationId: tenant.organizationId,
@@ -266,7 +306,7 @@ describe('Registration', () => {
         organizationId: tenant.organizationId,
         conferenceId: tenant.conferenceId,
         requestedBy: tenant.admin.userId,
-        type: 'REGISTRATIONS',
+        type,
         sourceFileId: file.id,
       },
     });

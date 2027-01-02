@@ -4,6 +4,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 export * from '@prisma/client';
 export { nextBusinessNumber } from './business-number';
 export { hasFreeSeat } from './registration-seat';
+export { generateQrCode, newRegistrationState } from './ticket-code';
 
 /** One shared construction path for the Postgres driver adapter — apps/api and apps/worker both use this instead of hand-rolling it. */
 export function createPrismaClient(options: { connectionString: string }): PrismaClient {

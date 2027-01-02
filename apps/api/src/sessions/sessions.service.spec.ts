@@ -1,11 +1,13 @@
 
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { SessionsService } from './sessions.service';
 import type { PrismaService } from '../common/prisma/prisma.service';
 import type { ScheduleConflictService } from './schedule-conflict.service';
 
-const CONFERENCE_START = new Date('2027-01-01T00:00:00.000Z');
-const CONFERENCE_END = new Date('2027-03-03T00:00:00.000Z');
 const SESSION_DATE = new Date('2027-01-01T00:00:00.000Z');
 
 function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
@@ -27,7 +29,15 @@ function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
         Promise.resolve(where.id.in.length),
       ),
     },
-    sessionSpeaker: { deleteMany: jest.fn(), createMany: jest.fn() },
+    sessionSpeaker: {
+      deleteMany: jest.fn(),
+      createMany: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
+    },
+    presentationAssignment: {
+      findMany: jest.fn().mockResolvedValue([]),
+      update: jest.fn(),
+    },
     $transaction: jest.fn((callback: (transaction: unknown) => unknown) =>
       callback(base),
     ),
@@ -309,6 +319,62 @@ describe('SessionsService.update', () => {
   });
 });
 
+describe('SessionsService.update of a session with talks', () => {
+  const at = (time: string) => new Date(`2027-01-01T${time}:00Z`);
+
+  // The session is from 10:00 to 11:00 UTC, its only talk from 10:30 to 10:50.
+  async function change(startTime: string, endTime: string) {
+    const prisma = fakePrisma({
+      programSession: {
+        findFirst: jest.fn().mockResolvedValue(validSession()),
+      },
+      conference: {
+        findFirst: jest.fn().mockResolvedValue(validConference()),
+      },
+      presentationAssignment: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'talk-1',
+            abstractId: null,
+            startTime: at('10:30'),
+            endTime: at('10:50'),
+          },
+        ]),
+      },
+    });
+    await new SessionsService(prisma, fakeConflictService()).update(
+      'org-1',
+      'session-1',
+      {
+        startTime: at(startTime).toISOString(),
+        endTime: at(endTime).toISOString(),
+      },
+    );
+    return jest.mocked(prisma.presentationAssignment.update).mock.calls;
+  }
+
+  it('moves the talks along', async () => {
+    await expect(change('14:00', '15:00')).resolves.toEqual([
+      [
+        {
+          where: { id: 'talk-1' },
+          data: { startTime: at('14:30'), endTime: at('14:50') },
+        },
+      ],
+    ]);
+  });
+
+  it('leaves the talks alone when the session only gets longer', async () => {
+    await expect(change('09:00', '11:00')).resolves.toEqual([]);
+  });
+
+  it('refuses times the talks do not fit into', async () => {
+    await expect(change('10:00', '10:40')).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+  });
+});
+
 describe('SessionsService.publish', () => {
   it('throws NotFoundException when the session is outside the caller organization', async () => {
     const prisma = fakePrisma({
@@ -466,6 +532,7 @@ describe('SessionsService.assignSpeakers', () => {
         { sessionId: 'session-1', speakerId: 'speaker-2', role: 'CHAIR' },
         { sessionId: 'session-1', speakerId: 'speaker-3', role: 'CO_CHAIR' },
       ],
+      skipDuplicates: true,
     });
 
     expect(update).toHaveBeenCalledWith({
@@ -476,53 +543,25 @@ describe('SessionsService.assignSpeakers', () => {
 });
 
 describe('SessionsService.findAllPublished', () => {
-  it('lists only PUBLISHED sessions for a conference, ordered by start time', async () => {
+  it('shows published sessions of public events, without the accounts of speakers', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
+    const prisma = fakePrisma({ programSession: { findMany } });
 
-    const prisma = fakePrisma({
-      programSession: {
-        create: jest.fn(),
-        update: jest.fn(),
-        findFirst: jest.fn(),
-        findMany,
-      },
+    await new SessionsService(prisma, fakeConflictService()).findAllPublished(
+      'conf-1',
+    );
+
+    const [[query]] = findMany.mock.calls;
+    expect(query.where).toMatchObject({
+      conferenceId: 'conf-1',
+      status: 'PUBLISHED',
+      conference: { status: { notIn: ['DRAFT', 'ARCHIVED'] } },
     });
-
-    const service = new SessionsService(prisma, fakeConflictService());
-
-    await service.findAllPublished('conf-1');
-
-    expect(findMany).toHaveBeenCalledWith({
-      where: { conferenceId: 'conf-1', status: 'PUBLISHED' },
-      orderBy: { startTime: 'asc' },
-      include: {
-        conference: { select: { timezone: true } },
-        track: true,
-        speakers: { include: { speaker: true } },
-        presentations: {
-  include: {
-    abstract: {
-      select: {
-        id: true,
-        submissionNumber: true,
-        title: true,
-      },
-    },
-    speaker: {
-      select: {
-        designation: true,
-        id: true,
-        institution: true,
-        name: true,
-      },
-    },
-  },
-  orderBy: {
-    startTime: 'asc',
-  },
-},
-      },
-    });
+    expect(query.orderBy).toEqual({ startTime: 'asc' });
+    const { speaker } = query.include.speakers.select;
+    expect(speaker.select).toMatchObject({ name: true });
+    expect(speaker.select).not.toHaveProperty('userId');
+    expect(speaker.select).not.toHaveProperty('email');
   });
 });
 

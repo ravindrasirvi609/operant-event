@@ -8,6 +8,10 @@ import { Button } from '@/components/ui/button';
 import { RegistrationStatusBadge } from '@/components/registrations/registration-status-badge';
 import { AsyncBoundary } from '@/components/query/async-boundary';
 import { useRegistration } from '@/hooks/use-registrations';
+import { hasTicket } from '@/lib/registrations/types';
+import { formatEventDates } from '@/lib/events/brand';
+import { formatDateTime } from '@/lib/format/date';
+import { formatMoney } from '@/lib/format/money';
 
 export default function RegistrationPage({
   params,
@@ -21,45 +25,39 @@ export default function RegistrationPage({
     <AsyncBoundary query={registrationQuery}>
       {(registration) => (
         <div className="max-w-lg space-y-6">
-          {/* Back to registration */}
-          
           <div>
-            <Button
-              nativeButton={false}
-              variant="ghost"
-              render={
-                <Link
-                  href={`/conferences/${registration.conferenceId}/register`}
-                />
-              }
-            >
+            <Button nativeButton={false} variant="ghost" render={<Link href="/registrations" />}>
               <span aria-hidden="true" className="mr-2">
                 ←
               </span>
-              Back to registration
+              My registrations
             </Button>
           </div>
-            
 
-          {/* Registration number and status */}
-          <div className="flex items-center justify-between gap-3">
-            <h1 className="text-xl font-semibold">
-              {registration.registrationNumber}
-            </h1>
-
-            <RegistrationStatusBadge status={registration.status} />
+          <div className="space-y-1">
+            <div className="flex items-start justify-between gap-3">
+              <h1 className="text-xl font-semibold">{registration.conference.name}</h1>
+              <RegistrationStatusBadge status={registration.status} />
+            </div>
+            <p className="text-sm text-muted-foreground">{formatEventDates(registration.conference)}</p>
+            <p className="text-sm text-muted-foreground">
+              {[registration.conference.venueName, registration.conference.city].filter(Boolean).join(', ')}
+            </p>
           </div>
 
           {/* Registration details */}
           <dl className="grid grid-cols-2 gap-2 text-sm">
+            <dt className="text-muted-foreground">Registration number</dt>
+            <dd>{registration.registrationNumber}</dd>
+
             <dt className="text-muted-foreground">Amount</dt>
             <dd>
-              {registration.totalAmount} {registration.currency}
+              {formatMoney(registration.totalAmount, registration.currency)}
             </dd>
 
             <dt className="text-muted-foreground">Registered at</dt>
             <dd>
-              {new Date(registration.registeredAt).toLocaleString()}
+              {formatDateTime(registration.registeredAt)}
             </dd>
           </dl>
 
@@ -77,11 +75,11 @@ export default function RegistrationPage({
             </Button>
           ) : null}
 
-          {/* Confirmed registration and QR code */}
-          {registration.status === 'CONFIRMED' && registration.qrCode ? (
+          {/* Ticket: stays at hand after check-in, for sessions and re-entry */}
+          {hasTicket(registration.status) && registration.qrCode ? (
             <div className="rounded-xl border bg-card p-6 text-center shadow-sm">
               <h2 className="text-lg font-semibold">
-                Registration Confirmed
+                Registration confirmed
               </h2>
 
               <p className="mt-1 text-sm text-muted-foreground">

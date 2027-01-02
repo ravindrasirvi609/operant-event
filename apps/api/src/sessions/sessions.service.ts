@@ -1,12 +1,15 @@
 
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { toInstant } from '../common/utils/event-time.util';
+import { PUBLIC_CONFERENCE } from '../public-events/public-conference';
 import { ScheduleConflictService } from './schedule-conflict.service';
+import { isWithinWindow, type TimeWindow } from './schedule-conflict.util';
 import type { CreateSessionDto } from './dto/create-session.dto';
 import type { UpdateSessionDto } from './dto/update-session.dto';
 import type { SpeakerAssignmentDto } from './dto/assign-speakers.dto';
@@ -32,6 +35,30 @@ const PROGRAM_INCLUDE = {
           name: true,
           designation: true,
           institution: true,
+        },
+      },
+    },
+  },
+} as const;
+
+/** The same for everybody: without the accounts and addresses of speakers. */
+const PUBLIC_PROGRAM_INCLUDE = {
+  ...PROGRAM_INCLUDE,
+  speakers: {
+    select: {
+      sessionId: true,
+      speakerId: true,
+      role: true,
+      speaker: {
+        select: {
+          id: true,
+          conferenceId: true,
+          name: true,
+          designation: true,
+          institution: true,
+          bio: true,
+          photoFileId: true,
+          country: true,
         },
       },
     },
@@ -71,7 +98,7 @@ export class SessionsService {
     return this.prisma.programSession.create({
       data: {
         conferenceId,
-        trackId: dto.trackId,
+        trackId: dto.trackId || null,
         title: dto.title,
         description: dto.description,
         room: dto.room,
@@ -119,13 +146,21 @@ export class SessionsService {
 
     await this.assertTrackInConference(session.conferenceId, dto.trackId);
 
-    const updated = await this.prisma.programSession.update({
+    const talks = await this.moveTalks(session, { startTime, endTime });
+    await this.assertSpeakersFree(session, { startTime, endTime });
+
+    return this.prisma.$transaction(async (tx) => {
+    for (const { id, ...window } of talks) {
+      await tx.presentationAssignment.update({ where: { id }, data: window });
+    }
+
+    const updated = await tx.programSession.update({
       where: { id: sessionId },
       data: {
-        ...(dto.trackId !== undefined && { trackId: dto.trackId }),
+        ...(dto.trackId !== undefined && { trackId: dto.trackId || null }),
         ...(dto.title !== undefined && { title: dto.title }),
         ...(dto.description !== undefined && { description: dto.description }),
-        ...(dto.room !== undefined && { room: dto.room.trim() }),
+        ...(dto.room !== undefined && { room: dto.room?.trim() }),
         ...(dto.sessionDate !== undefined && {
           sessionDate: new Date(dto.sessionDate),
         }),
@@ -137,13 +172,78 @@ export class SessionsService {
 
     // Keep published-program versioning behavior.
     if (session.status === 'PUBLISHED') {
-      await this.prisma.conference.update({
+      await tx.conference.update({
         where: { id: session.conferenceId },
         data: { scheduleVersion: { increment: 1 } },
       });
     }
 
     return updated;
+    });
+  }
+
+  /**
+   * Talks move along with their session. When only its length changes they
+   * stay where they are, as long as they still fit.
+   */
+  private async moveTalks(
+    session: TimeWindow & { id: string },
+    window: TimeWindow,
+  ): Promise<(TimeWindow & { id: string })[]> {
+    const shift = window.startTime.getTime() - session.startTime.getTime();
+    const isSameLength =
+      shift === window.endTime.getTime() - session.endTime.getTime();
+    if (shift === 0 && isSameLength) {
+      return [];
+    }
+    const talks = await this.prisma.presentationAssignment.findMany({
+      where: { sessionId: session.id },
+      select: { id: true, abstractId: true, startTime: true, endTime: true },
+    });
+    const fits = (by: number) =>
+      talks.every((talk) => isWithinWindow(moved(talk, by), window));
+    const by = (isSameLength ? [shift] : [0, shift]).find(fits);
+    if (by === undefined) {
+      throw new ConflictException(
+        'The talks of this session do not fit into the new times. Change the talks first.',
+      );
+    }
+    if (by === 0) {
+      return [];
+    }
+    for (const { abstractId, ...talk } of talks) {
+      if (abstractId) {
+        await this.scheduleConflictService.assertNoAbstractDoubleBooking(
+          abstractId,
+          session.id,
+          moved(talk, by),
+        );
+      }
+    }
+    return talks.map((talk) => ({ id: talk.id, ...moved(talk, by) }));
+  }
+
+  private async assertSpeakersFree(
+    session: TimeWindow & { id: string; conferenceId: string },
+    window: TimeWindow,
+  ): Promise<void> {
+    const settings = await this.prisma.conferenceSetting.findUnique({
+      where: { conferenceId: session.conferenceId },
+    });
+    if (!settings?.preventSpeakerOverlap) {
+      return;
+    }
+    const speakers = await this.prisma.sessionSpeaker.findMany({
+      where: { sessionId: session.id },
+      select: { speakerId: true },
+    });
+    for (const { speakerId } of speakers) {
+      await this.scheduleConflictService.assertNoSpeakerOverlap(
+        speakerId,
+        session.id,
+        window,
+      );
+    }
   }
 
   async publish(organizationId: string, sessionId: string) {
@@ -204,6 +304,7 @@ export class SessionsService {
           speakerId: assignment.speakerId,
           role: assignment.role,
         })),
+        skipDuplicates: true,
       });
 
       return tx.programSession.update({
@@ -254,9 +355,13 @@ export class SessionsService {
 
   findAllPublished(conferenceId: string) {
     return this.prisma.programSession.findMany({
-      where: { conferenceId, status: 'PUBLISHED' },
+      where: {
+        conferenceId,
+        status: 'PUBLISHED',
+        conference: PUBLIC_CONFERENCE,
+      },
       orderBy: { startTime: 'asc' },
-      include: PROGRAM_INCLUDE,
+      include: PUBLIC_PROGRAM_INCLUDE,
     });
   }
 
@@ -368,3 +473,8 @@ export class SessionsService {
     return session;
   }
 }
+
+const moved = (talk: TimeWindow, by: number): TimeWindow => ({
+  startTime: new Date(talk.startTime.getTime() + by),
+  endTime: new Date(talk.endTime.getTime() + by),
+});

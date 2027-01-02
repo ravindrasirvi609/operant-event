@@ -1,6 +1,7 @@
-import { hasFreeSeat, nextBusinessNumber, type PrismaClient } from '@operant-event/database';
+import { hasFreeSeat, newRegistrationState, nextBusinessNumber, type PrismaClient } from '@operant-event/database';
 import type { StorageProvider } from '@operant-event/storage';
 import { fromCsv, toCsv } from '../csv';
+import { findUserByEmail } from '../find-user';
 import { validateAuthorRow, validateRegistrationRow, validateReviewerRow } from './import-rows';
 
 export interface ImportProcessorDeps {
@@ -28,23 +29,29 @@ async function processAuthorRow(prisma: PrismaClient, organizationId: string, ro
   await prisma.author.create({ data: { ...rest, email, organizationId } });
 }
 
-async function processReviewerRow(prisma: PrismaClient, organizationId: string, row: Record<string, string>): Promise<void> {
+/** People review for an event, so the import adds them to the one it was started from. */
+async function processReviewerRow(
+  prisma: PrismaClient,
+  organizationId: string,
+  conferenceId: string,
+  row: Record<string, string>,
+): Promise<void> {
   const validated = validateReviewerRow(row);
   if (!validated.ok) {
     throw new Error(validated.error);
   }
-  const user = await prisma.user.findUnique({ where: { email: validated.value.email } });
-  if (!user) {
-    throw new Error(`No user found with email "${validated.value.email}".`);
-  }
-  const existing = await prisma.reviewer.findUnique({
+  const user = await findUserByEmail(prisma, validated.value.email);
+  // Idempotent: re-importing the same roster is a no-op success, not a failure.
+  const reviewer = await prisma.reviewer.upsert({
     where: { organizationId_userId: { organizationId, userId: user.id } },
+    create: { organizationId, userId: user.id, status: 'ACTIVE' },
+    update: {},
   });
-  if (existing) {
-    // Idempotent: re-importing the same roster is a no-op success, not a failure.
-    return;
-  }
-  await prisma.reviewer.create({ data: { organizationId, userId: user.id, status: 'ACTIVE' } });
+  await prisma.reviewerConference.upsert({
+    where: { reviewerId_conferenceId: { reviewerId: reviewer.id, conferenceId } },
+    create: { reviewerId: reviewer.id, conferenceId },
+    update: {},
+  });
 }
 
 /**
@@ -59,10 +66,7 @@ async function processRegistrationRow(prisma: PrismaClient, conferenceId: string
   }
   const { email, categoryName, typeName } = validated.value;
 
-  const user = await prisma.user.findUnique({ where: { email } });
-  if (!user) {
-    throw new Error(`No user found with email "${email}".`);
-  }
+  const user = await findUserByEmail(prisma, email);
 
   const category = await prisma.registrationCategory.findFirst({
     where: { conferenceId, name: categoryName },
@@ -78,7 +82,21 @@ async function processRegistrationRow(prisma: PrismaClient, conferenceId: string
 
   await prisma.$transaction(
     async (tx) => {
-      if (!(await hasFreeSeat(tx, type.id))) {
+      const free = await hasFreeSeat(tx, type.id);
+      // Importing the same list again must not register anybody twice.
+      const existing = await tx.registration.findFirst({
+        where: {
+          conferenceId,
+          userId: user.id,
+          status: { notIn: ['CANCELLED', 'REFUNDED'] },
+          registrationType: { is: { categoryId: category.id } },
+        },
+        select: { id: true },
+      });
+      if (existing) {
+        return;
+      }
+      if (!free) {
         throw new Error(`Registration type "${typeName}" is at capacity.`);
       }
       await tx.registration.create({
@@ -87,7 +105,7 @@ async function processRegistrationRow(prisma: PrismaClient, conferenceId: string
           registrationNumber: await nextBusinessNumber(tx, 'REG', conferenceId),
           userId: user.id,
           registrationTypeId: type.id,
-          status: 'PENDING',
+          ...newRegistrationState(type.price),
           totalAmount: type.price,
           currency: type.currency,
         },
@@ -108,7 +126,10 @@ async function processRow(
     case 'AUTHORS':
       return processAuthorRow(prisma, organizationId, row);
     case 'REVIEWERS':
-      return processReviewerRow(prisma, organizationId, row);
+      if (!conferenceId) {
+        throw new Error('This import has no conferenceId.');
+      }
+      return processReviewerRow(prisma, organizationId, conferenceId, row);
     case 'REGISTRATIONS':
       if (!conferenceId) {
         throw new Error('This import has no conferenceId.');

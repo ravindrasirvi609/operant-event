@@ -34,7 +34,11 @@ export function useCreateExhibitor(conferenceId: string) {
   });
 }
 
-export interface UpdateExhibitorInput extends Partial<CreateExhibitorInput> {
+/** `null` clears a field. */
+export interface UpdateExhibitorInput {
+  companyName?: string;
+  boothNumber?: string | null;
+  contactPerson?: string | null;
   paymentStatus?: SponsorPaymentStatus;
 }
 

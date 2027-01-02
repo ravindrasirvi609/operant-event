@@ -122,6 +122,59 @@ it('stays signed out when a renewal finishes after signing out', async () => {
   expect(saved()).toBeNull();
 });
 
+describe('when somebody else signs in during a renewal', () => {
+  const OTHER: Tokens = { accessToken: 'other', refreshToken: 'refresh-other' };
+
+  async function switchAccount(answerToRefresh: Response) {
+    let finishRefresh = () => {};
+    const setupResult = await setup(({ path, token }) => {
+      if (path === 'auth/refresh') {
+        return new Promise<Response>((resolve) => (finishRefresh = () => resolve(answerToRefresh)));
+      }
+      return path === 'auth/logout' || token === OTHER.accessToken ? json(200, { path }) : refused;
+    });
+    const { client } = setupResult;
+    const pending = client.get('a').catch((error: unknown) => error);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await client.end();
+    await client.start(OTHER);
+    finishRefresh();
+    return { ...setupResult, answer: await pending };
+  }
+
+  it('keeps the new account, and closes the renewed session of the one before', async () => {
+    const { client, calls, saved, answer } = await switchAccount(json(201, NEW));
+    expect(answer).toMatchObject({ status: 401 });
+    expect(saved()).toEqual(OTHER);
+    expect(calls.at(-1)).toMatchObject({
+      path: 'auth/logout',
+      body: JSON.stringify({ refreshToken: NEW.refreshToken }),
+    });
+    await expect(client.get('b')).resolves.toEqual({ path: 'b' });
+  });
+
+  it('does not sign the new account out when the renewal is refused', async () => {
+    const { saved, ended } = await switchAccount(refused);
+    expect(saved()).toEqual(OTHER);
+    expect(ended).not.toHaveBeenCalled();
+  });
+});
+
+it('does not repeat a call of the account before as the new one', async () => {
+  let failSlowCall = () => {};
+  const { client, calls } = await setup(({ path }) =>
+    path === 'slow'
+      ? new Promise<Response>((resolve) => (failSlowCall = () => resolve(refused)))
+      : json(200, {}),
+  );
+  const slow = client.post('slow').catch((error: unknown) => error);
+  await client.end();
+  await client.start(NEW);
+  failSlowCall();
+  expect(await slow).toMatchObject({ status: 401 });
+  expect(calls.filter(({ path }) => path === 'slow')).toHaveLength(1);
+});
+
 it('does not try to renew after a wrong password', async () => {
   const { client, calls } = await setup(
     () => json(401, { error: { message: 'Invalid email or password.' } }),

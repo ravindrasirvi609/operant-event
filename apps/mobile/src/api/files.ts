@@ -1,6 +1,6 @@
 import { getDocumentAsync } from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
-import { launchImageLibraryAsync } from 'expo-image-picker';
+import { launchImageLibraryAsync, UIImagePickerPreferredAssetRepresentationMode } from 'expo-image-picker';
 import { shareAsync } from 'expo-sharing';
 import { Platform } from 'react-native';
 import { fileTypeOf, MAX_UPLOAD_BYTES, safeFileName } from '@/lib/file-type';
@@ -23,7 +23,12 @@ export async function pickPdf(): Promise<PickedFile | null> {
 
 export async function pickPhoto(): Promise<PickedFile | null> {
   // Compressed, because a receipt photographed at full size can pass the 5 MB limit.
-  const { assets } = await launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 });
+  const { assets } = await launchImageLibraryAsync({
+    mediaTypes: ['images'],
+    quality: 0.7,
+    // iPhones save photos as HEIC, which the API refuses. This asks for a JPEG.
+    preferredAssetRepresentationMode: UIImagePickerPreferredAssetRepresentationMode.Compatible,
+  });
   const asset = assets?.[0];
   return asset
     ? {

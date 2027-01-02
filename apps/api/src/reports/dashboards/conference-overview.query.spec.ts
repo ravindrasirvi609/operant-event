@@ -6,7 +6,7 @@ function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
     abstract: { count: jest.fn().mockResolvedValue(0) },
     registration: { count: jest.fn().mockResolvedValue(0) },
     order: {
-      aggregate: jest.fn().mockResolvedValue({ _sum: { total: null } }),
+      groupBy: jest.fn().mockResolvedValue([]),
     },
     checkin: { count: jest.fn().mockResolvedValue(0) },
     certificate: { count: jest.fn().mockResolvedValue(0) },
@@ -27,7 +27,9 @@ describe('ConferenceOverviewQuery.run', () => {
       abstract: { count: jest.fn().mockResolvedValue(42) },
       registration: { count: jest.fn().mockResolvedValue(120) },
       order: {
-        aggregate: jest.fn().mockResolvedValue({ _sum: { total: 15000 } }),
+        groupBy: jest
+          .fn()
+          .mockResolvedValue([{ currency: 'INR', _sum: { total: 15000 } }]),
       },
       checkin: { count: jest.fn().mockResolvedValue(95) },
       certificate: { count: jest.fn().mockResolvedValue(60) },
@@ -39,7 +41,7 @@ describe('ConferenceOverviewQuery.run', () => {
     expect(result).toEqual({
       totalAbstracts: 42,
       totalRegistrations: 120,
-      totalRevenue: 15000,
+      revenue: [{ currency: 'INR', amount: 15000 }],
       totalCheckins: 95,
       totalCertificatesIssued: 60,
     });
@@ -48,15 +50,13 @@ describe('ConferenceOverviewQuery.run', () => {
   it('scopes every query to the conference and only counts PAID orders/ISSUED certificates', async () => {
     const abstractCount = jest.fn().mockResolvedValue(0);
     const registrationCount = jest.fn().mockResolvedValue(0);
-    const orderAggregate = jest
-      .fn()
-      .mockResolvedValue({ _sum: { total: null } });
+    const orderGroupBy = jest.fn().mockResolvedValue([]);
     const checkinCount = jest.fn().mockResolvedValue(0);
     const certificateCount = jest.fn().mockResolvedValue(0);
     const prisma = fakePrisma({
       abstract: { count: abstractCount },
       registration: { count: registrationCount },
-      order: { aggregate: orderAggregate },
+      order: { groupBy: orderGroupBy },
       checkin: { count: checkinCount },
       certificate: { count: certificateCount },
     });
@@ -70,10 +70,11 @@ describe('ConferenceOverviewQuery.run', () => {
     expect(registrationCount).toHaveBeenCalledWith({
       where: { conferenceId: 'conf-1' },
     });
-    expect(orderAggregate).toHaveBeenCalledWith({
-      where: { conferenceId: 'conf-1', status: 'PAID' },
-      _sum: { total: true },
-    });
+    expect(orderGroupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { conferenceId: 'conf-1', status: 'PAID' },
+      }),
+    );
     expect(checkinCount).toHaveBeenCalledWith({
       where: { conferenceId: 'conf-1' },
     });
@@ -82,12 +83,12 @@ describe('ConferenceOverviewQuery.run', () => {
     });
   });
 
-  it('defaults total revenue to 0 when no orders have been paid yet', async () => {
+  it('has no revenue when no orders have been paid yet', async () => {
     const prisma = fakePrisma();
     const query = new ConferenceOverviewQuery(prisma);
 
     const result = await query.run('conf-1');
 
-    expect(result.totalRevenue).toBe(0);
+    expect(result.revenue).toEqual([]);
   });
 });

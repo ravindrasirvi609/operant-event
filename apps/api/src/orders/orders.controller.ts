@@ -3,11 +3,12 @@ import {
   Controller,
   Get,
   Param,
+  ParseEnumPipe,
   Post,
   Query,
   UseGuards,
 } from '@nestjs/common';
-import type { OrderStatus } from '@operant-event/database';
+import { OrderStatus } from '@operant-event/database';
 import { OrdersService } from './orders.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
@@ -37,15 +38,12 @@ export class OrdersController {
     return this.ordersService.create(user.id, registrationId, dto.provider);
   }
   @Get()
-findForRegistration(
-  @CurrentUser() user: AuthenticatedUser,
-  @Param('registrationId') registrationId: string,
-) {
-  return this.ordersService.findForRegistration(
-    user.id,
-    registrationId,
-  );
-}
+  findForRegistration(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('registrationId') registrationId: string,
+  ) {
+    return this.ordersService.findForRegistration(user.id, registrationId);
+  }
 }
 
 /**
@@ -90,7 +88,8 @@ export class ConferenceOrdersController {
   findAllForOrganizer(
     @CurrentOrganizationId() organizationId: string,
     @Param('conferenceId') conferenceId: string,
-    @Query('status') status?: OrderStatus,
+    @Query('status', new ParseEnumPipe(OrderStatus, { optional: true }))
+    status?: OrderStatus,
   ) {
     return this.ordersService.findAllForOrganizer(
       organizationId,

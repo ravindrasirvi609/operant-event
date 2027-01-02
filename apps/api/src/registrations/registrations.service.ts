@@ -6,10 +6,12 @@ import {
 } from '@nestjs/common';
 import {
   hasFreeSeat,
+  newRegistrationState,
   nextBusinessNumber,
   type Prisma,
 } from '@operant-event/database';
 import { registrationClosedReason } from '../public-events/public-conference';
+import { CONFERENCE_SUMMARY } from '../common/prisma/conference-summary';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { PAGE_SIZE, pageWindow } from '../common/pagination/page';
 import type { ListRegistrationsDto } from './dto/list-registrations.dto';
@@ -24,11 +26,7 @@ const NON_ACTIVE_STATUSES = ['CANCELLED', 'REFUNDED'] as const;
 export class RegistrationsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async register(
-    conferenceId: string,
-    userId: string,
-    categoryId: string,
-  ) {
+  async register(conferenceId: string, userId: string, categoryId: string) {
     const category = await this.prisma.registrationCategory.findFirst({
       where: { id: categoryId, conferenceId },
       include: {
@@ -114,7 +112,7 @@ export class RegistrationsService {
             ),
             userId,
             registrationTypeId: registrationType.id,
-            status: 'PENDING',
+            ...newRegistrationState(registrationType.price),
             totalAmount: registrationType.price,
             currency: registrationType.currency,
           },
@@ -154,6 +152,7 @@ export class RegistrationsService {
   async findOwned(userId: string, registrationId: string) {
     const registration = await this.prisma.registration.findFirst({
       where: { id: registrationId, userId },
+      include: { conference: CONFERENCE_SUMMARY },
     });
 
     if (!registration) {
@@ -170,22 +169,7 @@ export class RegistrationsService {
       orderBy: { registeredAt: 'desc' },
       omit: { qrCode: true },
       include: {
-        conference: {
-          select: {
-            id: true,
-            name: true,
-            slug: true,
-            startDate: true,
-            endDate: true,
-            timezone: true,
-            venueName: true,
-            city: true,
-            country: true,
-            organization: {
-              select: { name: true, slug: true, brandColor: true },
-            },
-          },
-        },
+        conference: CONFERENCE_SUMMARY,
         registrationType: TYPE_NAMES,
       },
     });

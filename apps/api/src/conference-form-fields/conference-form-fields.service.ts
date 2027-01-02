@@ -4,7 +4,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
-import { FormFieldType } from '@operant-event/database';
 import type { Prisma } from '@operant-event/database';
 
 import { PrismaService } from '../common/prisma/prisma.service';
@@ -58,7 +57,7 @@ export class ConferenceFormFieldsService {
         fieldKey: dto.fieldKey,
         label: dto.label,
 
-        fieldType: dto.fieldType as FormFieldType,
+        fieldType: dto.fieldType,
 
         isRequired: dto.isRequired ?? false,
 
@@ -189,7 +188,7 @@ export class ConferenceFormFieldsService {
         }),
 
         ...(dto.fieldType !== undefined && {
-          fieldType: dto.fieldType as FormFieldType,
+          fieldType: dto.fieldType,
         }),
 
         ...(dto.isRequired !== undefined && {

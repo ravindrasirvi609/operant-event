@@ -31,7 +31,11 @@ function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
       findUnique: jest.fn(),
       findMany: jest.fn(),
     },
-    user: { findUnique: jest.fn(), create: jest.fn() },
+    user: {
+      findUnique: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
+      create: jest.fn(),
+    },
     role: {
       findUnique: jest.fn(),
       findFirst: jest.fn(),
@@ -97,7 +101,7 @@ describe('OrganizationsService.create', () => {
   const newOrg = { id: 'org-1', name: 'APTICON', slug: 'apticon' };
 
   it('creates the org and ACTIVE owner membership when the owner already has an account', async () => {
-    const existingUser = { id: 'user-1' };
+    const existingUser = { id: 'user-1', emailVerifiedAt: new Date() };
     const orgCreate = jest.fn().mockResolvedValue(newOrg);
     const membershipCreate = jest
       .fn()
@@ -137,9 +141,12 @@ describe('OrganizationsService.create', () => {
     const membershipCreate = jest
       .fn()
       .mockResolvedValue({ id: 'membership-1' });
-    const userCreate = jest
-      .fn()
-      .mockResolvedValue({ id: 'user-new', email: 'owner@example.com' });
+    const userCreate = jest.fn().mockResolvedValue({
+      id: 'user-new',
+      email: 'owner@example.com',
+      firstName: 'Alice',
+      status: 'INVITED',
+    });
     const tokenCreate = jest.fn().mockResolvedValue(undefined);
     const mailer = fakeMailer();
     const prisma = fakePrisma({
@@ -298,18 +305,41 @@ describe('OrganizationsService.updateStatus', () => {
 });
 
 describe('OrganizationsService.findMine', () => {
-  it('lists only organizations where the caller has an ACTIVE membership', async () => {
-    const findMany = jest
-      .fn()
-      .mockResolvedValue([{ id: 'org-1', name: 'APTICON', slug: 'apticon' }]);
+  it('lists organizations with an ACTIVE membership, and what counts in the whole of each', async () => {
+    const role = (action: string, scopes: object[]) => ({
+      scopes,
+      role: {
+        permissions: [{ permission: { module: 'conference', action } }],
+      },
+    });
+    const findMany = jest.fn().mockResolvedValue([
+      {
+        id: 'org-1',
+        name: 'APTICON',
+        memberships: [
+          {
+            roles: [
+              role('read', []),
+              role('update', [{ conferenceId: 'conf-1', trackId: null }]),
+            ],
+          },
+        ],
+      },
+    ]);
     const prisma = fakePrisma({ organization: { findMany } });
 
     const result = await buildService(prisma).findMine('user-1');
 
-    expect(findMany).toHaveBeenCalledWith({
-      where: { memberships: { some: { userId: 'user-1', status: 'ACTIVE' } } },
-    });
-    expect(result).toEqual([{ id: 'org-1', name: 'APTICON', slug: 'apticon' }]);
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          memberships: { some: { userId: 'user-1', status: 'ACTIVE' } },
+        },
+      }),
+    );
+    expect(result).toEqual([
+      { id: 'org-1', name: 'APTICON', permissions: ['conference.read'] },
+    ]);
   });
 });
 

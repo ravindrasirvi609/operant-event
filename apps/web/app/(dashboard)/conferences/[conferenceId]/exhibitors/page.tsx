@@ -1,16 +1,15 @@
-
-'use client';
-
-import { use } from 'react';
+import type { Metadata } from 'next';
 import { ExhibitorForm } from '@/components/exhibitors/exhibitor-form';
 import { ExhibitorTable } from '@/components/exhibitors/exhibitor-table';
 
-export default function ExhibitorsPage({
+export const metadata: Metadata = { title: 'Exhibitors' };
+
+export default async function ExhibitorsPage({
   params,
 }: {
   params: Promise<{ conferenceId: string }>;
 }) {
-  const { conferenceId } = use(params);
+  const { conferenceId } = await params;
 
   return (
     <div className="w-full min-w-0 max-w-none space-y-6">

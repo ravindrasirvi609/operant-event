@@ -1,6 +1,9 @@
 export const REGISTRATION_STATUSES = ['PENDING', 'CONFIRMED', 'CANCELLED', 'REFUNDED', 'CHECKED_IN'] as const;
 export type RegistrationStatus = (typeof REGISTRATION_STATUSES)[number];
 
+/** Paid, or free: whoever has one of these can come in. */
+export const hasTicket = (status: RegistrationStatus) => status === 'CONFIRMED' || status === 'CHECKED_IN';
+
 export const ORDER_STATUSES = ['PENDING', 'PAID', 'FAILED', 'CANCELLED', 'PARTIALLY_REFUNDED', 'REFUNDED'] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
@@ -39,6 +42,11 @@ export interface Registration {
   registeredAt: string;
 }
 
+/** One registration, as its owner opens it. */
+export type OwnRegistration = Registration & {
+  conference: { name: string; startDate: string; endDate: string; venueName: string | null; city: string | null };
+};
+
 /** Lists leave out the check-in QR code. */
 type ListedRegistration = Omit<Registration, 'qrCode'> & {
   registrationType: { name: string; category: { name: string } };
@@ -75,8 +83,9 @@ export interface Order {
   currency: string;
   status: OrderStatus;
   items?: OrderItem[];
-  /** Only on the organizer's list of orders, like `registration`. */
+  /** On the organizer's list and on the order of one registration. */
   payments?: Payment[];
+  /** Only on the organizer's list. */
   registration?: { registrationNumber: string; user: { firstName: string; lastName: string } };
 }
 
@@ -92,6 +101,7 @@ export interface Payment {
   reference: string | null;
   proofFileId: string | null;
   decidedBy: string | null;
+  rejectionReason?: string | null;
   paidAt: string | null;
 }
 

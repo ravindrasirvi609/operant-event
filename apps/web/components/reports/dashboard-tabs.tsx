@@ -3,9 +3,15 @@
 import { useState } from 'react';
 import { BreakdownBars } from '@/components/reports/breakdown-bars';
 import { StatTile } from '@/components/reports/stat-tile';
+import { REGISTRATION_STATUS_LABELS } from '@/components/registrations/registration-status-badge';
 import { AsyncBoundary } from '@/components/query/async-boundary';
+import { formatAmounts, formatMoney } from '@/lib/format/money';
 import { cn } from '@/lib/utils';
 import { useDashboard } from '@/hooks/use-reports';
+import { ABSTRACT_STATUS_LABELS } from '@/lib/abstracts/labels';
+import { CERTIFICATE_STATUS_LABELS, CERTIFICATE_TYPE_LABELS, type CertificateType } from '@/lib/certificates/types';
+import { CHECKIN_TYPE_LABEL } from '@/lib/checkin/types';
+import { ASSIGNMENT_STATUSES } from '@/lib/reviewers/summary';
 import { DASHBOARDS, type DashboardKey } from '@/lib/reports/types';
 import type {
   AbstractsQuery,
@@ -26,6 +32,12 @@ const TABS: { key: DashboardKey; label: string }[] = [
   { key: DASHBOARDS.ATTENDANCE, label: 'Attendance' },
   { key: DASHBOARDS.CERTIFICATES, label: 'Certificates' },
 ];
+
+const REVIEW_STATUS_LABELS = Object.fromEntries(
+  Object.entries(ASSIGNMENT_STATUSES).map(([status, { label }]) => [status, label]),
+);
+
+const PROVIDER_LABELS = { razorpay: 'Razorpay', stripe: 'Stripe', MANUAL: 'Paid to the organizer' };
 
 /**
  * None of the 7 dashboards support date-range filtering — every tab
@@ -73,7 +85,7 @@ function ConferenceOverviewTab({ conferenceId }: { conferenceId: string }) {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
           <StatTile label="Abstracts" value={data.totalAbstracts} />
           <StatTile label="Registrations" value={data.totalRegistrations} />
-          <StatTile label="Revenue" value={data.totalRevenue} />
+          <StatTile label="Revenue" value={formatAmounts(data.revenue)} />
           <StatTile label="Check-ins" value={data.totalCheckins} />
           <StatTile label="Certificates issued" value={data.totalCertificatesIssued} />
         </div>
@@ -84,7 +96,7 @@ function ConferenceOverviewTab({ conferenceId }: { conferenceId: string }) {
 
 function AbstractsTab({ conferenceId }: { conferenceId: string }) {
   const query = useDashboard<AbstractsQuery>(conferenceId, DASHBOARDS.ABSTRACTS);
-  return <AsyncBoundary query={query}>{(data) => <BreakdownBars data={data.byStatus} />}</AsyncBoundary>;
+  return <AsyncBoundary query={query}>{(data) => <BreakdownBars data={data.byStatus} labels={ABSTRACT_STATUS_LABELS} />}</AsyncBoundary>;
 }
 
 function ReviewTab({ conferenceId }: { conferenceId: string }) {
@@ -97,7 +109,7 @@ function ReviewTab({ conferenceId }: { conferenceId: string }) {
             <StatTile label="Average overall score" value={data.averageOverallScore.toFixed(2)} />
             <StatTile label="Overdue" value={data.overdueCount} />
           </div>
-          <BreakdownBars data={data.byStatus} />
+          <BreakdownBars data={data.byStatus} labels={REVIEW_STATUS_LABELS} />
         </div>
       )}
     </AsyncBoundary>
@@ -112,7 +124,7 @@ function RegistrationTab({ conferenceId }: { conferenceId: string }) {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6">
           <div>
             <h3 className="mb-2 text-xs font-medium text-muted-foreground">By status</h3>
-            <BreakdownBars data={data.byStatus} />
+            <BreakdownBars data={data.byStatus} labels={REGISTRATION_STATUS_LABELS} />
           </div>
           <div>
             <h3 className="mb-2 text-xs font-medium text-muted-foreground">By type</h3>
@@ -127,17 +139,21 @@ function RegistrationTab({ conferenceId }: { conferenceId: string }) {
 function RevenueTab({ conferenceId }: { conferenceId: string }) {
   const query = useDashboard<RevenueQuery>(conferenceId, DASHBOARDS.REVENUE);
   return (
-    <AsyncBoundary query={query}>
-      {(data) => (
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <StatTile label="Collected" value={data.totalCollected} />
-            <StatTile label="Refunded" value={data.totalRefunded} />
-          </div>
-          <div>
-            <h3 className="mb-2 text-xs font-medium text-muted-foreground">By provider</h3>
-            <BreakdownBars data={data.byProvider} />
-          </div>
+    <AsyncBoundary query={query} empty={<p className="text-sm text-muted-foreground">No payments yet.</p>}>
+      {(currencies) => (
+        <div className="space-y-8">
+          {currencies.map(({ currency, collected, refunded, byProvider }) => (
+            <section key={currency} aria-label={currency} className="space-y-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <StatTile label="Collected" value={formatMoney(collected, currency)} />
+                <StatTile label="Refunded" value={formatMoney(refunded, currency)} />
+              </div>
+              <div>
+                <h3 className="mb-2 text-xs font-medium text-muted-foreground">By provider, in {currency}</h3>
+                <BreakdownBars data={byProvider} labels={PROVIDER_LABELS} />
+              </div>
+            </section>
+          ))}
         </div>
       )}
     </AsyncBoundary>
@@ -151,7 +167,7 @@ function AttendanceTab({ conferenceId }: { conferenceId: string }) {
       {(data) => (
         <div className="space-y-4">
           <StatTile label="Unique attendees" value={data.uniqueAttendees} />
-          <BreakdownBars data={data.byType} />
+          <BreakdownBars data={data.byType} labels={CHECKIN_TYPE_LABEL} />
         </div>
       )}
     </AsyncBoundary>
@@ -166,8 +182,8 @@ function CertificatesTab({ conferenceId }: { conferenceId: string }) {
         <div className="space-y-4">
           {Object.entries(data.byTypeAndStatus).map(([certificateType, byStatus]) => (
             <div key={certificateType}>
-              <h3 className="mb-2 text-xs font-medium text-muted-foreground">{certificateType}</h3>
-              <BreakdownBars data={byStatus} />
+              <h3 className="mb-2 text-xs font-medium text-muted-foreground">{CERTIFICATE_TYPE_LABELS[certificateType as CertificateType] ?? certificateType}</h3>
+              <BreakdownBars data={byStatus} labels={CERTIFICATE_STATUS_LABELS} />
             </div>
           ))}
           {Object.keys(data.byTypeAndStatus).length === 0 ? (

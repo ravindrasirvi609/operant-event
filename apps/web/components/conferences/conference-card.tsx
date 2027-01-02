@@ -3,112 +3,30 @@ import { ArrowUpRight, CalendarDays, MapPin } from 'lucide-react';
 
 import { ConferenceStatusBadge } from '@/components/conferences/conference-status-badge';
 import type { Conference } from '@/lib/conferences/types';
+import { formatEventDates } from '@/lib/events/brand';
 
-function formatDateRange(
-  startDate: string,
-  endDate: string,
-) {
-  const start = new Date(startDate);
-  const end = new Date(endDate);
+const DAY = 86_400_000;
 
-  const sameYear =
-    start.getFullYear() ===
-    end.getFullYear();
-
-  const sameMonth =
-    sameYear &&
-    start.getMonth() ===
-      end.getMonth();
-
-  const startFormat: Intl.DateTimeFormatOptions =
-    sameYear
-      ? {
-          month: 'short',
-          day: 'numeric',
-        }
-      : {
-          month: 'short',
-          day: 'numeric',
-          year: 'numeric',
-        };
-
-  const startLabel =
-    start.toLocaleDateString(
-      'en-US',
-      startFormat,
-    );
-
-  const endLabel =
-    end.toLocaleDateString(
-      'en-US',
-      {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-      },
-    );
-
-  return sameMonth &&
-    start.getDate() ===
-      end.getDate()
-    ? endLabel
-    : `${startLabel} – ${endLabel}`;
-}
-
-function timingLabel(
-  startDate: string,
-  endDate: string,
-) {
-  const now = Date.now();
-
-  const start =
-    new Date(startDate).getTime();
-
-  const end =
-    new Date(endDate).getTime();
-
-  if (now >= start && now <= end) {
-    return 'Happening now';
-  }
-
-  if (now > end) {
+/** Compares whole days: today where the event is, and the saved first and last day. */
+function timingLabel({ startDate, endDate, timezone }: Conference) {
+  // Swedish writes dates the ISO way: "2027-03-04".
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: timezone });
+  if (today > endDate.slice(0, 10)) {
     return 'Ended';
   }
-
-  const days = Math.ceil(
-    (start - now) /
-      (1000 * 60 * 60 * 24),
-  );
-
+  const days = (Date.parse(startDate.slice(0, 10)) - Date.parse(today)) / DAY;
   if (days <= 0) {
-    return 'Starts today';
+    return 'Happening now';
   }
-
-  if (days === 1) {
-    return 'Starts tomorrow';
-  }
-
-  return `Starts in ${days} days`;
+  return days === 1 ? 'Starts tomorrow' : `Starts in ${days} days`;
 }
 
 interface ConferenceCardProps {
   conference: Conference;
-
-  /**
-   * Optional custom destination.
-   *
-   * Existing Organizer/Admin pages continue
-   * using /conferences/:id by default.
-   *
-   * Author pages can provide:
-   * /author/conferences/:id
-   */
-  href?: string;
 }
 
 export function ConferenceCard({
   conference,
-  href,
 }: ConferenceCardProps) {
   const location = [
     conference.venueName,
@@ -117,13 +35,9 @@ export function ConferenceCard({
     .filter(Boolean)
     .join(', ');
 
-  const destination =
-    href ??
-    `/conferences/${conference.id}`;
-
   return (
     <Link
-      href={destination}
+      href={`/conferences/${conference.id}`}
       className="group relative flex flex-col gap-3 rounded-xl border bg-card p-5 transition-all hover:-translate-y-0.5 hover:border-foreground/20 hover:shadow-md focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       <ArrowUpRight className="absolute right-4 top-4 size-4 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
@@ -134,10 +48,7 @@ export function ConferenceCard({
         />
 
         <span className="text-xs text-muted-foreground">
-          {timingLabel(
-            conference.startDate,
-            conference.endDate,
-          )}
+          {timingLabel(conference)}
         </span>
       </div>
 
@@ -157,10 +68,7 @@ export function ConferenceCard({
         <span className="flex items-center gap-1.5">
           <CalendarDays className="size-3.5" />
 
-          {formatDateRange(
-            conference.startDate,
-            conference.endDate,
-          )}
+          {formatEventDates(conference)}
         </span>
 
         {location ? (

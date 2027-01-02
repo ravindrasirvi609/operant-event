@@ -11,11 +11,18 @@ export function formatMoney(amount: number | string, currency: string): string {
   }
 }
 
+/** "₹1,500.00 + $20.00": amounts in different currencies do not add up. */
+export const formatAmounts = (amounts: { amount: number; currency: string }[]): string =>
+  amounts.map(({ amount, currency }) => formatMoney(amount, currency)).join(' + ') || '0';
+
 const isoDay = (date: string, timeZone?: string) =>
   new Date(date).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric', timeZone });
 
-/** "1 Jan 2027", on the phone's clock or in the given time zone. */
-export const formatDate = (date: string, timeZone?: string) => isoDay(date, timeZone);
+/** "1 Jan 2027", on the phone's clock. */
+export const formatDate = (date: string) => isoDay(date);
+
+/** "1 Jan 2027", for a day without a time. The API saves those as midnight UTC. */
+export const formatDateOnly = (date: string) => isoDay(date, 'UTC');
 
 /** "1 Jan 2027, 14:30" */
 export const formatDateTime = (date: string, timeZone?: string) =>
@@ -31,13 +38,9 @@ export const formatDay = (date: string, timeZone?: string) =>
     .toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'short', timeZone })
     .replace(',', '');
 
-/** "1 – 3 Mar 2027", in the event's own time zone. */
-export function formatEventDates({
-  startDate,
-  endDate,
-  timezone,
-}: Pick<EventSummary, 'startDate' | 'endDate' | 'timezone'>) {
-  const [start, end] = [isoDay(startDate, timezone), isoDay(endDate, timezone)];
+/** "1 – 3 Mar 2027". These are days without a time, so no time zone may move them. */
+export function formatEventDates({ startDate, endDate }: Pick<EventSummary, 'startDate' | 'endDate'>) {
+  const [start, end] = [formatDateOnly(startDate), formatDateOnly(endDate)];
   if (start === end) {
     return start;
   }

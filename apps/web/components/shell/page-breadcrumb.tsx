@@ -43,7 +43,7 @@ function useCrumbs(): Crumb[] {
   }
 
   const organizationId = /^\/organizations\/([^/]+)\//.exec(pathname)?.[1];
-  const organizationPage = organizationId && findActiveItem(pathname, organizationNav(organizationId));
+  const organizationPage = organizationId && findActiveItem(pathname, organizationNav(organizationId, () => true));
   const label = PAGE_NAMES[pathname] ?? (organizationPage ? organizationPage.label : undefined);
   return label ? [{ label, href: pathname }] : [];
 }

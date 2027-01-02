@@ -1,17 +1,16 @@
-
-'use client';
-
-import { use } from 'react';
+import type { Metadata } from 'next';
 import { ButtonLink } from '@/components/ui/button-link';
 import { SponsorForm } from '@/components/sponsors/sponsor-form';
 import { SponsorTable } from '@/components/sponsors/sponsor-table';
 
-export default function SponsorsPage({
+export const metadata: Metadata = { title: 'Sponsors' };
+
+export default async function SponsorsPage({
   params,
 }: {
   params: Promise<{ conferenceId: string }>;
 }) {
-  const { conferenceId } = use(params);
+  const { conferenceId } = await params;
 
   return (
     <div className="w-full min-w-0 max-w-none space-y-6">

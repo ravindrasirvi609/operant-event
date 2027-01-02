@@ -133,19 +133,20 @@ export function conferenceNav(conferenceId: string, can: (key: PermissionKey) =>
   })).filter(({ items }) => items.length > 0);
 }
 
-export function organizationNav(organizationId: string): NavItem[] {
-  const page = (path: string, label: string, icon: LucideIcon): NavItem => ({
+const ORGANIZATION_PAGES: { path: string; label: string; icon: LucideIcon; needs: PermissionKey }[] = [
+  { path: 'members', label: 'Members', icon: Users, needs: PERMISSIONS.ORGANIZATION_MANAGE_MEMBERS },
+  { path: 'roles', label: 'Roles', icon: UserCog, needs: PERMISSIONS.ORGANIZATION_MANAGE_ROLES },
+  { path: 'email-templates', label: 'Email templates', icon: Mail, needs: PERMISSIONS.EMAIL_TEMPLATE_MANAGE },
+  { path: 'audit-log', label: 'Audit log', icon: History, needs: PERMISSIONS.AUDIT_VIEW },
+  { path: 'settings', label: 'Organization settings', icon: Settings, needs: PERMISSIONS.ORGANIZATION_UPDATE },
+];
+
+export function organizationNav(organizationId: string, can: (key: PermissionKey) => boolean): NavItem[] {
+  return ORGANIZATION_PAGES.filter(({ needs }) => can(needs)).map(({ path, label, icon }) => ({
     label,
     href: `/organizations/${organizationId}/${path}`,
     icon,
-  });
-  return [
-    page('members', 'Members', Users),
-    page('roles', 'Roles', UserCog),
-    page('email-templates', 'Email templates', Mail),
-    page('audit-log', 'Audit log', History),
-    page('settings', 'Organization settings', Settings),
-  ];
+  }));
 }
 
 export function isActiveItem(pathname: string, { href, exact }: NavItem): boolean {

@@ -17,6 +17,15 @@ export interface PublicEventSummary {
   country: string | null;
 }
 
+/** One of the upcoming events of all organizations. */
+export interface DirectoryEvent extends PublicEventSummary {
+  id: string;
+  venueName: string | null;
+  organization: PublicOrganization;
+  registrationOpen: boolean;
+  abstractsOpen: boolean;
+}
+
 export interface PublicOrganizationPage {
   organization: PublicOrganization;
   events: PublicEventSummary[];

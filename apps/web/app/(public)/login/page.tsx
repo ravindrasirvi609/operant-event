@@ -23,6 +23,8 @@ import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { apiGet } from "@/lib/api/client";
+import { hasPermission, PERMISSIONS } from "@/lib/api/permissions";
+import type { MyOrganization } from "@/lib/organizations/types";
 import { safeReturnTo } from "@/lib/auth/safe-return-to";
 
 // -----------------------------------------------------------------------------
@@ -68,10 +70,6 @@ interface CurrentUser {
   isReviewer: boolean;
 }
 
-interface Organization {
-  id: string;
-}
-
 // -----------------------------------------------------------------------------
 // Login form
 // -----------------------------------------------------------------------------
@@ -109,34 +107,28 @@ function LoginForm() {
       return;
     }
 
-    // 3. Check organization membership.
-    let isOrganizationMember = false;
+    // 3. People who run an organization start in its workspace.
+    let runsOrganization = false;
 
     try {
-      const organizations = await apiGet<Organization[]>("organizations/me");
+      const organizations = await apiGet<MyOrganization[]>("organizations/me");
 
-      isOrganizationMember =
-        Array.isArray(organizations) && organizations.length > 0;
+      runsOrganization = organizations.some(({ permissions }) =>
+        hasPermission(permissions, PERMISSIONS.CONFERENCE_CREATE),
+      );
     } catch {
-      isOrganizationMember = false;
+      runsOrganization = false;
     }
 
-    // 4. Organization Owner / Admin
-    if (isOrganizationMember) {
+    if (runsOrganization) {
       router.replace("/");
       router.refresh();
       return;
     }
 
-    // 5. Reviewer-only user
-    if (currentUser.isReviewer) {
-      router.replace("/my-reviews");
-      router.refresh();
-      return;
-    }
-
-    // 6. Author / normal participant
-    router.replace("/");
+    // 4. Everybody else is an attendee, author, reviewer, speaker or volunteer,
+    // often several at once. Team pages are one click away from there.
+    router.replace("/my-events");
     router.refresh();
   }
 

@@ -9,6 +9,7 @@ import type {
   OrderStatus,
   Recommendation,
   RegistrationStatus,
+  SpeakerRole,
   SubmissionType,
 } from '@/api/types';
 
@@ -72,8 +73,8 @@ export const CONFERENCE_STATUS: Record<ConferenceStatus, Tone> = {
 };
 
 export const CERTIFICATE_STATUS: Record<CertificateStatus, Tone> = {
-  ELIGIBLE: t('Not ready yet', 'neutral'),
-  GENERATED: t('Ready to issue', 'warning'),
+  ELIGIBLE: t('Not issued yet', 'neutral'),
+  GENERATED: t('Not issued yet', 'neutral'),
   ISSUED: t('Issued', 'success'),
   REVOKED: t('Revoked', 'danger'),
 };
@@ -93,6 +94,13 @@ export const SUBMISSION_TYPE: Record<SubmissionType, string> = {
   E_POSTER: 'E-poster',
   WORKSHOP: 'Workshop',
   SYMPOSIUM: 'Symposium',
+};
+
+export const SPEAKER_ROLE: Record<SpeakerRole, string> = {
+  SPEAKER: 'Speaker',
+  CHAIR: 'Chair',
+  CO_CHAIR: 'Co-chair',
+  KEYNOTE: 'Keynote',
 };
 
 export const RECOMMENDATION: Record<Recommendation, string> = {

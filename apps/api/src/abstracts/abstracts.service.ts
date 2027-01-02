@@ -1,21 +1,27 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 
 import { EventEmitter2 } from '@nestjs/event-emitter';
 
-import type { Prisma } from '@operant-event/database';
+import {
+  nextBusinessNumber,
+  type AbstractStatus,
+  type Prisma,
+} from '@operant-event/database';
 
 import { PrismaService } from '../common/prisma/prisma.service';
 
 import { validateAbstractFormData } from '../conference-form-fields/abstract-form-validator';
 
 import { abstractsClosedReason } from '../public-events/public-conference';
+import { OPEN_ASSIGNMENT_STATUSES } from '../reviewers/open-assignment-statuses';
 import { validateAuthorFlags } from './abstract-authors.util';
 
-import { formatSubmissionNumber } from './submission-number.util';
+import { endOfDay } from '../common/utils/event-time.util';
 
 import { isUniqueConstraintViolation } from '../common/utils/prisma-errors.util';
 
@@ -27,7 +33,7 @@ import type { SaveVersionDto } from './dto/save-version.dto';
 
 import type { AuthorInputDto } from './dto/set-authors.dto';
 
-const EDITABLE_STATUSES = new Set([
+const EDITABLE_STATUSES = new Set<AbstractStatus>([
   'DRAFT',
   'REVISION_REQUIRED',
 ]);
@@ -39,8 +45,6 @@ const WITHDRAWABLE_STATUSES = new Set([
   'UNDER_REVIEW',
   'REVISION_REQUIRED',
 ]);
-
-const MAX_SUBMISSION_NUMBER_ATTEMPTS = 5;
 
 @Injectable()
 export class AbstractsService {
@@ -61,7 +65,7 @@ export class AbstractsService {
     return this.prisma.abstract.create({
       data: {
         conferenceId,
-        trackId: dto.trackId,
+        trackId: dto.trackId || null,
         title: dto.title,
         submissionType: dto.submissionType,
         presentationPreference: dto.presentationPreference,
@@ -137,48 +141,44 @@ export class AbstractsService {
       dto.trackId,
     );
 
-    const lastVersion =
-      await this.prisma.abstractVersion.findFirst({
-        where: { abstractId },
-        orderBy: { versionNumber: 'desc' },
+    const data = {
+      ...(dto.title !== undefined && { title: dto.title }),
+      ...(dto.submissionType !== undefined && {
+        submissionType: dto.submissionType,
+      }),
+      ...(dto.presentationPreference !== undefined && {
+        presentationPreference: dto.presentationPreference,
+      }),
+      ...(dto.trackId !== undefined && { trackId: dto.trackId || null }),
+    };
+
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const lastVersion = await tx.abstractVersion.findFirst({
+          where: { abstractId },
+          orderBy: { versionNumber: 'desc' },
+        });
+        const version = await tx.abstractVersion.create({
+          data: {
+            abstractId,
+            versionNumber: (lastVersion?.versionNumber ?? 0) + 1,
+            formData: dto.formData as Prisma.InputJsonValue,
+            submittedBy,
+          },
+        });
+        return tx.abstract.update({
+          where: { id: abstractId },
+          data: { currentVersionId: version.id, ...data },
+        });
       });
-
-    const versionNumber =
-      (lastVersion?.versionNumber ?? 0) + 1;
-
-    const version =
-      await this.prisma.abstractVersion.create({
-        data: {
-          abstractId,
-          versionNumber,
-          formData: dto.formData as Prisma.InputJsonValue,
-          submittedBy,
-        },
-      });
-
-    return this.prisma.abstract.update({
-      where: { id: abstractId },
-      data: {
-        currentVersionId: version.id,
-
-        ...(dto.title !== undefined && {
-          title: dto.title,
-        }),
-
-        ...(dto.submissionType !== undefined && {
-          submissionType: dto.submissionType,
-        }),
-
-        ...(dto.presentationPreference !== undefined && {
-          presentationPreference:
-            dto.presentationPreference,
-        }),
-
-        ...(dto.trackId !== undefined && {
-          trackId: dto.trackId,
-        }),
-      },
-    });
+    } catch (error) {
+      if (isUniqueConstraintViolation(error)) {
+        throw new ConflictException(
+          'This abstract is being saved somewhere else too. Please try again.',
+        );
+      }
+      throw error;
+    }
   }
 
   async submit(
@@ -262,13 +262,33 @@ export class AbstractsService {
     }
   }
 
+  private async assertRevisionNotOverdue(abstractId: string): Promise<void> {
+    const request = await this.prisma.abstractRevisionRequest.findFirst({
+      where: { abstractId, resolvedAt: null, dueDate: { not: null } },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        dueDate: true,
+        abstract: { select: { conference: { select: { timezone: true } } } },
+      },
+    });
+    if (
+      request?.dueDate &&
+      new Date() >
+        endOfDay(request.dueDate, request.abstract.conference.timezone)
+    ) {
+      throw new BadRequestException(
+        'The time to send your changes is over. Please contact the organizers.',
+      );
+    }
+  }
+
   private async runSubmit(
     abstract: {
       id: string;
       conferenceId: string;
       submittedBy: string;
       title: string;
-      status: string;
+      status: AbstractStatus;
       currentVersionId: string | null;
     },
     hasDeadlineOverride: boolean,
@@ -286,8 +306,10 @@ export class AbstractsService {
     }
 
     // A revision was asked for, usually long after submissions closed.
-    if (!hasDeadlineOverride && abstract.status !== 'REVISION_REQUIRED') {
-      await this.assertSubmissionsOpen(abstract.conferenceId);
+    if (!hasDeadlineOverride) {
+      await (abstract.status === 'REVISION_REQUIRED'
+        ? this.assertRevisionNotOverdue(abstract.id)
+        : this.assertSubmissionsOpen(abstract.conferenceId));
     }
 
     const currentVersion =
@@ -360,21 +382,37 @@ export class AbstractsService {
      *
      * Only a first-time submit needs a new submission number.
      */
-    const updated =
-      abstract.status === 'REVISION_REQUIRED'
-        ? await this.prisma.abstract.update({
-            where: {
-              id: abstract.id,
-            },
-            data: {
-              status: 'RESUBMITTED',
-              submittedAt: new Date(),
-            },
-          })
-        : await this.assignSubmissionNumberAndSubmit(
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const isRevision = abstract.status === 'REVISION_REQUIRED';
+      // Of two simultaneous submits only one still finds the old status.
+      const { count } = await tx.abstract.updateMany({
+        where: { id: abstract.id, status: abstract.status },
+        data: {
+          status: isRevision ? 'RESUBMITTED' : 'SUBMITTED',
+          submittedAt: new Date(),
+        },
+      });
+      if (count === 0) {
+        throw new ConflictException('This abstract was already submitted.');
+      }
+      if (isRevision) {
+        await tx.abstractRevisionRequest.updateMany({
+          where: { abstractId: abstract.id, resolvedAt: null },
+          data: { resolvedAt: new Date() },
+        });
+        return tx.abstract.findUniqueOrThrow({ where: { id: abstract.id } });
+      }
+      return tx.abstract.update({
+        where: { id: abstract.id },
+        data: {
+          submissionNumber: await nextBusinessNumber(
+            tx,
+            'A',
             abstract.conferenceId,
-            abstract.id,
-          );
+          ),
+        },
+      });
+    });
 
     await this.emitAbstractSubmitted(
       abstract,
@@ -448,14 +486,21 @@ export class AbstractsService {
       );
     }
 
-    return this.prisma.abstract.update({
-      where: {
-        id: abstractId,
-      },
-      data: {
-        status: 'WITHDRAWN',
-      },
-    });
+    const [withdrawn] = await this.prisma.$transaction([
+      this.prisma.abstract.update({
+        where: { id: abstractId },
+        data: { status: 'WITHDRAWN' },
+      }),
+      // Nobody should spend time on a review that is no longer needed.
+      this.prisma.reviewAssignment.updateMany({
+        where: {
+          abstractId,
+          status: { in: [...OPEN_ASSIGNMENT_STATUSES] },
+        },
+        data: { status: 'CANCELLED' },
+      }),
+    ]);
+    return withdrawn;
   }
 
   async setAuthors(
@@ -467,6 +512,12 @@ export class AbstractsService {
       submittedBy,
       abstractId,
     );
+
+    if (!EDITABLE_STATUSES.has(abstract.status)) {
+      throw new BadRequestException(
+        `The authors of an abstract with status ${abstract.status} can no longer be changed.`,
+      );
+    }
 
     const flagErrors =
       validateAuthorFlags(authors);
@@ -622,59 +673,5 @@ export class AbstractsService {
         'The selected track does not belong to this conference.',
       );
     }
-  }
-
-  /**
-   * Retries on a real unique-constraint collision —
-   * the database, not an app-level count, is the arbiter.
-   */
-  private async assignSubmissionNumberAndSubmit(
-    conferenceId: string,
-    abstractId: string,
-  ) {
-    let sequence =
-      (await this.prisma.abstract.count({
-        where: {
-          conferenceId,
-          submissionNumber: {
-            not: null,
-          },
-        },
-      })) + 1;
-
-    for (
-      let attempt = 0;
-      attempt < MAX_SUBMISSION_NUMBER_ATTEMPTS;
-      attempt++
-    ) {
-      const candidate =
-        formatSubmissionNumber(sequence);
-
-      try {
-        return await this.prisma.abstract.update({
-          where: {
-            id: abstractId,
-          },
-          data: {
-            status: 'SUBMITTED',
-            submittedAt: new Date(),
-            submissionNumber: candidate,
-          },
-        });
-      } catch (error) {
-        if (
-          isUniqueConstraintViolation(error)
-        ) {
-          sequence += 1;
-          continue;
-        }
-
-        throw error;
-      }
-    }
-
-    throw new BadRequestException(
-      'Could not assign a unique submission number; please retry.',
-    );
   }
 }

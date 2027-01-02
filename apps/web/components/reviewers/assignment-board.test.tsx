@@ -15,7 +15,7 @@ const routes = {
     { id: 'a-1', title: 'Sleep study', submissionNumber: 'ABS-1', status: 'SUBMITTED' },
     { id: 'a-2', title: 'Unfinished', submissionNumber: null, status: 'DRAFT' },
   ],
-  'GET reviewers': () => [reviewer('r-1', 'Asha'), reviewer('r-2', 'Vikram'), reviewer('r-3', 'Former', 'INACTIVE')],
+  'GET conferences/c-1/reviewers': () => [reviewer('r-1', 'Asha'), reviewer('r-2', 'Vikram'), reviewer('r-3', 'Former', 'INACTIVE')],
   'GET conferences/c-1/abstracts/a-1/reviews': () => [{ id: 'x', reviewerId: 'r-1', status: 'PENDING', review: null }],
   'GET conferences/c-1/reviewers/r-2/conflict-check?abstractId=a-1': () => ({ hasConflict: false, reasons: [] }),
 };

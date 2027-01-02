@@ -1,13 +1,13 @@
-'use client';
-
-import { use } from 'react';
+import type { Metadata } from 'next';
 import { RegistrationCategoryList } from '@/components/registrations/registration-category-list';
 
-export default function RegistrationCategoriesPage({
+export const metadata: Metadata = { title: 'Registration categories' };
+
+export default async function RegistrationCategoriesPage({
   params,
 }: {
   params: Promise<{ conferenceId: string }>;
 }) {
-  const { conferenceId } = use(params);
+  const { conferenceId } = await params;
   return <RegistrationCategoryList conferenceId={conferenceId} />;
 }

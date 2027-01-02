@@ -3,6 +3,7 @@ import { RolesService } from './roles.service';
 import { CreateRoleDto } from './dto/create-role.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../common/guards/permissions.guard';
+import { AllowSuperAdmin } from '../common/decorators/allow-super-admin.decorator';
 import { RequirePermissions } from '../common/decorators/require-permissions.decorator';
 import { CurrentOrganizationId } from '../common/decorators/current-organization.decorator';
 import { PERMISSIONS } from '../common/permissions/permissions.catalogue';
@@ -13,6 +14,7 @@ import { assertMatchingOrganizationId } from '../common/utils/assert-matching-or
 export class RolesController {
   constructor(private readonly rolesService: RolesService) {}
 
+  @AllowSuperAdmin()
   @RequirePermissions(PERMISSIONS.ORGANIZATION_MANAGE_ROLES)
   @Post()
   create(

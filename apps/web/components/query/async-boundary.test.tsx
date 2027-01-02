@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@/lib/api/backend';
 import { AsyncBoundary } from './async-boundary';
 
 function fakeQuery<T>(overrides: Partial<UseQueryResult<T>>): UseQueryResult<T> {
@@ -35,6 +36,13 @@ describe('AsyncBoundary', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Forbidden');
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('says in plain words that something is not allowed', () => {
+    const error = new ApiError(403, 'Missing required permission(s): abstract.read');
+    render(<AsyncBoundary query={fakeQuery({ isError: true, error })}>{() => <div>Data</div>}</AsyncBoundary>);
+
+    expect(screen.getByRole('alert')).toHaveTextContent("You don't have permission to do this.");
   });
 
   it('renders the empty slot when the data is an empty array', () => {

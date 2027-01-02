@@ -43,18 +43,15 @@ const settingsSchema = z.object({
   abstractStartDate: z.string().optional(),
   abstractEndDate: z.string().optional(),
 
-  reviewEnabled: z.boolean(),
   reviewMode: z.enum(REVIEW_MODES),
 
   registrationEnabled: z.boolean(),
   registrationStartDate: z.string().optional(),
   registrationEndDate: z.string().optional(),
 
-  paymentEnabled: z.boolean(),
   manualPaymentInstructions: z.string().optional(),
 
   certificateEnabled: z.boolean(),
-  checkinEnabled: z.boolean(),
 });
 
 type SettingsValues = z.infer<typeof settingsSchema>;
@@ -75,7 +72,6 @@ function toFormValues(
     abstractEndDate:
       toDateInputValue(settings.abstractEndDate),
 
-    reviewEnabled: settings.reviewEnabled,
 
     reviewMode: settings.reviewMode,
 
@@ -87,14 +83,10 @@ function toFormValues(
     registrationEndDate:
       toDateInputValue(settings.registrationEndDate),
 
-    paymentEnabled: settings.paymentEnabled,
-
     manualPaymentInstructions:
       settings.manualPaymentInstructions ?? '',
 
     certificateEnabled: settings.certificateEnabled,
-
-    checkinEnabled: settings.checkinEnabled,
   };
 }
 
@@ -225,24 +217,25 @@ export function ConferenceSettingsForm({
     setSaveError(null);
     setSaveSuccess(false);
 
+    // null clears a date that was saved before.
     const payload = {
       ...values,
 
       abstractStartDate: startOfDayIso(
         values.abstractStartDate,
-      ),
+      ) ?? null,
 
       abstractEndDate: endOfDayIso(
         values.abstractEndDate,
-      ),
+      ) ?? null,
 
       registrationStartDate: startOfDayIso(
         values.registrationStartDate,
-      ),
+      ) ?? null,
 
       registrationEndDate: endOfDayIso(
         values.registrationEndDate,
-      ),
+      ) ?? null,
     };
 
     try {
@@ -259,18 +252,15 @@ export function ConferenceSettingsForm({
         abstractStartDate: '',
         abstractEndDate: '',
 
-        reviewEnabled: false,
         reviewMode: 'SINGLE_BLIND',
 
         registrationEnabled: false,
         registrationStartDate: '',
         registrationEndDate: '',
 
-        paymentEnabled: false,
         manualPaymentInstructions: '',
 
         certificateEnabled: false,
-        checkinEnabled: false,
       });
 
       // Close edit mode after successful save.
@@ -401,8 +391,6 @@ export function ConferenceSettingsForm({
             </p>
           </div>
         </div>
-
-        <StatusBadge enabled={savedValues.reviewEnabled} />
       </div>
 
       <div className="mt-5">
@@ -473,11 +461,6 @@ export function ConferenceSettingsForm({
         <span className="text-sm text-muted-foreground">
           Certificates
         </span>
-
-        <StatusBadge enabled={savedValues.checkinEnabled} />
-        <span className="text-sm text-muted-foreground">
-          Event-day check-in
-        </span>
       </div>
     </div>
 
@@ -496,8 +479,6 @@ export function ConferenceSettingsForm({
             </p>
           </div>
         </div>
-
-        <StatusBadge enabled={savedValues.paymentEnabled} />
       </div>
 
       {savedValues.manualPaymentInstructions ? (
@@ -518,7 +499,6 @@ export function ConferenceSettingsForm({
     </div>
   </div>
 </section>
-
 
       </div>
     );
@@ -598,20 +578,6 @@ export function ConferenceSettingsForm({
 
       {/* Peer review */}
       <section className="space-y-4 rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
-        <label
-          htmlFor="review-enabled"
-          className="flex items-center gap-2 text-sm font-medium"
-        >
-          <input
-            id="review-enabled"
-            type="checkbox"
-            className="size-4 rounded border-input"
-            {...register('reviewEnabled')}
-          />
-
-          Peer review enabled
-        </label>
-
         <FormField
           label="Review mode"
           htmlFor="review-mode"
@@ -694,22 +660,8 @@ export function ConferenceSettingsForm({
           </FormField>
         </div>
 
-        <label
-          htmlFor="payment-enabled"
-          className="flex items-center gap-2 text-sm font-medium"
-        >
-          <input
-            id="payment-enabled"
-            type="checkbox"
-            className="size-4 rounded border-input"
-            {...register('paymentEnabled')}
-          />
-
-          Payment enabled
-        </label>
-
         <FormField
-          label="Manual payment instructions (shown to registrants in MANUAL mode)"
+          label="Manual payment instructions (shown to people when they register)"
           htmlFor="manual-payment-instructions"
         >
           <textarea
@@ -737,20 +689,6 @@ export function ConferenceSettingsForm({
           />
 
           Certificates enabled
-        </label>
-
-        <label
-          htmlFor="checkin-enabled"
-          className="flex items-center gap-2 text-sm font-medium"
-        >
-          <input
-            id="checkin-enabled"
-            type="checkbox"
-            className="size-4 rounded border-input"
-            {...register('checkinEnabled')}
-          />
-
-          Event-day check-in enabled
         </label>
       </section>
 

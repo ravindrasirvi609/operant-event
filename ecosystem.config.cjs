@@ -6,10 +6,10 @@
  * PM2 then snapshots the current process.env when --update-env is passed.
  *
  * Usage (handled automatically by the deploy script):
- *   pm2 startOrReload ecosystem.config.js --env production --update-env
+ *   pm2 startOrReload ecosystem.config.cjs --env production --update-env
  *
  * To start from scratch on a fresh host:
- *   pm2 start ecosystem.config.js --env production
+ *   pm2 start ecosystem.config.cjs --env production
  *
  * See: infrastructure/scripts/deploy-operant-event.sh
  */
@@ -35,6 +35,8 @@ module.exports = {
       out_file: '/home/ubuntu/logs/api-out.log',
       log_date_format: 'YYYY-MM-DD HH:mm:ss Z',
       time: true,
+      // Time to answer the requests that are still open.
+      kill_timeout: 10000,
       autorestart: true,
       max_restarts: 10,
       min_uptime: '5s',
@@ -53,6 +55,8 @@ module.exports = {
       out_file: '/home/ubuntu/logs/worker-out.log',
       log_date_format: 'YYYY-MM-DD HH:mm:ss Z',
       time: true,
+      // Time to finish the import, export or email at hand.
+      kill_timeout: 60000,
       autorestart: true,
       max_restarts: 10,
       min_uptime: '5s',
@@ -60,8 +64,9 @@ module.exports = {
     },
     {
       name: 'operant-web',
-      // next CLI lives in node_modules — no global install required.
-      script: 'node_modules/.bin/next',
+      // The JavaScript file itself: node_modules/.bin/next is a shell script
+      // under pnpm, which PM2 would hand to node.
+      script: 'node_modules/next/dist/bin/next',
       args: 'start',
       cwd: `${APP_ROOT}/apps/web`,
       instances: 1,

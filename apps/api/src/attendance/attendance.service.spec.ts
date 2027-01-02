@@ -1,4 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
+import { REGISTRATION_SUMMARY } from '../common/prisma/registration-summary';
 import { AttendanceService } from './attendance.service';
 import type { PrismaService } from '../common/prisma/prisma.service';
 
@@ -58,7 +59,10 @@ describe('AttendanceService.findAllForConference', () => {
     expect(findMany).toHaveBeenCalledWith({
       where: { conferenceId: 'conf-1' },
       orderBy: { checkedInAt: 'desc' },
-      include: { registration: true, session: true },
+      include: {
+        registration: REGISTRATION_SUMMARY,
+        session: { select: { id: true, title: true } },
+      },
     });
   });
 });

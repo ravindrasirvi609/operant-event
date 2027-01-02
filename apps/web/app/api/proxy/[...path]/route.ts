@@ -2,8 +2,9 @@ import { cookies } from 'next/headers';
 import { NextResponse, type NextRequest } from 'next/server';
 import { loadEnv } from '@/lib/env';
 import { buildTargetPath, proxyRequest } from '@/lib/api/proxy-logic';
-import { applyTokenCookies } from '@/lib/auth/apply-token-cookies';
+import { applyTokenCookies, clearTokenCookies } from '@/lib/auth/apply-token-cookies';
 import { ACCESS_TOKEN_COOKIE, ACTIVE_ORG_COOKIE, REFRESH_TOKEN_COOKIE } from '@/lib/auth/cookies';
+import type { TokenPair } from '@/lib/auth/refresh';
 import { UNREACHABLE_BACKEND_STATUS, unreachableBackendBody } from '@/lib/api/unreachable-backend';
 
 interface RouteContext {
@@ -33,7 +34,8 @@ async function handle(request: NextRequest, { params }: RouteContext): Promise<N
   }
 
   let backendResponse: Response;
-  let refreshedTokens: Awaited<ReturnType<typeof proxyRequest>>['refreshedTokens'];
+  let refreshedTokens: TokenPair | undefined;
+  let sessionEnded: boolean | undefined;
   try {
     const result = await proxyRequest(targetPath, request.method, request.headers, body, {
       backendApiUrl: env.BACKEND_API_URL,
@@ -44,6 +46,7 @@ async function handle(request: NextRequest, { params }: RouteContext): Promise<N
     });
     backendResponse = result.response;
     refreshedTokens = result.refreshedTokens;
+    sessionEnded = result.sessionEnded;
   } catch {
     return NextResponse.json(unreachableBackendBody(), { status: UNREACHABLE_BACKEND_STATUS });
   }
@@ -66,8 +69,11 @@ async function handle(request: NextRequest, { params }: RouteContext): Promise<N
     headers: responseHeaders,
   });
 
+  const cookieEnv = { nodeEnv: env.NODE_ENV, domain: env.COOKIE_DOMAIN };
   if (refreshedTokens) {
-    applyTokenCookies(response, refreshedTokens, { nodeEnv: env.NODE_ENV, domain: env.COOKIE_DOMAIN });
+    applyTokenCookies(response, refreshedTokens, cookieEnv);
+  } else if (sessionEnded) {
+    clearTokenCookies(response, cookieEnv);
   }
 
   return response;

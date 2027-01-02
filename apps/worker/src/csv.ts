@@ -6,9 +6,21 @@ export function toCsv(rows: Record<string, unknown>[]): string {
   if (rows.length === 0) {
     return '';
   }
-  return stringify(rows, { header: true });
+  return stringify(rows, {
+    header: true,
+    // Excel needs the mark to show names in Hindi and other scripts.
+    bom: true,
+    // Titles and names come from anybody: a cell must never run as a formula.
+    escape_formulas: true,
+  });
 }
 
 export function fromCsv(csv: string): Record<string, string>[] {
-  return parse(csv, { columns: true, skip_empty_lines: true, trim: true });
+  // Excel starts a CSV file with an invisible mark that would end up in the first column's name.
+  return parse(csv, {
+    bom: true,
+    columns: true,
+    skip_empty_lines: true,
+    trim: true,
+  });
 }

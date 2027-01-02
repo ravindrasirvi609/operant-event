@@ -14,6 +14,8 @@ import {
 } from '@/components/abstracts/save-indicator';
 import { SubmissionProgress } from '@/components/abstracts/submission-progress';
 
+import { AsyncBoundary } from '@/components/query/async-boundary';
+
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
@@ -37,11 +39,17 @@ import { DynamicFormField } from '@/lib/forms/dynamic-field-renderer';
 
 import { apiGet } from '@/lib/api/client';
 
+import { errorMessage } from '@/lib/api/error-message';
+
 import { uploadFile } from '@/lib/api/upload-file';
 
+import { SUBMISSION_TYPE_LABELS } from '@/lib/abstracts/labels';
+
 import {
+  OPTIONAL_AUTHOR_TEXTS,
   SUBMISSION_TYPES,
   type AuthorInput,
+  type MyAbstractDetail,
   type SubmissionType,
 } from '@/lib/abstracts/types';
 
@@ -87,9 +95,27 @@ interface AbstractWizardProps {
    * Resume mode: an existing
    * DRAFT / REVISION_REQUIRED abstract.
    */
-  existingAbstractId?: string;
+  existing?: MyAbstractDetail;
+}
 
-  existingBasics?: Partial<BasicsValues>;
+
+/** Saved authors as the author form and the API take them. */
+function savedAuthors(
+  abstract: MyAbstractDetail | undefined,
+): AuthorInput[] {
+  return (abstract?.authors ?? []).map(
+    ({ author, isPresenting, isCorresponding }) => ({
+      firstName: author.firstName,
+      lastName: author.lastName,
+      ...Object.fromEntries(
+        OPTIONAL_AUTHOR_TEXTS.map(
+          (key) => [key, author[key] ?? ''],
+        ),
+      ),
+      isPresenting,
+      isCorresponding,
+    }),
+  );
 }
 
 
@@ -103,8 +129,7 @@ interface AbstractWizardProps {
  */
 export function AbstractWizard({
   conferenceId,
-  existingAbstractId,
-  existingBasics,
+  existing,
 }: AbstractWizardProps) {
   const router = useRouter();
 
@@ -118,16 +143,18 @@ export function AbstractWizard({
 
   const [abstractId, setAbstractId] =
     useState<string | undefined>(
-      existingAbstractId,
+      existing?.id,
     );
 
   const [formData, setFormData] =
     useState<Record<string, unknown>>(
-      {},
+      existing?.formData ?? {},
     );
 
   const [authors, setAuthors] =
-    useState<AuthorInput[]>([]);
+    useState<AuthorInput[]>(() =>
+      savedAuthors(existing),
+    );
 
   const [saveState, setSaveState] =
     useState<SaveState>('idle');
@@ -277,10 +304,20 @@ export function AbstractWizard({
         ),
 
       defaultValues: {
+        title:
+          existing?.title,
+
         submissionType:
+          existing?.submissionType ??
           'ORAL',
 
-        ...existingBasics,
+        trackId:
+          existing?.trackId ??
+          undefined,
+
+        presentationPreference:
+          existing?.presentationPreference ??
+          undefined,
       },
     });
 
@@ -318,9 +355,7 @@ export function AbstractWizard({
       setStep(1);
     } catch (error) {
       setStepError(
-        error instanceof Error
-          ? error.message
-          : 'Failed to save.',
+        errorMessage(error, 'The abstract was not saved. Try again.'),
       );
     }
   }
@@ -336,7 +371,12 @@ export function AbstractWizard({
     try {
       await saveVersion.mutateAsync({
         ...getBasicsValues(),
-        formData,
+        // The API refuses answers to questions the organizer has since removed.
+        formData: Object.fromEntries(
+          dynamicFields.map(
+            ({ fieldKey }) => [fieldKey, formData[fieldKey]],
+          ),
+        ),
       });
 
       setSaveState('saved');
@@ -399,9 +439,7 @@ export function AbstractWizard({
       setStep(3);
     } catch (error) {
       setStepError(
-        error instanceof Error
-          ? error.message
-          : 'Failed to save authors.',
+        errorMessage(error, 'The authors were not saved. Try again.'),
       );
     }
   }
@@ -422,9 +460,7 @@ export function AbstractWizard({
       );
     } catch (error) {
       setStepError(
-        error instanceof Error
-          ? error.message
-          : 'Failed to submit.',
+        errorMessage(error, 'The abstract was not submitted. Try again.'),
       );
     }
   }
@@ -444,19 +480,6 @@ export function AbstractWizard({
       <SubmissionProgress
         currentStep={step}
       />
-
-
-      {/* ------------------------------------------------------------------ */}
-      {/* Resume warning                                                      */}
-      {/* ------------------------------------------------------------------ */}
-
-      {existingAbstractId ? (
-        <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-amber-700 dark:text-amber-400">
-          There is no way to retrieve your previously saved custom-field
-          answers or author list — please re-enter them below before saving
-          or submitting again.
-        </div>
-      ) : null}
 
 
       {/* ================================================================== */}
@@ -517,7 +540,9 @@ export function AbstractWizard({
                 id="abstract-type"
                 className="w-full"
               >
-                <SelectValue />
+                <SelectValue>
+                  {SUBMISSION_TYPE_LABELS[submissionType]}
+                </SelectValue>
               </SelectTrigger>
 
               <SelectContent>
@@ -527,7 +552,7 @@ export function AbstractWizard({
                       key={type}
                       value={type}
                     >
-                      {type}
+                      {SUBMISSION_TYPE_LABELS[type]}
                     </SelectItem>
                   ),
                 )}
@@ -632,51 +657,49 @@ export function AbstractWizard({
       {step === 1 ? (
         <div className="space-y-4">
 
-          {!customFieldsAvailable ? (
-            <p className="text-sm text-muted-foreground">
-              No custom questions are
-              available to show here
-              right now.
-            </p>
-          ) : dynamicFields.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              This conference has no
-              custom submission questions.
-            </p>
-          ) : (
-            <div className="space-y-4">
+          <AsyncBoundary query={formFieldsQuery}>
+            {() =>
+              dynamicFields.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  This conference has no
+                  custom submission questions.
+                </p>
+              ) : (
+                <div className="space-y-4">
 
-              {dynamicFields.map(
-                (field) => (
-                  <DynamicFormField
-                    key={field.id}
-                    field={field}
-                    value={
-                      formData[
-                        field.fieldKey
-                      ]
-                    }
-                    onChange={(
-                      value,
-                    ) =>
-                      setFormData(
-                        (prev) => ({
-                          ...prev,
+                  {dynamicFields.map(
+                    (field) => (
+                      <DynamicFormField
+                        key={field.id}
+                        field={field}
+                        value={
+                          formData[
+                            field.fieldKey
+                          ]
+                        }
+                        onChange={(
+                          value,
+                        ) =>
+                          setFormData(
+                            (prev) => ({
+                              ...prev,
 
-                          [field.fieldKey]:
-                            value,
-                        }),
-                      )
-                    }
-                    uploadFile={
-                      uploadFile
-                    }
-                  />
-                ),
-              )}
+                              [field.fieldKey]:
+                                value,
+                            }),
+                          )
+                        }
+                        uploadFile={
+                          uploadFile
+                        }
+                      />
+                    ),
+                  )}
 
-            </div>
-          )}
+                </div>
+              )
+            }
+          </AsyncBoundary>
 
 
           {/* Save indicator */}
@@ -708,6 +731,7 @@ export function AbstractWizard({
                 handleCustomFieldsNext
               }
               disabled={
+                !customFieldsAvailable ||
                 saveVersion.isPending
               }
             >
@@ -842,9 +866,7 @@ export function AbstractWizard({
             </dt>
 
             <dd>
-              {getBasicsValues(
-                'submissionType',
-              )}
+              {SUBMISSION_TYPE_LABELS[submissionType]}
             </dd>
 
 

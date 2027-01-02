@@ -17,6 +17,11 @@ export function toInstant(value: string, timeZone: string): Date {
   return new Date(asUtc - offsetAt(guess, timeZone));
 }
 
+/** The last moment of a calendar day, which is stored as its midnight in UTC. */
+export function endOfDay(day: Date, timeZone: string): Date {
+  return toInstant(`${day.toISOString().slice(0, 10)}T23:59:59.999`, timeZone);
+}
+
 /** How far the clocks of a zone are ahead of UTC, in milliseconds. */
 function offsetAt(instant: number, timeZone: string): number {
   const second = Math.floor(instant / 1000) * 1000;

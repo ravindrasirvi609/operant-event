@@ -26,10 +26,15 @@ interface ClientOptions {
   fetch?: typeof fetch;
 }
 
+/** One sign-in. Its tokens are replaced when they run out; signing in again makes another one. */
+interface Session {
+  tokens: Tokens;
+  refreshing: Promise<Tokens | null> | null;
+}
+
 /** Talks to the API as the signed-in person, and renews the session when it runs out. */
 export class ApiClient {
-  private tokens: Tokens | null = null;
-  private refreshing: Promise<Tokens | null> | null = null;
+  private session: Session | null = null;
   /** Called when the server ends the session: it expired, or it was revoked from another device. */
   onSessionEnded: () => void = () => {};
 
@@ -37,18 +42,19 @@ export class ApiClient {
 
   /** Reads the saved session. True when somebody is signed in. */
   async restore(): Promise<boolean> {
-    this.tokens = await this.options.store.load();
-    return this.tokens !== null;
+    const tokens = await this.options.store.load();
+    this.session = tokens && { tokens, refreshing: null };
+    return tokens !== null;
   }
 
   async start(tokens: Tokens): Promise<void> {
-    this.tokens = tokens;
+    this.session = { tokens, refreshing: null };
     await this.options.store.save(tokens);
   }
 
   /** Signs out here even when the server cannot be told. */
   async end(): Promise<void> {
-    const refreshToken = this.tokens?.refreshToken;
+    const refreshToken = this.session?.tokens.refreshToken;
     await this.forget();
     if (refreshToken) {
       await this.send('POST', 'auth/logout', { body: { refreshToken } }, null).catch(() => undefined);
@@ -75,14 +81,15 @@ export class ApiClient {
   }
 
   private async authorized(method: Method, path: string, options: RequestOptions): Promise<Response> {
-    const used = this.tokens;
+    const session = this.session;
+    const used = session?.tokens ?? null;
     try {
       return await this.send(method, path, options, used);
     } catch (error) {
-      if (!used || !(error instanceof ApiError) || error.status !== 401) {
+      if (!session || !used || !(error instanceof ApiError) || error.status !== 401) {
         throw error;
       }
-      const renewed = await this.renew(used);
+      const renewed = await this.renew(session, used);
       if (!renewed) {
         throw error;
       }
@@ -91,30 +98,39 @@ export class ApiClient {
   }
 
   /** A refresh token works once, so calls that fail together have to share one renewal. */
-  private renew(used: Tokens): Promise<Tokens | null> {
-    if (this.tokens && this.tokens !== used) {
-      return Promise.resolve(this.tokens);
+  private renew(session: Session, used: Tokens): Promise<Tokens | null> {
+    // Somebody else may have signed in since: a call of the person before is not repeated as them.
+    if (this.session !== session) {
+      return Promise.resolve(null);
     }
-    this.refreshing ??= this.refresh(used).finally(() => {
-      this.refreshing = null;
+    if (session.tokens !== used) {
+      return Promise.resolve(session.tokens);
+    }
+    session.refreshing ??= this.refresh(session).finally(() => {
+      session.refreshing = null;
     });
-    return this.refreshing;
+    return session.refreshing;
   }
 
-  private async refresh({ refreshToken }: Tokens): Promise<Tokens | null> {
+  private async refresh(session: Session): Promise<Tokens | null> {
+    const { refreshToken } = session.tokens;
     try {
       const response = await this.send('POST', 'auth/refresh', { body: { refreshToken } }, null);
-      const tokens = (await response.json()) as Tokens;
-      // Signed out while the answer was on its way, so the new session has to go too.
-      if (!this.tokens) {
-        await this.send('POST', 'auth/logout', { body: { refreshToken: tokens.refreshToken } }, null);
+      const renewed = (await response.json()) as Tokens;
+      // Signed out while the answer was on its way, so the renewed session has to go too.
+      if (this.session !== session) {
+        await this.send('POST', 'auth/logout', { body: { refreshToken: renewed.refreshToken } }, null);
         return null;
       }
-      await this.start({ accessToken: tokens.accessToken, refreshToken: tokens.refreshToken });
-      return this.tokens;
+      session.tokens = { accessToken: renewed.accessToken, refreshToken: renewed.refreshToken };
+      await this.options.store.save(session.tokens);
+      return this.session === session ? session.tokens : null;
     } catch (error) {
       // Only a refusal ends the session. Without a connection it is kept for later.
       if (error instanceof ApiError && error.status === 401) {
+        if (this.session !== session) {
+          return null;
+        }
         await this.forget();
         this.onSessionEnded();
         return null;
@@ -124,7 +140,7 @@ export class ApiClient {
   }
 
   private async forget(): Promise<void> {
-    this.tokens = null;
+    this.session = null;
     await this.options.store.clear();
   }
 

@@ -2,6 +2,7 @@ import { Stack, useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { useMyAbstracts, useMyAssignments } from '@/api/abstracts';
 import { useInvitations, useMe, useNotifications } from '@/api/account';
+import { useMyEvents } from '@/api/my-events';
 import { useMyRegistrations } from '@/api/registrations';
 import type { MyRegistration } from '@/api/types';
 import { Badge } from '@/components/badge';
@@ -13,15 +14,17 @@ import { QueryScreen } from '@/components/query-view';
 import { Row, Section } from '@/components/section';
 import { Text } from '@/components/text';
 import { Tiles } from '@/components/tiles';
-import { countOf, formatDate, formatEventDates } from '@/lib/format';
+import { countOf, formatDateOnly, formatEventDates } from '@/lib/format';
 import { REGISTRATION_STATUS } from '@/lib/labels';
-import { arrangeRegistrations } from '@/lib/next-event';
+import { rolesAt, saysMoreThanTicket } from '@/lib/my-roles';
+import { arrangeRegistrations, isOver } from '@/lib/next-event';
 import { radius, spacing, useTheme } from '@/theme';
 
 export function HomeScreen() {
   const router = useRouter();
   const me = useMe();
   const registrations = useMyRegistrations();
+  const events = useMyEvents();
   const abstracts = useMyAbstracts();
   const assignments = useMyAssignments(me.data?.isReviewer === true);
   const invitations = useInvitations();
@@ -34,7 +37,7 @@ export function HomeScreen() {
 
   const refresh = () =>
     Promise.all(
-      [me, registrations, abstracts, invitations, ...(me.data?.isReviewer ? [assignments] : [])].map(
+      [me, registrations, events, abstracts, invitations, ...(me.data?.isReviewer ? [assignments] : [])].map(
         (query) => query.refetch(),
       ),
     );
@@ -60,6 +63,9 @@ export function HomeScreen() {
       <QueryScreen query={registrations} refresh={refresh}>
         {(all) => {
           const { next, upcoming, past } = arrangeRegistrations(all);
+          const more = events.data?.filter(
+            (event) => !isOver(event.conference) && saysMoreThanTicket(event, next?.id),
+          );
           const unpaid = (next ? [next, ...upcoming] : upcoming).filter(({ status }) => status === 'PENDING');
           return (
             <>
@@ -78,7 +84,7 @@ export function HomeScreen() {
                     )
                   }
                 />
-              ) : (
+              ) : more?.length ? null : (
                 <EmptyState
                   icon="ticket"
                   title="No event coming up"
@@ -155,7 +161,7 @@ export function HomeScreen() {
                   <Row
                     key={id}
                     icon="review"
-                    title={dueDate ? `Review by ${formatDate(dueDate)}` : 'Review an abstract'}
+                    title={dueDate ? `Review by ${formatDateOnly(dueDate)}` : 'Review an abstract'}
                     detail={abstract.title}
                     onPress={() =>
                       router.push({ pathname: '/my-reviews/[assignmentId]', params: { assignmentId: id } })
@@ -164,7 +170,23 @@ export function HomeScreen() {
                 ))}
               </Section>
 
-              <Section title="Also coming up">{upcoming.map(registrationRow)}</Section>
+              <Section title="Your events">
+                {/* Without an answer about the other roles, the tickets are still known. */}
+                {more?.map((event) => (
+                  <Row
+                    key={event.conference.id}
+                    icon="calendar"
+                    title={event.conference.name}
+                    detail={`${formatEventDates(event.conference)}\n${rolesAt(event).join(', ')}`}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/my-events/[conferenceId]',
+                        params: { conferenceId: event.conference.id },
+                      })
+                    }
+                  />
+                )) ?? upcoming.map(registrationRow)}
+              </Section>
               <Section title="Earlier">{past.map(registrationRow)}</Section>
             </>
           );

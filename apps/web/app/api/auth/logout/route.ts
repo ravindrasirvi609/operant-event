@@ -19,6 +19,6 @@ export async function POST() {
   }
 
   const response = NextResponse.json({ ok: true });
-  clearAuthCookies(response);
+  clearAuthCookies(response, { nodeEnv: env.NODE_ENV, domain: env.COOKIE_DOMAIN });
   return response;
 }

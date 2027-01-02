@@ -5,7 +5,7 @@ import type { PrismaService } from '../common/prisma/prisma.service';
 function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
   const base = {
     permission: { findMany: jest.fn() },
-    role: { create: jest.fn() },
+    role: { create: jest.fn(), findFirst: jest.fn().mockResolvedValue(null) },
   };
   const baseRecord = base as unknown as Record<
     string,

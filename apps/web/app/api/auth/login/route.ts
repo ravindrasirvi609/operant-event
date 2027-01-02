@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { loadEnv } from '@/lib/env';
 import { ApiError, parseApiResponse } from '@/lib/api/backend';
+import { visitorHeaders } from '@/lib/api/visitor-headers';
 import { UNREACHABLE_BACKEND_STATUS, unreachableBackendBody } from '@/lib/api/unreachable-backend';
 import { applyTokenCookies } from '@/lib/auth/apply-token-cookies';
 import { ACTIVE_ORG_COOKIE, orgCookieOptions } from '@/lib/auth/cookies';
@@ -14,17 +15,12 @@ import type { LoginResult, OrganizationSummary } from '@/lib/auth/types';
 export async function POST(request: Request) {
   const env = loadEnv();
   const credentials = await request.json();
-  // Lets the API rate-limit per visitor instead of per web server.
-  const forwardedFor = request.headers.get('x-forwarded-for');
 
   let tokens: LoginResult;
   try {
     const loginResponse = await fetch(`${env.BACKEND_API_URL}/auth/login`, {
       method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        ...(forwardedFor && { 'x-forwarded-for': forwardedFor }),
-      },
+      headers: { 'content-type': 'application/json', ...visitorHeaders(request.headers) },
       body: JSON.stringify(credentials),
     });
     tokens = await parseApiResponse<LoginResult>(loginResponse);
@@ -42,8 +38,7 @@ export async function POST(request: Request) {
     .catch(() => [] as OrganizationSummary[]);
 
   const response = NextResponse.json({ user: tokens.user, organizations });
-  const cookieEnv = { nodeEnv: env.NODE_ENV, domain: env.COOKIE_DOMAIN };
-  applyTokenCookies(response, tokens, cookieEnv);
+  applyTokenCookies(response, tokens, { nodeEnv: env.NODE_ENV, domain: env.COOKIE_DOMAIN });
 
   // Keep an existing active_org_id if it's still one of the user's real
   // memberships (a re-login shouldn't silently switch a returning user's
@@ -54,7 +49,7 @@ export async function POST(request: Request) {
   const stillValid = organizations.some((org) => org.id === existingActiveOrgId);
   const nextActiveOrgId = stillValid ? existingActiveOrgId : organizations[0]?.id;
   if (nextActiveOrgId) {
-    response.cookies.set(ACTIVE_ORG_COOKIE, nextActiveOrgId, orgCookieOptions(cookieEnv));
+    response.cookies.set(ACTIVE_ORG_COOKIE, nextActiveOrgId, orgCookieOptions({ nodeEnv: env.NODE_ENV }));
   }
 
   return response;

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { TemplatePreview } from '@/components/certificates/template-preview';
 import { CertificateStatusBadge } from '@/components/certificates/certificate-status-badge';
 import {
   useConferenceCertificates,
@@ -18,7 +19,7 @@ import type {
   CertificateTemplateField,
   CertificateTemplateFieldPositions,
 } from '@/lib/conferences/types';
-import type { Certificate } from '@/lib/certificates/types';
+import { CERTIFICATE_TYPE_LABELS, type Certificate } from '@/lib/certificates/types';
 import { uploadCertificateTemplate } from '@/lib/certificates/upload-template';
 
 const MAX_TEMPLATE_SIZE = 5 * 1024 * 1024;
@@ -31,13 +32,25 @@ const FIELD_LABELS: Record<CertificateTemplateField, string> = {
   qrCode: 'QR Code',
 };
 
+/** The same as DEFAULT_TEMPLATE_POSITIONS in apps/api/src/common/pdf/pdf-renderer.util.ts, which draws the PDF. */
 const DEFAULT_POSITIONS: CertificateTemplateFieldPositions = {
   participantName: { x: 50, y: 48 },
-  conferenceName: { x: 50, y: 28 },
-  date: { x: 50, y: 72 },
-  certificateNumber: { x: 82, y: 90 },
-  qrCode: { x: 90, y: 15 },
+  conferenceName: { x: 50, y: 62 },
+  date: { x: 50, y: 75 },
+  certificateNumber: { x: 50, y: 85 },
+  qrCode: { x: 90, y: 85 },
 };
+
+/** How far an arrow key moves a field, in percent of the template. */
+const ARROW_MOVES: Record<string, { x: number; y: number }> = {
+  ArrowLeft: { x: -1, y: 0 },
+  ArrowRight: { x: 1, y: 0 },
+  ArrowUp: { x: 0, y: -1 },
+  ArrowDown: { x: 0, y: 1 },
+};
+
+/** Keeps a position on the template, with one decimal. */
+const toPercent = (value: number) => Math.round(Math.min(100, Math.max(0, value)) * 10) / 10;
 
 type DragState = {
   field: CertificateTemplateField;
@@ -58,6 +71,7 @@ export function CertificateGenerationPanel({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const previewContainerRef = useRef<HTMLDivElement>(null);
+  const [pageRatio, setPageRatio] = useState(Math.SQRT2);
   const dragRef = useRef<DragState | null>(null);
 
   const [generated, setGenerated] = useState<Certificate[] | null>(null);
@@ -270,16 +284,27 @@ export function CertificateGenerationPanel({
     const rect = container.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
 
-    const x = Math.min(100, Math.max(0, ((event.clientX - rect.left) / rect.width) * 100));
-    const y = Math.min(100, Math.max(0, ((event.clientY - rect.top) / rect.height) * 100));
-
     setPositions((current) => ({
       ...current,
       [drag.field]: {
-        x: Math.round(x * 10) / 10,
-        y: Math.round(y * 10) / 10,
+        x: toPercent(((event.clientX - rect.left) / rect.width) * 100),
+        y: toPercent(((event.clientY - rect.top) / rect.height) * 100),
       },
     }));
+  }
+
+  function handleMarkerKeyDown(
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    field: CertificateTemplateField,
+  ) {
+    const move = ARROW_MOVES[event.key];
+    if (!move) return;
+    event.preventDefault();
+    setPositionsSaved(null);
+    setPositions((current) => {
+      const { x, y } = current[field] ?? DEFAULT_POSITIONS[field]!;
+      return { ...current, [field]: { x: toPercent(x + move.x), y: toPercent(y + move.y) } };
+    });
   }
 
   function handleMarkerPointerUp(event: React.PointerEvent<HTMLButtonElement>) {
@@ -441,28 +466,15 @@ export function CertificateGenerationPanel({
               Template preview and field positioning
             </h4>
             <p className="text-xs text-muted-foreground">
-              Drag the blue markers. Coordinates are saved as percentages of the preview area.
-              For best alignment, use a landscape certificate template.
+              Drag the blue markers, or select one and move it with the arrow keys.
             </p>
 
             <div
               ref={previewContainerRef}
               className="relative w-full overflow-hidden rounded-lg border bg-white"
-              style={{ aspectRatio: '1.414 / 1', touchAction: 'none' }}
+              style={{ aspectRatio: pageRatio, touchAction: 'none' }}
             >
-              {isPdf ? (
-                <iframe
-                  src={activePreviewUrl}
-                  title="Certificate PDF template preview"
-                  className="pointer-events-none absolute inset-0 h-full w-full bg-white"
-                />
-              ) : (
-                <img
-                  src={activePreviewUrl}
-                  alt="Certificate template preview"
-                  className="pointer-events-none absolute inset-0 h-full w-full object-fill"
-                />
-              )}
+              <TemplatePreview url={activePreviewUrl} isPdf={isPdf} onSize={setPageRatio} />
 
               {(
                 Object.keys(FIELD_LABELS) as CertificateTemplateField[]
@@ -474,6 +486,7 @@ export function CertificateGenerationPanel({
                     type="button"
                     aria-label={`Move ${FIELD_LABELS[field]} field`}
                     title={`${FIELD_LABELS[field]} (${position.x.toFixed(1)}%, ${position.y.toFixed(1)}%)`}
+                    onKeyDown={(event) => handleMarkerKeyDown(event, field)}
                     onPointerDown={(event) => handleMarkerPointerDown(event, field)}
                     onPointerMove={handleMarkerPointerMove}
                     onPointerUp={handleMarkerPointerUp}
@@ -589,7 +602,7 @@ export function CertificateGenerationPanel({
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">{displayName}</span>
-                    <span className="text-muted-foreground">{certificate.certificateType}</span>
+                    <span className="text-muted-foreground">{CERTIFICATE_TYPE_LABELS[certificate.certificateType]}</span>
                     <CertificateStatusBadge status={certificate.status} />
                   </div>
 

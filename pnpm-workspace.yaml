@@ -16,3 +16,4 @@ overrides:
   body-parser@2: ^2.4.0
   multer@2: ^2.5.0
   proxy-addr@2: ^2.0.8
+  qs@6: ^6.17.2

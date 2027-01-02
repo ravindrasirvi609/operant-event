@@ -17,6 +17,7 @@ import { useConferenceOrders } from '@/hooks/use-orders';
 import { useOrganization } from '@/hooks/use-organizations';
 import { useDashboard } from '@/hooks/use-reports';
 import { useReviewDashboard } from '@/hooks/use-review-assignments';
+import { formatAmounts } from '@/lib/format/money';
 import { hasPermission, PERMISSIONS, type PermissionKey } from '@/lib/api/permissions';
 import { attentionItems, countPaymentsToVerify } from '@/lib/conferences/attention';
 import type { Conference } from '@/lib/conferences/types';
@@ -93,7 +94,7 @@ function Totals({ conferenceId }: { conferenceId: string }) {
         <Figures className="grid-cols-2 lg:grid-cols-4">
           <Figure label="Registrations" value={totals.totalRegistrations} />
           <Figure label="Abstracts" value={totals.totalAbstracts} />
-          <Figure label="Payments collected" value={totals.totalRevenue} />
+          <Figure label="Payments collected" value={formatAmounts(totals.revenue)} />
           <Figure label="Check-ins" value={totals.totalCheckins} />
         </Figures>
       )}

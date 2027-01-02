@@ -1,7 +1,7 @@
 import { Stack, useNavigation, useRouter } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Keyboard, View } from 'react-native';
 import { useMyAbstract, useSaveDraft, useSubmissionForm } from '@/api/abstracts';
 import { errorMessage } from '@/api/errors';
 import { SUBMISSION_TYPES, type FormField, type MyAbstractDetail, type Track } from '@/api/types';
@@ -101,9 +101,15 @@ function AbstractForm({
     });
   });
 
-  /** Every change goes through here, so that leaving the screen can warn about it. */
+  /**
+   * Every change goes through here, so that leaving the screen can warn about it. While saving there
+   * are none: they would miss the save and still count as saved.
+   */
   function edit<T>(set: (value: T) => void) {
     return (value: T) => {
+      if (save.isPending) {
+        return;
+      }
       setChanged(true);
       set(value);
     };
@@ -133,6 +139,7 @@ function AbstractForm({
         return;
       }
     }
+    Keyboard.dismiss();
     const id = await save
       .mutateAsync({
         draft: {
@@ -160,43 +167,53 @@ function AbstractForm({
     <View style={{ gap: spacing.xl }}>
       <Stack.Screen options={{ title: abstract ? 'Edit abstract' : 'New abstract' }} />
       {conferenceName ? <Notice icon="calendar">{`For ${conferenceName}`}</Notice> : null}
-      <TextField
-        label="Title"
-        value={title}
-        onChangeText={edit(setTitle)}
-        error={errors.title}
-        multiline
-        style={{ minHeight: 76 }}
-      />
-      <Choices
-        label="How would you like to present?"
-        options={optionsOf(SUBMISSION_TYPE, SUBMISSION_TYPES)}
-        selected={submissionType ? [submissionType] : []}
-        onToggle={edit(setSubmissionType)}
-        error={errors.submissionType}
-      />
-      {tracks.length > 0 ? (
-        <SelectField
-          label="Track (optional)"
-          options={tracks.map(({ id, name }) => ({ value: id, label: name }))}
-          value={trackId}
-          onChange={edit(setTrackId)}
+      <View
+        pointerEvents={save.isPending ? 'none' : 'auto'}
+        style={{ gap: spacing.xl, opacity: save.isPending ? 0.5 : 1 }}
+      >
+        <TextField
+          label="Title"
+          value={title}
+          onChangeText={edit(setTitle)}
+          error={errors.title}
+          multiline
+          style={{ minHeight: 76 }}
         />
-      ) : null}
-      {fields.map((field) =>
-        field === authorField ? (
-          <AuthorsField key={field.id} authors={authors} onChange={edit(setAuthors)} error={errors.authors} />
-        ) : (
-          <FormFieldInput
-            key={field.id}
-            field={field}
-            answer={answers[field.fieldKey]}
-            error={errors[answerKey(field.fieldKey)]}
-            onChange={answer(field.fieldKey)}
-            onBusy={(busy) => setUploads((count) => count + (busy ? 1 : -1))}
+        <Choices
+          label="How would you like to present?"
+          options={optionsOf(SUBMISSION_TYPE, SUBMISSION_TYPES)}
+          selected={submissionType ? [submissionType] : []}
+          onToggle={edit(setSubmissionType)}
+          error={errors.submissionType}
+        />
+        {tracks.length > 0 ? (
+          <SelectField
+            label="Track (optional)"
+            options={tracks.map(({ id, name }) => ({ value: id, label: name }))}
+            value={trackId}
+            onChange={edit(setTrackId)}
           />
-        ),
-      )}
+        ) : null}
+        {fields.map((field) =>
+          field === authorField ? (
+            <AuthorsField
+              key={field.id}
+              authors={authors}
+              onChange={edit(setAuthors)}
+              error={errors.authors}
+            />
+          ) : (
+            <FormFieldInput
+              key={field.id}
+              field={field}
+              answer={answers[field.fieldKey]}
+              error={errors[answerKey(field.fieldKey)]}
+              onChange={answer(field.fieldKey)}
+              onBusy={(busy) => setUploads((count) => count + (busy ? 1 : -1))}
+            />
+          ),
+        )}
+      </View>
 
       {problems ? (
         <Notice tone="danger">

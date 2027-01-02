@@ -1,4 +1,7 @@
+import type { Metadata } from 'next';
 import { MyRegistrations } from '@/components/registrations/my-registrations';
+
+export const metadata: Metadata = { title: 'My registrations' };
 
 export default function MyRegistrationsPage() {
   return (

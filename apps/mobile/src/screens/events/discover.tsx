@@ -11,7 +11,7 @@ import { lookOf } from '@/components/poster';
 import { QueryList } from '@/components/query-list';
 import { SearchField } from '@/components/search-field';
 import { Text } from '@/components/text';
-import { formatDate, formatEventDates, placeOf } from '@/lib/format';
+import { formatDateOnly, formatEventDates, placeOf } from '@/lib/format';
 import { useDebounced } from '@/lib/use-debounced';
 import { hues, radius, spacing } from '@/theme';
 
@@ -54,7 +54,7 @@ export function DiscoverScreen() {
 
 function EventCard({ event, onPress }: { event: DirectoryEvent; onPress(): void }) {
   const { seed, background, text } = lookOf(event, event.organization);
-  const [day, month] = formatDate(event.startDate, event.timezone).split(' ');
+  const [day, month] = formatDateOnly(event.startDate).split(' ');
   const place = placeOf(event.city, event.country);
   const dates = formatEventDates(event);
   return (

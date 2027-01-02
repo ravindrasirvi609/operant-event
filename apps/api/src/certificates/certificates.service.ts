@@ -1,4 +1,3 @@
-
 import {
   BadRequestException,
   ConflictException,
@@ -6,7 +5,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { nextBusinessNumber, type Certificate } from '@operant-event/database';
+import {
+  nextBusinessNumber,
+  type Certificate,
+  type RegistrationStatus,
+} from '@operant-event/database';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { FilesService } from '../files/files.service';
 import { CertificateEligibilityService } from './certificate-eligibility.service';
@@ -23,6 +26,13 @@ const CERTIFICATE_TYPES = [
   'WORKSHOP',
 ];
 
+/** Everybody gets one of each type, except that a workshop has its own registration. */
+const CERTIFICATE_PER_REGISTRATION = 'WORKSHOP';
+
+const VALID_REGISTRATION: RegistrationStatus[] = ['CONFIRMED', 'CHECKED_IN'];
+
+const websiteUrl = (path: string) =>
+  `${(process.env.FRONTEND_URL ?? 'http://localhost:3000').replace(/\/+$/, '')}${path}`;
 
 @Injectable()
 export class CertificatesService {
@@ -33,67 +43,59 @@ export class CertificatesService {
     private readonly filesService: FilesService,
   ) {}
 
-
-async downloadOwnedCertificate(userId: string, certificateId: string) {
-  const certificate = await this.prisma.certificate.findFirst({
-    where: {
-      id: certificateId,
-      registration: { userId },
-    },
-    select: {
-      status: true,
-      fileId: true,
-      conferenceId: true,
-      conference: {
-        select: {
-          organizationId: true,
+  async downloadOwnedCertificate(userId: string, certificateId: string) {
+    const certificate = await this.prisma.certificate.findFirst({
+      where: {
+        id: certificateId,
+        registration: { userId },
+      },
+      select: {
+        status: true,
+        fileId: true,
+        conferenceId: true,
+        conference: {
+          select: {
+            organizationId: true,
+          },
         },
       },
-    },
-  });
+    });
 
-  if (
-    !certificate ||
-    certificate.status !== 'ISSUED' ||
-    !certificate.fileId
-  ) {
-    throw new NotFoundException('Certificate not available.');
-  }
+    if (
+      !certificate ||
+      certificate.status !== 'ISSUED' ||
+      !certificate.fileId
+    ) {
+      throw new NotFoundException('Certificate not available.');
+    }
 
-  const feedback = await this.prisma.conferenceFeedback.findUnique({
-    where: {
-      conferenceId_userId: {
-        conferenceId: certificate.conferenceId,
-        userId,
+    const feedback = await this.prisma.conferenceFeedback.findUnique({
+      where: {
+        conferenceId_userId: {
+          conferenceId: certificate.conferenceId,
+          userId,
+        },
       },
-    },
-    select: { id: true },
-  });
+      select: { id: true },
+    });
 
-  if (!feedback) {
-    throw new BadRequestException(
-      'Please submit conference feedback before downloading your certificate.',
+    if (!feedback) {
+      throw new BadRequestException(
+        'Please submit conference feedback before downloading your certificate.',
+      );
+    }
+
+    return this.filesService.downloadForOrganization(
+      certificate.conference.organizationId,
+      certificate.fileId,
     );
   }
-
-  return this.filesService.downloadForOrganization(
-    certificate.conference.organizationId,
-    certificate.fileId,
-  );
-}
-
 
   /**
    * Returns certificates for a conference owned by the organization.
    */
-  async findAllForConference(
-    organizationId: string,
-    conferenceId: string,
-  ) {
-    await this.assertConferenceInOrganization(
-      organizationId,
-      conferenceId,
-    );
+  async findAllForConference(organizationId: string, conferenceId: string) {
+    await this.assertConferenceInOrganization(organizationId, conferenceId);
 
     return this.prisma.certificate.findMany({
       where: { conferenceId },
@@ -117,14 +119,8 @@ async downloadOwnedCertificate(userId: string, certificateId: string) {
   /**
    * Creates ELIGIBLE certificate records for registrations that qualify.
    */
-  async generateForConference(
-    organizationId: string,
-    conferenceId: string,
-  ) {
-    await this.assertConferenceInOrganization(
-      organizationId,
-      conferenceId,
-    );
+  async generateForConference(organizationId: string, conferenceId: string) {
+    await this.assertConferenceInOrganization(organizationId, conferenceId);
 
     const settings = await this.prisma.conferenceSetting.findUnique({
       where: { conferenceId },
@@ -137,23 +133,43 @@ async downloadOwnedCertificate(userId: string, certificateId: string) {
     }
 
     const registrations = await this.prisma.registration.findMany({
-      where: { conferenceId },
+      where: { conferenceId, status: { in: VALID_REGISTRATION } },
+      orderBy: { registeredAt: 'asc' },
     });
+    const given = await this.prisma.certificate.findMany({
+      where: {
+        conferenceId,
+        // A certificate prepared for a cancelled registration was never given.
+        OR: [
+          { status: { in: ['ISSUED', 'REVOKED'] } },
+          { registration: { status: { in: VALID_REGISTRATION } } },
+        ],
+      },
+      select: {
+        certificateType: true,
+        registrationId: true,
+        registration: { select: { userId: true } },
+      },
+    });
+    const key = (
+      type: string,
+      { id, userId }: { id: string; userId: string },
+    ): string =>
+      `${type}:${type === CERTIFICATE_PER_REGISTRATION ? id : userId}`;
+    const taken = new Set(
+      given.map(({ certificateType, registrationId, registration }) =>
+        key(certificateType, {
+          id: registrationId,
+          userId: registration.userId,
+        }),
+      ),
+    );
 
     const created: Certificate[] = [];
 
     for (const registration of registrations) {
       for (const certificateType of CERTIFICATE_TYPES) {
-        const existing = await this.prisma.certificate.findUnique({
-          where: {
-            registrationId_certificateType: {
-              registrationId: registration.id,
-              certificateType,
-            },
-          },
-        });
-
-        if (existing) {
+        if (taken.has(key(certificateType, registration))) {
           continue;
         }
 
@@ -166,6 +182,7 @@ async downloadOwnedCertificate(userId: string, certificateId: string) {
           continue;
         }
 
+        taken.add(key(certificateType, registration));
         created.push(
           await this.createNumberedCertificate(
             conferenceId,
@@ -195,6 +212,12 @@ async downloadOwnedCertificate(userId: string, certificateId: string) {
     if (certificate.status === 'REVOKED') {
       throw new BadRequestException(
         'A revoked certificate cannot be issued again.',
+      );
+    }
+
+    if (!VALID_REGISTRATION.includes(certificate.registration.status)) {
+      throw new BadRequestException(
+        `The registration is ${certificate.registration.status}, so this certificate cannot be issued.`,
       );
     }
 
@@ -241,7 +264,7 @@ async downloadOwnedCertificate(userId: string, certificateId: string) {
       holderName,
       conferenceName: certificate.conference.name,
       issuedAt,
-      verificationCode: certificate.verificationCode,
+      verificationUrl: websiteUrl(`/verify/${certificate.verificationCode}`),
       templateBuffer: template?.buffer,
       templateMimeType,
       fieldPositions,
@@ -267,24 +290,20 @@ async downloadOwnedCertificate(userId: string, certificateId: string) {
       },
     });
 
-    this.eventEmitter.emit(
-      NOTIFICATION_EVENTS.CERTIFICATE_ISSUED,
-      {
-        organizationId,
-        conferenceId: certificate.conferenceId,
-        userId: certificate.registration.userId,
-        templateData: {
-          certificateType: certificate.certificateType,
-          certificateNumber: updated.certificateNumber,
-        },
-        entityType: 'certificate',
-        entityId: certificateId,
+    this.eventEmitter.emit(NOTIFICATION_EVENTS.CERTIFICATE_ISSUED, {
+      organizationId,
+      conferenceId: certificate.conferenceId,
+      userId: certificate.registration.userId,
+      templateData: {
+        certificateType: certificate.certificateType,
+        certificateNumber: updated.certificateNumber,
       },
-    );
+      entityType: 'certificate',
+      entityId: certificateId,
+    });
 
     return updated;
   }
-
 
   /**
    * Regenerates the PDF for an already-issued certificate using
@@ -350,7 +369,7 @@ async downloadOwnedCertificate(userId: string, certificateId: string) {
       holderName,
       conferenceName: certificate.conference.name,
       issuedAt,
-      verificationCode: certificate.verificationCode,
+      verificationUrl: websiteUrl(`/verify/${certificate.verificationCode}`),
       templateBuffer: template?.buffer,
       templateMimeType,
       fieldPositions,
@@ -375,7 +394,6 @@ async downloadOwnedCertificate(userId: string, certificateId: string) {
       },
     });
   }
-
 
   /**
    * Revokes an issued certificate.
@@ -437,126 +455,98 @@ async downloadOwnedCertificate(userId: string, certificateId: string) {
     });
   }
 
+  async getMyConferenceFeedback(userId: string, conferenceId: string) {
+    const registration = await this.prisma.registration.findFirst({
+      where: { userId, conferenceId },
+      select: { id: true },
+    });
 
-async getMyConferenceFeedback(userId: string, conferenceId: string) {
-  const registration = await this.prisma.registration.findFirst({
-    where: { userId, conferenceId },
-    select: { id: true },
-  });
+    if (!registration) {
+      throw new NotFoundException(
+        'Registration for this conference was not found.',
+      );
+    }
 
-  if (!registration) {
-    throw new NotFoundException(
-      'Registration for this conference was not found.',
-    );
-  }
-
-  return this.prisma.conferenceFeedback.findUnique({
-    where: {
-      conferenceId_userId: { conferenceId, userId },
-    },
-  });
-}
-
-
-async submitConferenceFeedback(
-  userId: string,
-  conferenceId: string,
-  input: {
-    rating: number;
-    contentRating: string;
-    comments?: string;
-  },
-) {
-  if (
-    !Number.isInteger(input.rating) ||
-    input.rating < 1 ||
-    input.rating > 5
-  ) {
-    throw new BadRequestException('Rating must be between 1 and 5.');
-  }
-
-  const allowedContentRatings = [
-    'Excellent',
-    'Good',
-    'Average',
-    'Needs improvement',
-  ];
-
-  if (!allowedContentRatings.includes(input.contentRating)) {
-    throw new BadRequestException('Invalid content rating.');
-  }
-
-  const registration = await this.prisma.registration.findFirst({
-    where: { userId, conferenceId },
-    select: { id: true },
-  });
-
-  if (!registration) {
-    throw new NotFoundException(
-      'Registration for this conference was not found.',
-    );
-  }
-
-  const existing = await this.prisma.conferenceFeedback.findUnique({
-    where: {
-      conferenceId_userId: { conferenceId, userId },
-    },
-  });
-
-  if (existing) {
-    throw new ConflictException(
-      'Feedback has already been submitted for this conference.',
-    );
-  }
-
-  const feedback = await this.prisma.conferenceFeedback.create({
-    data: {
-      conferenceId,
-      userId,
-      rating: input.rating,
-      contentRating: input.contentRating,
-      comments: input.comments?.trim() || null,
-    },
-  });
-
-  const conference = await this.prisma.conference.findUnique({
-    where: { id: conferenceId },
-    select: {
-      id: true,
-      name: true,
-      organizationId: true,
-    },
-  });
-
-  if (conference) {
-    this.eventEmitter.emit(
-      NOTIFICATION_EVENTS.CONFERENCE_FEEDBACK_SUBMITTED,
-      {
-        organizationId: conference.organizationId,
-        conferenceId: conference.id,
-        userId,
-        templateData: {
-          conferenceName: conference.name,
-          certificatesUrl: `${process.env.FRONTEND_URL ?? 'http://localhost:3000'}/certificates`,
-        },
-        entityType: 'conference_feedback',
-        entityId: feedback.id,
+    return this.prisma.conferenceFeedback.findUnique({
+      where: {
+        conferenceId_userId: { conferenceId, userId },
       },
-    );
+    });
   }
 
-  return feedback;
-}
-
-
-  findForOrganizer(
-    organizationId: string,
-    certificateId: string,
+  async submitConferenceFeedback(
+    userId: string,
+    conferenceId: string,
+    input: {
+      rating: number;
+      contentRating: string;
+      comments?: string;
+    },
   ) {
-    return this.assertCertificateInOrganization(
-      organizationId,
-      certificateId,
-    );
+    const registration = await this.prisma.registration.findFirst({
+      where: { userId, conferenceId },
+      select: { id: true },
+    });
+
+    if (!registration) {
+      throw new NotFoundException(
+        'Registration for this conference was not found.',
+      );
+    }
+
+    const existing = await this.prisma.conferenceFeedback.findUnique({
+      where: {
+        conferenceId_userId: { conferenceId, userId },
+      },
+    });
+
+    if (existing) {
+      throw new ConflictException(
+        'Feedback has already been submitted for this conference.',
+      );
+    }
+
+    const feedback = await this.prisma.conferenceFeedback.create({
+      data: {
+        conferenceId,
+        userId,
+        rating: input.rating,
+        contentRating: input.contentRating,
+        comments: input.comments?.trim() || null,
+      },
+    });
+
+    const conference = await this.prisma.conference.findUnique({
+      where: { id: conferenceId },
+      select: {
+        id: true,
+        name: true,
+        organizationId: true,
+      },
+    });
+
+    if (conference) {
+      this.eventEmitter.emit(
+        NOTIFICATION_EVENTS.CONFERENCE_FEEDBACK_SUBMITTED,
+        {
+          organizationId: conference.organizationId,
+          conferenceId: conference.id,
+          userId,
+          templateData: {
+            conferenceName: conference.name,
+            certificatesUrl: websiteUrl('/certificates'),
+          },
+          entityType: 'conference_feedback',
+          entityId: feedback.id,
+        },
+      );
+    }
+
+    return feedback;
+  }
+
+  findForOrganizer(organizationId: string, certificateId: string) {
+    return this.assertCertificateInOrganization(organizationId, certificateId);
   }
 
   /**
@@ -642,7 +632,12 @@ async submitConferenceFeedback(
           // This object is returned to organizers: names and email only.
           include: {
             user: {
-              select: { id: true, firstName: true, lastName: true, email: true },
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                email: true,
+              },
             },
           },
         },

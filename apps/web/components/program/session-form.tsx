@@ -12,7 +12,8 @@ import { Input } from '@/components/ui/input';
 import { useConference } from '@/hooks/use-conferences';
 import { formatEventTime } from '@/lib/program/event-time';
 import { validateSessionWindow } from '@/lib/program/validate-session-window';
-import type { ProgramSession } from '@/lib/program/types';
+import { SESSION_TYPE_LABELS, type ProgramSession } from '@/lib/program/types';
+import { formatEventDates } from '@/lib/events/brand';
 
 const sessionSchema = z
   .object({
@@ -109,7 +110,7 @@ export function SessionForm({
       selectedDate > conference.endDate.slice(0, 10)
     ) {
       setDateError(
-        `Choose a date between ${conference.startDate.slice(0, 10)} and ${conference.endDate.slice(0, 10)}.`,
+        `Choose a date within the event: ${formatEventDates(conference)}.`,
       );
       return;
     }
@@ -187,15 +188,11 @@ export function SessionForm({
     className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
   >
     <option value="">Select session type</option>
-    <option value="STANDARD">Standard session</option>
-    <option value="ORAL">Oral presentations</option>
-    <option value="POSTER">Poster presentations</option>
-    <option value="KEYNOTE">Keynote</option>
-    <option value="INVITED_TALK">Invited talk</option>
-    <option value="BREAK">Break</option>
-    <option value="LUNCH">Lunch</option>
-    <option value="NETWORKING">Networking</option>
-    <option value="SPECIAL_EVENT">Special event</option>
+    {Object.entries(SESSION_TYPE_LABELS).map(([value, label]) => (
+      <option key={value} value={value}>
+        {label}
+      </option>
+    ))}
   </select>
 </FormField>
 

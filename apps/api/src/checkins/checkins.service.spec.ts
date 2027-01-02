@@ -1,16 +1,13 @@
-
 import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { REGISTRATION_SUMMARY } from '../common/prisma/registration-summary';
 import { CheckinsService } from './checkins.service';
 import type { PrismaService } from '../common/prisma/prisma.service';
-
 
 type MockMethods = Record<string, jest.Mock>;
 
 function fakePrisma(
   overrides: Record<string, MockMethods> = {},
-  queryRaw: jest.Mock = jest
-    .fn()
-    .mockResolvedValue([{ id: 'reg-1' }]),
+  queryRaw: jest.Mock = jest.fn().mockResolvedValue([{ status: 'CONFIRMED' }]),
 ) {
   const base = {
     conference: {
@@ -20,7 +17,7 @@ function fakePrisma(
       findFirst: jest.fn().mockResolvedValue({ id: 'session-1' }),
     },
     registration: {
-      findFirst: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
       update: jest.fn(),
     },
     checkin: {
@@ -43,19 +40,18 @@ function fakePrisma(
 
   return {
     ...base,
-    $transaction: jest.fn(
-      (callback: (transaction: unknown) => unknown) => callback(base),
+    $transaction: jest.fn((callback: (transaction: unknown) => unknown) =>
+      callback(base),
     ),
   } as unknown as PrismaService;
 }
-
 
 const confirmedRegistration = {
   id: 'reg-1',
   status: 'CONFIRMED',
   conferenceId: 'conf-1',
   registrationNumber: 'REG-000001',
-  user: { firstName: 'Asha', lastName: 'Rao' },
+  user: { firstName: 'Asha', lastName: 'Rao', email: 'Asha@example.com' },
   registrationType: { category: { name: 'Delegate' } },
 };
 
@@ -84,9 +80,9 @@ describe('CheckinsService.checkin', () => {
   });
 
   it('resolves a registration by qrCode', async () => {
-    const findFirst = jest.fn().mockResolvedValue(confirmedRegistration);
+    const findMany = jest.fn().mockResolvedValue([confirmedRegistration]);
     const prisma = fakePrisma({
-      registration: { findFirst, update: jest.fn() },
+      registration: { findMany, update: jest.fn() },
     });
     const service = new CheckinsService(prisma);
 
@@ -96,7 +92,7 @@ describe('CheckinsService.checkin', () => {
       checkinType: 'MAIN_EVENT',
     });
 
-    expect(findFirst).toHaveBeenCalledWith(
+    expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { conferenceId: 'conf-1', qrCode: 'ABC123' },
       }),
@@ -104,9 +100,9 @@ describe('CheckinsService.checkin', () => {
   });
 
   it('resolves a registration by registrationNumber as a manual fallback', async () => {
-    const findFirst = jest.fn().mockResolvedValue(confirmedRegistration);
+    const findMany = jest.fn().mockResolvedValue([confirmedRegistration]);
     const prisma = fakePrisma({
-      registration: { findFirst, update: jest.fn() },
+      registration: { findMany, update: jest.fn() },
     });
     const service = new CheckinsService(prisma);
 
@@ -116,29 +112,35 @@ describe('CheckinsService.checkin', () => {
       checkinType: 'MAIN_EVENT',
     });
 
-    expect(findFirst).toHaveBeenCalledWith(
+    expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { conferenceId: 'conf-1', registrationNumber: 'REG-000001' },
+        where: {
+          conferenceId: 'conf-1',
+          registrationNumber: { equals: 'REG-000001', mode: 'insensitive' },
+        },
       }),
     );
   });
 
   it('resolves a registration by email as a manual fallback', async () => {
-    const findFirst = jest.fn().mockResolvedValue(confirmedRegistration);
+    const findMany = jest.fn().mockResolvedValue([confirmedRegistration]);
     const prisma = fakePrisma({
-      registration: { findFirst, update: jest.fn() },
+      registration: { findMany, update: jest.fn() },
     });
     const service = new CheckinsService(prisma);
 
     await service.checkin('org-1', {
       conferenceId: 'conf-1',
-      email: 'jane@example.com',
+      email: ' asha@example.com',
       checkinType: 'MAIN_EVENT',
     });
 
-    expect(findFirst).toHaveBeenCalledWith(
+    expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { conferenceId: 'conf-1', user: { email: 'jane@example.com' } },
+        where: {
+          conferenceId: 'conf-1',
+          user: { email: { equals: 'asha@example.com', mode: 'insensitive' } },
+        },
       }),
     );
   });
@@ -158,7 +160,7 @@ describe('CheckinsService.checkin', () => {
   it('throws NotFoundException when no registration matches', async () => {
     const prisma = fakePrisma({
       registration: {
-        findFirst: jest.fn().mockResolvedValue(null),
+        findMany: jest.fn().mockResolvedValue([]),
         update: jest.fn(),
       },
     });
@@ -176,12 +178,9 @@ describe('CheckinsService.checkin', () => {
   it('rejects checking in a registration that was never confirmed', async () => {
     const prisma = fakePrisma({
       registration: {
-        findFirst: jest
+        findMany: jest
           .fn()
-          .mockResolvedValue({
-            ...confirmedRegistration,
-            status: 'PENDING',
-          }),
+          .mockResolvedValue([{ ...confirmedRegistration, status: 'PENDING' }]),
         update: jest.fn(),
       },
     });
@@ -200,19 +199,22 @@ describe('CheckinsService.checkin', () => {
     const existingCheckin = { id: 'checkin-1' };
     const create = jest.fn();
     const checkinFindFirst = jest.fn().mockResolvedValue(existingCheckin);
-    const queryRaw = jest.fn().mockResolvedValue([{ id: 'reg-1' }]);
+    const queryRaw = jest.fn().mockResolvedValue([{ status: 'CONFIRMED' }]);
 
-    const prisma = fakePrisma({
-      registration: {
-        findFirst: jest.fn().mockResolvedValue(confirmedRegistration),
-        update: jest.fn(),
+    const prisma = fakePrisma(
+      {
+        registration: {
+          findMany: jest.fn().mockResolvedValue([confirmedRegistration]),
+          update: jest.fn(),
+        },
+        checkin: {
+          findFirst: checkinFindFirst,
+          create,
+          findMany: jest.fn(),
+        },
       },
-      checkin: {
-        findFirst: checkinFindFirst,
-        create,
-        findMany: jest.fn(),
-      },
-    }, queryRaw);
+      queryRaw,
+    );
     const service = new CheckinsService(prisma);
 
     const result = await service.checkin('org-1', {
@@ -223,13 +225,13 @@ describe('CheckinsService.checkin', () => {
 
     expect(queryRaw).toHaveBeenCalled();
     expect(checkinFindFirst).toHaveBeenCalledWith({
-  where: {
-    conferenceId: 'conf-1',
-    registrationId: 'reg-1',
-    checkinType: 'MAIN_EVENT',
-  },
-  orderBy: { checkedInAt: 'asc' },
-});
+      where: {
+        conferenceId: 'conf-1',
+        registrationId: 'reg-1',
+        checkinType: 'MAIN_EVENT',
+      },
+      orderBy: { checkedInAt: 'asc' },
+    });
     expect(result).toEqual({
       checkin: existingCheckin,
       reused: true,
@@ -243,20 +245,23 @@ describe('CheckinsService.checkin', () => {
     const create = jest.fn().mockResolvedValue(createdCheckin);
     const attendanceCreate = jest.fn();
     const registrationUpdate = jest.fn();
-    const queryRaw = jest.fn().mockResolvedValue([{ id: 'reg-1' }]);
+    const queryRaw = jest.fn().mockResolvedValue([{ status: 'CONFIRMED' }]);
 
-    const prisma = fakePrisma({
-      registration: {
-        findFirst: jest.fn().mockResolvedValue(confirmedRegistration),
-        update: registrationUpdate,
+    const prisma = fakePrisma(
+      {
+        registration: {
+          findMany: jest.fn().mockResolvedValue([confirmedRegistration]),
+          update: registrationUpdate,
+        },
+        checkin: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          create,
+          findMany: jest.fn(),
+        },
+        attendance: { create: attendanceCreate },
       },
-      checkin: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        create,
-        findMany: jest.fn(),
-      },
-      attendance: { create: attendanceCreate },
-    },  queryRaw);
+      queryRaw,
+    );
     const service = new CheckinsService(prisma);
 
     const result = await service.checkin('org-1', {
@@ -301,7 +306,7 @@ describe('CheckinsService.checkin', () => {
     const create = jest.fn().mockResolvedValue({ id: 'new' });
     const prisma = fakePrisma({
       registration: {
-        findFirst: jest.fn().mockResolvedValue(confirmedRegistration),
+        findMany: jest.fn().mockResolvedValue([confirmedRegistration]),
       },
       checkin: {
         findFirst: jest.fn().mockResolvedValue({ id: 'existing' }),
@@ -322,47 +327,47 @@ describe('CheckinsService.checkin', () => {
   });
 
   it('reuses an existing MAIN_EVENT check-in even when allowReentry is true', async () => {
-  const existingCheckin = { id: 'existing-checkin' };
-  const create = jest.fn();
-  const checkinFindFirst = jest.fn().mockResolvedValue(existingCheckin);
+    const existingCheckin = { id: 'existing-checkin' };
+    const create = jest.fn();
+    const checkinFindFirst = jest.fn().mockResolvedValue(existingCheckin);
 
-  const prisma = fakePrisma({
-    registration: {
-      findFirst: jest.fn().mockResolvedValue(confirmedRegistration),
-      update: jest.fn(),
-    },
-    checkin: {
-      findFirst: checkinFindFirst,
-      create,
-      findMany: jest.fn(),
-    },
-  });
+    const prisma = fakePrisma({
+      registration: {
+        findMany: jest.fn().mockResolvedValue([confirmedRegistration]),
+        update: jest.fn(),
+      },
+      checkin: {
+        findFirst: checkinFindFirst,
+        create,
+        findMany: jest.fn(),
+      },
+    });
 
-  const service = new CheckinsService(prisma);
+    const service = new CheckinsService(prisma);
 
-  const result = await service.checkin('org-1', {
-    conferenceId: 'conf-1',
-    qrCode: 'ABC123',
-    checkinType: 'MAIN_EVENT',
-    allowReentry: true,
-  });
-
-  expect(checkinFindFirst).toHaveBeenCalledWith({
-    where: {
+    const result = await service.checkin('org-1', {
       conferenceId: 'conf-1',
-      registrationId: 'reg-1',
+      qrCode: 'ABC123',
       checkinType: 'MAIN_EVENT',
-    },
-    orderBy: { checkedInAt: 'asc' },
-  });
+      allowReentry: true,
+    });
 
-  expect(create).not.toHaveBeenCalled();
-  expect(result).toEqual({
-    checkin: existingCheckin,
-    reused: true,
-    attendee,
+    expect(checkinFindFirst).toHaveBeenCalledWith({
+      where: {
+        conferenceId: 'conf-1',
+        registrationId: 'reg-1',
+        checkinType: 'MAIN_EVENT',
+      },
+      orderBy: { checkedInAt: 'asc' },
+    });
+
+    expect(create).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      checkin: existingCheckin,
+      reused: true,
+      attendee,
+    });
   });
-});
 });
 
 describe('CheckinsService.findAllForConference', () => {
@@ -395,7 +400,7 @@ describe('CheckinsService.findAllForConference', () => {
     expect(findMany).toHaveBeenCalledWith({
       where: { conferenceId: 'conf-1' },
       orderBy: { checkedInAt: 'desc' },
-      include: { registration: true },
+      include: { registration: REGISTRATION_SUMMARY },
     });
   });
 });

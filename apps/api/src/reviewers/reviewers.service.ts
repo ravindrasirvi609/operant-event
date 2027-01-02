@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 
 import { PrismaService } from '../common/prisma/prisma.service';
+import { findUserByEmail } from '../common/utils/find-user-by-email.util';
 import type { AddReviewerDto } from './dto/add-reviewer.dto';
 import type { UpdateReviewerProfileDto } from './dto/update-reviewer-profile.dto';
 
@@ -12,99 +13,115 @@ import type { UpdateReviewerProfileDto } from './dto/update-reviewer-profile.dto
 export class ReviewersService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async addReviewer(
+  /** Lets somebody review for one event. They stay whatever they are at others. */
+  async addToConference(
     organizationId: string,
+    conferenceId: string,
     dto: AddReviewerDto,
   ) {
-    const userId =
-      dto.userId ??
-      (await this.resolveUserIdByEmail(dto.email));
+    await this.assertConferenceInOrganization(organizationId, conferenceId);
+    const userId = await this.resolveUserId(organizationId, dto);
 
-    const existing =
-      await this.prisma.reviewer.findUnique({
-        where: {
-          organizationId_userId: {
-            organizationId,
-            userId,
-          },
-        },
-      });
-
-    if (existing) {
+    const reviewer = await this.prisma.reviewer.upsert({
+      where: { organizationId_userId: { organizationId, userId } },
+      update: {},
+      create: { organizationId, userId, status: 'ACTIVE' },
+      include: { profile: true },
+    });
+    const { count } = await this.prisma.reviewerConference.createMany({
+      data: { reviewerId: reviewer.id, conferenceId },
+      skipDuplicates: true,
+    });
+    if (count === 0) {
       throw new ConflictException(
-        'This user is already a reviewer in this organization.',
+        'This person is already a reviewer for this event.',
       );
     }
+    return reviewer;
+  }
 
-    return this.prisma.reviewer.create({
-      data: {
-        organizationId,
-        userId,
-        status: 'ACTIVE',
+  /** Stops new work at this event. Reviews they already gave stay. */
+  async removeFromConference(
+    organizationId: string,
+    conferenceId: string,
+    reviewerId: string,
+  ): Promise<void> {
+    await this.assertConferenceInOrganization(organizationId, conferenceId);
+    await this.assertReviewerInOrganization(organizationId, reviewerId);
+
+    const open = await this.prisma.reviewAssignment.count({
+      where: {
+        reviewerId,
+        conferenceId,
+        status: { in: ['PENDING', 'IN_PROGRESS', 'OVERDUE'] },
       },
-      include: {
-        profile: true,
-      },
+    });
+    if (open > 0) {
+      throw new ConflictException(
+        `This person still has ${open} ${open === 1 ? 'abstract' : 'abstracts'} to review here. Reassign ${open === 1 ? 'it' : 'them'} first.`,
+      );
+    }
+    await this.prisma.reviewerConference.deleteMany({
+      where: { reviewerId, conferenceId },
     });
   }
 
-  private async resolveUserIdByEmail(
-    email?: string,
+  private async resolveUserId(
+    organizationId: string,
+    { userId, email = '' }: AddReviewerDto,
   ): Promise<string> {
-    const user =
-      await this.prisma.user.findUnique({
-        where: { email },
+    if (userId) {
+      // One of the organization's reviewers, picked from its list.
+      const reviewer = await this.prisma.reviewer.findUnique({
+        where: { organizationId_userId: { organizationId, userId } },
+        select: { id: true },
       });
-
+      if (!reviewer) {
+        throw new NotFoundException('Reviewer not found.');
+      }
+      return userId;
+    }
+    const user = await findUserByEmail(this.prisma, email);
     if (!user) {
-      throw new NotFoundException(
-        `No user found with email "${email}".`,
+      throw new NotFoundException(`No user found with email "${email}".`);
+    }
+    // Anyone can register with an address they don't own, and reviewers read
+    // abstracts that are not public.
+    if (!user.emailVerifiedAt) {
+      throw new ConflictException(
+        `The account "${email}" has not confirmed its email address yet.`,
       );
     }
-
     return user.id;
   }
 
-  async findAll(organizationId: string) {
-    const reviewers =
-      await this.prisma.reviewer.findMany({
-        where: { organizationId },
-        include: {
-          profile: true,
-        },
-      });
-
+  /** Everybody who reviews for the organization, or only for one event. */
+  async findAll(organizationId: string, conferenceId?: string) {
+    if (conferenceId !== undefined) {
+      await this.assertConferenceInOrganization(organizationId, conferenceId);
+    }
+    const reviewers = await this.prisma.reviewer.findMany({
+      where: {
+        organizationId,
+        ...(conferenceId !== undefined && {
+          conferences: { some: { conferenceId } },
+        }),
+      },
+      include: { profile: true },
+      orderBy: { createdAt: 'asc' },
+    });
     if (reviewers.length === 0) {
       return [];
     }
 
-    const userIds = reviewers.map(
-      (reviewer) => reviewer.userId,
-    );
-
-    const users =
-      await this.prisma.user.findMany({
-        where: {
-          id: {
-            in: userIds,
-          },
-        },
-        select: {
-          id: true,
-          firstName: true,
-          lastName: true,
-          email: true,
-        },
-      });
-
-    const usersById = new Map(
-      users.map((user) => [user.id, user]),
-    );
-
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: reviewers.map(({ userId }) => userId) } },
+      select: { id: true, firstName: true, lastName: true, email: true },
+    });
+    const usersById = new Map(users.map((user) => [user.id, user]));
     return reviewers.map((reviewer) => ({
       ...reviewer,
-      user:
-        usersById.get(reviewer.userId) ?? null,
+      user: usersById.get(reviewer.userId) ?? null,
     }));
   }
 
@@ -113,10 +130,7 @@ export class ReviewersService {
     reviewerId: string,
     dto: UpdateReviewerProfileDto,
   ) {
-    await this.assertReviewerInOrganization(
-      organizationId,
-      reviewerId,
-    );
+    await this.assertReviewerInOrganization(organizationId, reviewerId);
 
     const data = {
       ...(dto.institution !== undefined && {
@@ -148,22 +162,32 @@ export class ReviewersService {
     });
   }
 
+  private async assertConferenceInOrganization(
+    organizationId: string,
+    conferenceId: string,
+  ): Promise<void> {
+    const conference = await this.prisma.conference.findFirst({
+      where: { id: conferenceId, organizationId },
+      select: { id: true },
+    });
+    if (!conference) {
+      throw new NotFoundException('Conference not found.');
+    }
+  }
+
   private async assertReviewerInOrganization(
     organizationId: string,
     reviewerId: string,
   ): Promise<void> {
-    const reviewer =
-      await this.prisma.reviewer.findFirst({
-        where: {
-          id: reviewerId,
-          organizationId,
-        },
-      });
+    const reviewer = await this.prisma.reviewer.findFirst({
+      where: {
+        id: reviewerId,
+        organizationId,
+      },
+    });
 
     if (!reviewer) {
-      throw new NotFoundException(
-        'Reviewer not found.',
-      );
+      throw new NotFoundException('Reviewer not found.');
     }
   }
 }

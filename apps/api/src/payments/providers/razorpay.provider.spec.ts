@@ -45,7 +45,7 @@ describe('RazorpayProvider.parseWebhookEvent', () => {
     const parsed = provider.parseWebhookEvent(rawBody);
 
     expect(parsed).toEqual({
-      eventId: 'pay_abc123',
+      eventId: 'payment.captured:pay_abc123',
       providerOrderId: 'order_xyz789',
       providerPaymentId: 'pay_abc123',
       status: 'SUCCESS',
@@ -70,13 +70,20 @@ describe('RazorpayProvider.parseWebhookEvent', () => {
       },
     });
 
-    expect(provider.parseWebhookEvent(rawBody).status).toBe('FAILED');
+    expect(provider.parseWebhookEvent(rawBody)?.status).toBe('FAILED');
   });
 
-  it('throws on an unrecognized payload shape instead of silently returning garbage', () => {
+  it('ignores events about something else, such as an authorization', () => {
+    const provider = new RazorpayProvider({} as Env);
+    expect(
+      provider.parseWebhookEvent('{"event":"payment.authorized"}'),
+    ).toBeNull();
+  });
+
+  it('throws on a payment event without a payment', () => {
     const provider = new RazorpayProvider({} as Env);
     expect(() =>
-      provider.parseWebhookEvent('{"event":"something.else"}'),
+      provider.parseWebhookEvent('{"event":"payment.captured"}'),
     ).toThrow();
   });
 });

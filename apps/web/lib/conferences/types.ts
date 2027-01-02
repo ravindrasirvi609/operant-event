@@ -61,7 +61,6 @@ export interface ConferenceSetting {
   abstractEnabled: boolean;
   abstractStartDate: string | null;
   abstractEndDate: string | null;
-  reviewEnabled: boolean;
   certificateTemplateFileId: string | null;
   certificateTemplateMimeType: string | null;
   certificateTemplateUpdatedAt: string | null;
@@ -70,7 +69,6 @@ export interface ConferenceSetting {
   registrationEnabled: boolean;
   registrationStartDate: string | null;
   registrationEndDate: string | null;
-  paymentEnabled: boolean;
   /**
    * Read-only here: `UpdateConferenceSettingsDto` has no `paymentMode`
    * field, so there is no UI path to change it — only to display it.
@@ -81,7 +79,6 @@ export interface ConferenceSetting {
   paymentMode: PaymentMode;
   manualPaymentInstructions: string | null;
   certificateEnabled: boolean;
-  checkinEnabled: boolean;
 }
 
 export interface ConferenceTrack {

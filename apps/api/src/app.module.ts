@@ -35,6 +35,7 @@ import { PublicEventsModule } from './public-events/public-events.module';
 import { ReportsModule } from './reports/reports.module';
 import { ExportsModule } from './exports/exports.module';
 import { ImportsModule } from './imports/imports.module';
+import { MyEventsModule } from './my-events/my-events.module';
 
 @Module({
   imports: [
@@ -82,6 +83,7 @@ import { ImportsModule } from './imports/imports.module';
     ReportsModule,
     ExportsModule,
     ImportsModule,
+    MyEventsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

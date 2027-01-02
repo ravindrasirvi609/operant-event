@@ -146,10 +146,13 @@ model Session {
   ipAddress        String?
   expiresAt        DateTime
   revokedAt        DateTime?
+  /// Set when it ended by being renewed, and cleared when they sign out.
+  rotatedAt        DateTime?
   createdAt        DateTime  @default(now())
   user             User      @relation(fields: [userId], references: [id])
 
   @@index([userId])
+  @@index([refreshTokenHash])
   @@map("sessions")
 }
 
@@ -207,6 +210,7 @@ model Conference {
   checkins               Checkin[]
   formFields             ConferenceFormField[]
   settings               ConferenceSetting?
+  reviewers              ReviewerConference[]
   roleScopes             MembershipRoleScope[]
   tracks                 ConferenceTrack[]
   organization           Organization           @relation(fields: [organizationId], references: [id])
@@ -414,11 +418,26 @@ model Reviewer {
   status         String             @default("ACTIVE")
   createdAt      DateTime           @default(now())
   assignments    ReviewAssignment[]
+  conferences    ReviewerConference[]
   profile        ReviewerProfile?
   organization   Organization       @relation(fields: [organizationId], references: [id])
 
   @@unique([organizationId, userId])
   @@map("reviewers")
+}
+
+/// The events a person reviews for. Somebody who reviews for one event can be
+/// an attendee, author or speaker at another event of the same organization.
+model ReviewerConference {
+  reviewerId   String
+  conferenceId String
+  createdAt    DateTime   @default(now())
+  reviewer     Reviewer   @relation(fields: [reviewerId], references: [id], onDelete: Cascade)
+  conference   Conference @relation(fields: [conferenceId], references: [id], onDelete: Cascade)
+
+  @@id([reviewerId, conferenceId])
+  @@index([conferenceId])
+  @@map("reviewer_conferences")
 }
 
 model ReviewerProfile {
@@ -678,7 +697,10 @@ model ProgramSession {
 model Speaker {
   id            String                   @id @default(cuid())
   conferenceId  String
+  /// The account of this speaker, once one with a confirmed `email` exists.
   userId        String?
+  /// Where the organizer reaches the speaker. Never shown in the programme.
+  email         String?
   name          String
   designation   String?
   institution   String?
@@ -690,6 +712,8 @@ model Speaker {
   conference    Conference               @relation(fields: [conferenceId], references: [id])
 
   @@index([conferenceId])
+  @@index([userId])
+  @@index([email])
   @@map("speakers")
 }
 

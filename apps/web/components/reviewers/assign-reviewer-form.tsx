@@ -8,10 +8,9 @@ import { ButtonLink } from '@/components/ui/button-link';
 import { ComboboxField } from '@/components/ui/combobox-field';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { useActiveOrganization } from '@/hooks/use-active-organization';
 import { useOrganizerAbstracts } from '@/hooks/use-organizer-abstracts';
 import { useAbstractReviews, useAssignReview, useConflictCheck } from '@/hooks/use-review-assignments';
-import { useReviewers } from '@/hooks/use-reviewers';
+import { useConferenceReviewers } from '@/hooks/use-reviewers';
 import { ABSTRACT_STATUS_LABELS } from '@/lib/abstracts/labels';
 import type { Abstract } from '@/lib/abstracts/types';
 import { errorMessage } from '@/lib/api/error-message';
@@ -25,9 +24,8 @@ export function AssignReviewerForm({
   conferenceId: string;
   initialAbstractId: string;
 }) {
-  const { activeOrgId } = useActiveOrganization();
   const abstractsQuery = useOrganizerAbstracts(conferenceId);
-  const reviewersQuery = useReviewers(activeOrgId ?? '');
+  const reviewersQuery = useConferenceReviewers(conferenceId);
 
   return (
     <AsyncBoundary query={abstractsQuery}>
@@ -75,7 +73,7 @@ function AssignFields({
   if (reviewers.length === 0) {
     return (
       <div className="flex flex-col items-start gap-3 text-muted-foreground">
-        There are no active reviewers yet.
+        This event has no active reviewers yet.
         <ButtonLink variant="outline" href={`/conferences/${conferenceId}/reviewers`}>
           Add reviewers
         </ButtonLink>

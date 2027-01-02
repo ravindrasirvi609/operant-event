@@ -1,11 +1,23 @@
 import type { PrismaClient } from '@operant-event/database';
 import type { StorageProvider } from '@operant-event/storage';
 import { toCsv } from '../csv';
+import type { Person } from './export-row.types';
 import { mapAbstractRow, mapAuditLogRow, mapPaymentRow, mapRegistrationRow } from './export-rows';
 
 export interface ExportProcessorDeps {
   prisma: PrismaClient;
   storage: StorageProvider;
+}
+
+const PERSON = { select: { firstName: true, lastName: true, email: true } } as const;
+
+/** Abstracts and the audit log keep only the id of a person. */
+async function findPeople(prisma: PrismaClient, ids: (string | null)[]): Promise<Map<string, Person>> {
+  const people = await prisma.user.findMany({
+    where: { id: { in: [...new Set(ids.filter((id) => id !== null))] } },
+    select: { id: true, ...PERSON.select },
+  });
+  return new Map(people.map((person) => [person.id, person]));
 }
 
 /**
@@ -20,26 +32,54 @@ async function fetchRowsForExport(
   organizationId: string,
   conferenceId: string | null,
 ): Promise<Record<string, unknown>[]> {
+  if (!conferenceId && type !== 'AUDIT_LOG') {
+    // Without an event the queries below would read every organization's rows.
+    throw new Error('This export has no conferenceId.');
+  }
+  const event = { conferenceId: conferenceId ?? '', conference: { organizationId } };
   switch (type) {
     case 'ABSTRACTS': {
-      const rows = await prisma.abstract.findMany({ where: { conferenceId: conferenceId ?? undefined } });
-      return rows.map(mapAbstractRow);
+      const rows = await prisma.abstract.findMany({
+        where: event,
+        include: { track: { select: { name: true } } },
+        orderBy: { createdAt: 'asc' },
+      });
+      const people = await findPeople(prisma, rows.map(({ submittedBy }) => submittedBy));
+      return rows.map((row) => mapAbstractRow(row, people.get(row.submittedBy)));
     }
     case 'REGISTRATIONS': {
-      const rows = await prisma.registration.findMany({ where: { conferenceId: conferenceId ?? undefined } });
+      const rows = await prisma.registration.findMany({
+        where: event,
+        include: {
+          user: PERSON,
+          registrationType: { select: { name: true, category: { select: { name: true } } } },
+        },
+        orderBy: { registeredAt: 'asc' },
+      });
       return rows.map(mapRegistrationRow);
     }
     case 'PAYMENTS': {
       const rows = await prisma.payment.findMany({
-        where: { order: { conferenceId: conferenceId ?? undefined } },
+        where: { order: event },
+        include: {
+          order: {
+            select: {
+              orderNumber: true,
+              registration: { select: { registrationNumber: true, user: PERSON } },
+            },
+          },
+        },
+        orderBy: { order: { orderNumber: 'asc' } },
       });
       return rows.map(mapPaymentRow);
     }
     case 'AUDIT_LOG': {
       const rows = await prisma.auditLog.findMany({
         where: { organizationId, ...(conferenceId ? { conferenceId } : {}) },
+        orderBy: { createdAt: 'desc' },
       });
-      return rows.map(mapAuditLogRow);
+      const people = await findPeople(prisma, rows.map(({ actorUserId }) => actorUserId));
+      return rows.map((row) => mapAuditLogRow(row, people.get(row.actorUserId ?? '')));
     }
     default:
       throw new Error(`Unknown export type "${type}".`);

@@ -5,6 +5,7 @@ import { AsyncBoundary } from '@/components/query/async-boundary';
 import { registrationTypeName } from '@/components/registrations/registrant-table';
 import { RegistrationStatusBadge } from '@/components/registrations/registration-status-badge';
 import { useMyRegistrations } from '@/hooks/use-registrations';
+import { formatEventDay } from '@/lib/program/event-time';
 
 export function MyRegistrations() {
   return (
@@ -21,7 +22,8 @@ export function MyRegistrations() {
                   {registration.conference.name}
                 </Link>
                 <p className="text-sm text-muted-foreground">
-                  {new Date(registration.conference.startDate).toLocaleDateString()} ·{' '}
+                  {/* The day is saved as midnight UTC, wherever the event is. */}
+                  {formatEventDay(registration.conference.startDate, 'UTC')} ·{' '}
                   {registrationTypeName(registration.registrationType)} · {registration.registrationNumber}
                 </p>
               </div>

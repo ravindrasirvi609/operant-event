@@ -17,7 +17,7 @@ import { QueryScreen } from '@/components/query-view';
 import { Detail, Row, Section } from '@/components/section';
 import { Stats } from '@/components/stat';
 import { confirm } from '@/lib/confirm';
-import { countOf, formatEventDates, placeOf } from '@/lib/format';
+import { countOf, formatAmounts, formatEventDates, placeOf } from '@/lib/format';
 import { CONFERENCE_STATUS } from '@/lib/labels';
 import { PERMISSIONS } from '@/lib/permissions';
 import { isWaitingForDecision } from './abstract-filters';
@@ -66,7 +66,7 @@ function Workspace({ conference }: { conference: Conference }) {
   const { id, status } = conference;
   const { query: permissions, can } = usePermissions(id);
   const overview = useOverview(id, can(PERMISSIONS.REPORT_VIEW)).data;
-  const orders = useOrders(id, can(PERMISSIONS.REGISTRATION_READ) && can(PERMISSIONS.PAYMENT_MANAGE)).data;
+  const orders = useOrders(id, can(PERMISSIONS.PAYMENT_MANAGE)).data;
   const abstracts = useConferenceAbstracts(
     id,
     can(PERMISSIONS.ABSTRACT_READ) && can(PERMISSIONS.DECISION_RECORD),
@@ -135,7 +135,7 @@ function Workspace({ conference }: { conference: Conference }) {
             { label: 'Registrations', value: overview.totalRegistrations.toLocaleString('en-IN') },
             { label: 'Check-ins', value: overview.totalCheckins.toLocaleString('en-IN') },
             { label: 'Abstracts', value: overview.totalAbstracts.toLocaleString('en-IN') },
-            { label: 'Payments collected', value: overview.totalRevenue.toLocaleString('en-IN') },
+            { label: 'Payments collected', value: formatAmounts(overview.revenue) },
           ]}
         />
       ) : null}
@@ -148,7 +148,7 @@ function Workspace({ conference }: { conference: Conference }) {
             onPress={() => router.push({ pathname: '/manage/[conferenceId]/registrants', params })}
           />
         ) : null}
-        {can(PERMISSIONS.REGISTRATION_READ) ? (
+        {can(PERMISSIONS.PAYMENT_MANAGE) ? (
           <Row
             icon="payment"
             title="Payments"

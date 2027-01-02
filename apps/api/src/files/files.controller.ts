@@ -1,4 +1,3 @@
-
 import {
   Controller,
   Get,
@@ -13,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { FilesService } from './files.service';
+import { contentDisposition } from '../common/utils/content-disposition.util';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../common/guards/permissions.guard';
 import {
@@ -20,6 +20,7 @@ import {
   type AuthenticatedUser,
 } from '../common/decorators/current-user.decorator';
 import { CurrentOrganizationId } from '../common/decorators/current-organization.decorator';
+import { RateLimiterService } from '../common/rate-limit/rate-limiter.service';
 import type { Response } from 'express';
 
 // Maximum upload size: 5 MB
@@ -40,6 +41,7 @@ export class FilesController {
   @Post()
   @UseInterceptors(
     FileInterceptor('file', {
+      defParamCharset: 'utf8', // For file names such as रसीद.pdf.
       limits: {
         fileSize: MAX_FILE_SIZE_BYTES,
       },
@@ -51,9 +53,7 @@ export class FilesController {
     @UploadedFile() file?: UploadedFile,
   ) {
     if (!file) {
-      throw new NotFoundException(
-        'No file was included in the request.',
-      );
+      throw new NotFoundException('No file was included in the request.');
     }
 
     return this.filesService.upload(organizationId, user.id, {
@@ -74,20 +74,22 @@ export class FilesController {
       .then((url) => ({ url }));
   }
 
-
   @Get(':id/preview')
   async preview(
     @CurrentOrganizationId() organizationId: string,
     @Param('id') id: string,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const { file, buffer } =
-      await this.filesService.downloadForOrganization(
-        organizationId,
-        id,
-      );
+    const { file, buffer } = await this.filesService.downloadForOrganization(
+      organizationId,
+      id,
+    );
 
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.mimeType.toLowerCase())) {
+    if (
+      !['image/png', 'image/jpeg', 'image/webp'].includes(
+        file.mimeType.toLowerCase(),
+      )
+    ) {
       throw new NotFoundException('Image preview is not available.');
     }
 
@@ -100,22 +102,20 @@ export class FilesController {
     });
   }
 
-
   @Get(':id/download')
   async download(
     @CurrentOrganizationId() organizationId: string,
     @Param('id') id: string,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const { file, buffer } =
-      await this.filesService.downloadForOrganization(
-        organizationId,
-        id,
-      );
+    const { file, buffer } = await this.filesService.downloadForOrganization(
+      organizationId,
+      id,
+    );
 
     response.setHeader(
       'Content-Disposition',
-      `attachment; filename="${file.fileName}"`,
+      contentDisposition('attachment', file.fileName),
     );
 
     return new StreamableFile(buffer, {
@@ -136,26 +136,37 @@ export class FilesController {
 @Controller('files/self')
 @UseGuards(JwtAuthGuard)
 export class SelfServeFilesController {
-  constructor(private readonly filesService: FilesService) {}
+  constructor(
+    private readonly filesService: FilesService,
+    private readonly rateLimiter: RateLimiterService,
+  ) {}
 
   @Post()
   @UseInterceptors(
     FileInterceptor('file', {
+      defParamCharset: 'utf8', // For file names such as रसीद.pdf.
       limits: {
         fileSize: MAX_FILE_SIZE_BYTES,
       },
     }),
   )
-  uploadSelf(
+  async uploadSelf(
     @CurrentUser() user: AuthenticatedUser,
     @UploadedFile() file?: UploadedFile,
   ) {
     if (!file) {
-      throw new NotFoundException(
-        'No file was included in the request.',
-      );
+      throw new NotFoundException('No file was included in the request.');
     }
 
+    // Any account can upload here, so nobody may fill the storage.
+    await this.rateLimiter.consume([
+      {
+        name: 'upload:account',
+        subject: user.id,
+        max: 60,
+        windowSeconds: 60 * 60,
+      },
+    ]);
     return this.filesService.uploadSelf(user.id, {
       fileName: file.originalname,
       mimeType: file.mimetype,

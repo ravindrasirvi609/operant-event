@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { brandStyle, externalHref, formatEventDates } from '@/lib/events/brand';
 import type { PublicEventPage } from '@/lib/events/types';
 import { EventHeader } from './event-header';
+import { formatMoney } from '@/lib/format/money';
 
 export function EventPage({ page: { organization, event, abstracts, registration } }: { page: PublicEventPage }) {
   const place = [event.venueName, event.venueAddress, event.city, event.country].filter(Boolean).join(', ');
@@ -34,7 +35,7 @@ export function EventPage({ page: { organization, event, abstracts, registration
                         <p className="text-sm text-muted-foreground">{category.description}</p>
                       ) : null}
                     </div>
-                    <p className="whitespace-nowrap">{`${category.currency} ${category.price}`}</p>
+                    <p className="whitespace-nowrap">{formatMoney(category.price, category.currency)}</p>
                   </li>
                 ))}
               </ul>

@@ -19,10 +19,12 @@ import {
   useUpdateSponsor,
 } from '@/hooks/use-sponsors';
 import {
+  SPONSOR_TIER_LABELS,
   SPONSOR_TIERS,
   type Sponsor,
   type SponsorTier,
 } from '@/lib/sponsors/types';
+import { errorMessage } from '@/lib/api/error-message';
 import { uploadFileToOrganization } from '@/lib/api/upload-file';
 
 const MAX_LOGO_SIZE = 5 * 1024 * 1024;
@@ -164,22 +166,36 @@ export function SponsorForm({
         logoFileId = await uploadFileToOrganization(logoFile);
       }
 
-      const input = {
-        ...values,
-        contactName: values.contactName?.trim() || undefined,
-        contactEmail: values.contactEmail?.trim() || undefined,
-        website: values.website?.trim() || undefined,
-        notes: values.notes?.trim() || undefined,
-        ...(logoFileId ? { logoFileId } : {}),
-      };
+      const { name, tier } = values;
+      const contactName = values.contactName?.trim();
+      const contactEmail = values.contactEmail?.trim();
+      const website = values.website?.trim();
+      const notes = values.notes?.trim();
 
       if (sponsor) {
         await updateSponsor.mutateAsync({
           sponsorId: sponsor.id,
-          input,
+          // null clears what was saved before.
+          input: {
+            name,
+            tier,
+            contactName: contactName || null,
+            contactEmail: contactEmail || null,
+            website: website || null,
+            notes: notes || null,
+            logoFileId,
+          },
         });
       } else {
-        await createSponsor.mutateAsync(input);
+        await createSponsor.mutateAsync({
+          name,
+          tier,
+          contactName: contactName || undefined,
+          contactEmail: contactEmail || undefined,
+          website: website || undefined,
+          notes: notes || undefined,
+          logoFileId,
+        });
       }
 
       if (!sponsor) {
@@ -198,9 +214,7 @@ export function SponsorForm({
       onSaved?.();
     } catch (error) {
       setLogoError(
-        error instanceof Error
-          ? error.message
-          : 'Could not save sponsor details or upload the logo.',
+        errorMessage(error, 'The sponsor was not saved. Try again.'),
       );
     } finally {
       setIsUploading(false);
@@ -246,12 +260,12 @@ export function SponsorForm({
           }}
         >
           <SelectTrigger id="sponsor-tier" className="w-full">
-            <SelectValue />
+            <SelectValue>{SPONSOR_TIER_LABELS[tier]}</SelectValue>
           </SelectTrigger>
           <SelectContent>
             {SPONSOR_TIERS.map((item) => (
               <SelectItem key={item} value={item}>
-                {item}
+                {SPONSOR_TIER_LABELS[item]}
               </SelectItem>
             ))}
           </SelectContent>

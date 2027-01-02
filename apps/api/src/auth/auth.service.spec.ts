@@ -21,7 +21,12 @@ const fakeEnv = {
 
 function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
   const base = {
-    user: { findUnique: jest.fn(), create: jest.fn(), update: jest.fn() },
+    user: {
+      findUnique: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
+      create: jest.fn(),
+      update: jest.fn(),
+    },
     emailVerificationToken: {
       create: jest.fn(),
       findFirst: jest.fn(),
@@ -30,7 +35,7 @@ function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
     passwordResetToken: {
       create: jest.fn(),
       findFirst: jest.fn(),
-      update: jest.fn(),
+      updateMany: jest.fn(),
     },
     organizationMembership: {
       updateMany: jest.fn(),
@@ -40,6 +45,7 @@ function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
       findFirst: jest.fn(),
       update: jest.fn(),
       updateMany: jest.fn(),
+      deleteMany: jest.fn(),
       findMany: jest.fn(),
     },
   };
@@ -55,11 +61,11 @@ function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
 
 function fakeMailer(): AuthMailer {
   return {
-  sendEmailVerification: jest.fn().mockResolvedValue(undefined),
-  sendPasswordReset: jest.fn().mockResolvedValue(undefined),
-  sendOrganizationInvitation: jest.fn().mockResolvedValue(undefined),
+    sendEmailVerification: jest.fn().mockResolvedValue(undefined),
+    sendPasswordReset: jest.fn().mockResolvedValue(undefined),
+    sendOrganizationInvitation: jest.fn().mockResolvedValue(undefined),
     sendMembershipInvitation: jest.fn().mockResolvedValue(undefined),
-};
+  };
 }
 
 function buildService(
@@ -234,7 +240,7 @@ describe('AuthService.refresh', () => {
     const prisma = fakePrisma({
       session: {
         findFirst: jest.fn().mockResolvedValue(activeSession),
-        update: sessionUpdate,
+        updateMany: sessionUpdate,
         create: sessionCreate,
       },
       user: { findUnique: jest.fn().mockResolvedValue(user) },
@@ -246,8 +252,8 @@ describe('AuthService.refresh', () => {
     expect(result.accessToken).toBeTruthy();
     expect(result.refreshToken).not.toBe(issued.token);
     expect(sessionUpdate).toHaveBeenCalledWith({
-      where: { id: 'session-1' },
-      data: { revokedAt: expect.any(Date) },
+      where: { id: 'session-1', revokedAt: null },
+      data: { revokedAt: expect.any(Date), rotatedAt: expect.any(Date) },
     });
     expect(sessionCreate).toHaveBeenCalledTimes(1);
   });
@@ -356,7 +362,7 @@ describe('AuthService.confirmPasswordReset', () => {
     const prisma = fakePrisma({
       passwordResetToken: {
         findFirst: jest.fn().mockResolvedValue(record),
-        update: tokenUpdate,
+        updateMany: tokenUpdate,
       },
       user: {
         update: userUpdate,
@@ -380,11 +386,11 @@ describe('AuthService.confirmPasswordReset', () => {
       },
     });
     expect(tokenUpdate).toHaveBeenCalledWith({
-      where: { id: 'reset-1' },
+      where: { userId: 'user-1', usedAt: null },
       data: { usedAt: expect.any(Date) },
     });
     expect(sessionUpdateMany).toHaveBeenCalledWith({
-      where: { userId: 'user-1', revokedAt: null },
+      where: { userId: 'user-1', id: undefined, revokedAt: null },
       data: { revokedAt: expect.any(Date) },
     });
   });
@@ -419,7 +425,12 @@ describe('AuthService.listSessions / revokeSession', () => {
     const sessions = await buildService(prisma).listSessions('user-1');
 
     expect(findMany).toHaveBeenCalledWith({
-      where: { userId: 'user-1', revokedAt: null },
+      where: {
+        userId: 'user-1',
+        revokedAt: null,
+        expiresAt: { gt: expect.any(Date) },
+      },
+      orderBy: { createdAt: 'desc' },
       select: {
         id: true,
         userAgent: true,
@@ -433,19 +444,25 @@ describe('AuthService.listSessions / revokeSession', () => {
 
   it('revokes a session belonging to the caller', async () => {
     const updateMany = jest.fn().mockResolvedValue({ count: 1 });
-    const prisma = fakePrisma({ session: { updateMany } });
+    const prisma = fakePrisma({
+      session: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'session-1' }),
+        updateMany,
+      },
+    });
 
     await buildService(prisma).revokeSession('user-1', 'session-1');
 
     expect(updateMany).toHaveBeenCalledWith({
-      where: { id: 'session-1', userId: 'user-1' },
+      where: { id: 'session-1', userId: 'user-1', revokedAt: null },
       data: { revokedAt: expect.any(Date) },
     });
   });
 
   it('throws ForbiddenException when trying to revoke a session that is not the caller’s', async () => {
-    const updateMany = jest.fn().mockResolvedValue({ count: 0 });
-    const prisma = fakePrisma({ session: { updateMany } });
+    const prisma = fakePrisma({
+      session: { findFirst: jest.fn().mockResolvedValue(null) },
+    });
 
     await expect(
       buildService(prisma).revokeSession('user-1', 'someone-elses-session'),

@@ -7,8 +7,6 @@ import {
   IsString,
 } from 'class-validator';
 
-
-
 export class UpdateConferenceSettingsDto {
   @IsOptional()
   @IsBoolean()
@@ -16,11 +14,11 @@ export class UpdateConferenceSettingsDto {
 
   @IsOptional()
   @IsDateString()
-  abstractStartDate?: string;
+  abstractStartDate?: string | null;
 
   @IsOptional()
   @IsDateString()
-  abstractEndDate?: string;
+  abstractEndDate?: string | null;
 
   @IsOptional()
   @IsBoolean()
@@ -36,11 +34,11 @@ export class UpdateConferenceSettingsDto {
 
   @IsOptional()
   @IsDateString()
-  registrationStartDate?: string;
+  registrationStartDate?: string | null;
 
   @IsOptional()
   @IsDateString()
-  registrationEndDate?: string;
+  registrationEndDate?: string | null;
 
   @IsOptional()
   @IsBoolean()
@@ -58,10 +56,7 @@ export class UpdateConferenceSettingsDto {
   @IsBoolean()
   checkinEnabled?: boolean;
 
-    @IsOptional()
+  @IsOptional()
   @IsObject()
-  certificateTemplateFieldPositions?: Record<
-    string,
-    { x: number; y: number }
-  >;
+  certificateTemplateFieldPositions?: Record<string, { x: number; y: number }>;
 }

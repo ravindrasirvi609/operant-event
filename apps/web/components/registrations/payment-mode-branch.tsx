@@ -4,12 +4,16 @@ import { ManualPaymentInstructions } from '@/components/registrations/manual-pay
 import { PaymentProofUpload } from '@/components/registrations/payment-proof-upload';
 import { resolvePaymentBranch } from '@/lib/registrations/payment-mode';
 import { useSubmitManualPaymentProof } from '@/hooks/use-payments';
-import type { CreateOrderResult } from '@/lib/registrations/types';
+import type { CreateOrderResult, Payment } from '@/lib/registrations/types';
 
 interface PaymentModeBranchProps {
   orderResult: CreateOrderResult;
   orderId: string;
   manualInstructionsText?: string;
+  /** What the registrant already sent, waiting for the organizer. */
+  sent?: Payment;
+  /** What the registrant sent before, turned down by the organizer. */
+  rejected?: Payment;
   /**
    * Accepted only so a call site can pass what it already fetched from
    * `ConferenceSetting.paymentMode` for display elsewhere — never used
@@ -19,7 +23,7 @@ interface PaymentModeBranchProps {
   settingsPaymentMode?: string;
 }
 
-export function PaymentModeBranch({ orderResult, orderId, manualInstructionsText }: PaymentModeBranchProps) {
+export function PaymentModeBranch({ orderResult, orderId, manualInstructionsText, sent, rejected }: PaymentModeBranchProps) {
   const branch = resolvePaymentBranch(orderResult);
   const submitProof = useSubmitManualPaymentProof(orderId);
 
@@ -40,7 +44,17 @@ export function PaymentModeBranch({ orderResult, orderId, manualInstructionsText
   return (
     <div className="space-y-4">
       <ManualPaymentInstructions instructions={manualInstructionsText} />
-      <PaymentProofUpload onSubmit={(input) => submitProof.mutateAsync(input).then(() => undefined)} />
+      {rejected ? (
+        <p className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-amber-700 dark:text-amber-400">
+          The organizer could not confirm your last payment
+          {rejected.rejectionReason ? `: ${rejected.rejectionReason}` : ''}. Check the details and send them again.
+        </p>
+      ) : null}
+      <PaymentProofUpload
+        key={sent?.id}
+        sent={sent}
+        onSubmit={(input) => submitProof.mutateAsync(input).then(() => undefined)}
+      />
     </div>
   );
 }

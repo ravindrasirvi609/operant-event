@@ -19,7 +19,7 @@ describe('ConferenceOverview', () => {
       ...routes,
       'GET conferences/c-1/my-permissions': () => ['conference.update', 'report.view', 'payment.manage', 'abstract.read', 'review_assignment.manage'],
       'GET conferences/c-1/reports/conference-overview': () => ({
-        totalAbstracts: 42, totalRegistrations: 1310, totalRevenue: 5000, totalCheckins: 0, totalCertificatesIssued: 0,
+        totalAbstracts: 42, totalRegistrations: 1310, revenue: [{ currency: 'INR', amount: 5000 }], totalCheckins: 0, totalCertificatesIssued: 0,
       }),
       'GET conferences/c-1/reports/abstracts': () => ({ byStatus: { SUBMITTED: 7 } }),
       'GET conferences/c-1/review-assignments/dashboard': () => ({ assigned: 9, completed: 4, overdue: 2 }),
@@ -30,6 +30,7 @@ describe('ConferenceOverview', () => {
       ],
     });
     expect(await screen.findByText('1,310')).toBeInTheDocument();
+    expect(screen.getByText('₹5,000.00')).toBeInTheDocument();
     expect(await screen.findByText('1 payment to verify')).toBeInTheDocument();
     expect(await screen.findByText('7 abstracts awaiting a decision')).toBeInTheDocument();
     expect(await screen.findByText('2 overdue reviews')).toBeInTheDocument();

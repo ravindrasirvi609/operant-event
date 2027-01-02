@@ -89,14 +89,14 @@ describe('InvoicesService.generateForOrder', () => {
   });
 
   it('is idempotent — returns the existing invoice instead of creating a second one', async () => {
+    const invoice = { id: 'invoice-1', documentFileId: 'file-1' };
     const create = jest.fn();
     const upload = jest.fn();
     const prisma = fakePrisma({
-      order: { findUnique: jest.fn().mockResolvedValue(paidOrder) },
+      order: {
+        findUnique: jest.fn().mockResolvedValue({ ...paidOrder, invoice }),
+      },
       invoice: {
-        findUnique: jest
-          .fn()
-          .mockResolvedValue({ id: 'invoice-1', invoiceNumber: 'INV-000001' }),
         create,
         update: jest.fn(),
         count: jest.fn(),
@@ -108,7 +108,7 @@ describe('InvoicesService.generateForOrder', () => {
       fakeFilesService({ upload }),
     ).generateForOrder('order-1');
 
-    expect(result).toEqual({ id: 'invoice-1', invoiceNumber: 'INV-000001' });
+    expect(result).toEqual(invoice);
     expect(create).not.toHaveBeenCalled();
     expect(upload).not.toHaveBeenCalled();
   });
@@ -206,7 +206,7 @@ describe('InvoicesService.findForOrganizer', () => {
   });
 
   it('returns the invoice for an order within the caller organization', async () => {
-    const invoice = { id: 'invoice-1', invoiceNumber: 'INV-000001' };
+    const invoice = { id: 'invoice-1', documentFileId: 'file-1' };
     const prisma = fakePrisma({
       order: {
         findFirst: jest.fn().mockResolvedValue({ id: 'order-1', invoice }),

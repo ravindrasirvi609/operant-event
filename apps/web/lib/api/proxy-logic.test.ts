@@ -17,18 +17,19 @@ describe('buildTargetPath', () => {
 });
 
 describe('buildForwardRequest', () => {
-  it("passes on the visitor's address, which the API needs for rate limiting", () => {
+  it("passes on the visitor's address and browser, for rate limits and the audit log", () => {
     const { init } = buildForwardRequest({
       backendApiUrl: 'http://backend/api/v1',
       path: 'auth/register',
       method: 'POST',
-      headers: new Headers({ 'x-forwarded-for': '203.0.113.7', cookie: 'secret=1' }),
+      headers: new Headers({ 'x-forwarded-for': '203.0.113.7', 'user-agent': 'Firefox', cookie: 'secret=1' }),
       body: null,
       accessToken: undefined,
       activeOrgId: undefined,
     });
 
     expect((init.headers as Headers).get('x-forwarded-for')).toBe('203.0.113.7');
+    expect((init.headers as Headers).get('user-agent')).toBe('Firefox');
     expect((init.headers as Headers).has('cookie')).toBe(false);
   });
 
@@ -198,7 +199,7 @@ describe('proxyRequest', () => {
     expect(result.response.status).toBe(401);
   });
 
-  it('when the refresh call itself fails, surfaces the original 401 rather than throwing', async () => {
+  it('when the refresh is refused, returns the original 401 and says the session ended', async () => {
     const fetchImpl = vi
       .fn()
       .mockResolvedValueOnce(jsonResponse(401, { message: 'jwt expired' }))
@@ -214,6 +215,26 @@ describe('proxyRequest', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(2);
     expect(result.response.status).toBe(401);
     expect(result.refreshedTokens).toBeUndefined();
+    expect(result.sessionEnded).toBe(true);
+  });
+
+  it.each([
+    ['cannot be reached', () => Promise.reject(new TypeError('fetch failed'))],
+    ['has an error of its own', () => Promise.resolve(jsonResponse(500, { message: 'Oops' }))],
+  ])('does not take the session for ended when the API %s during the refresh', async (_, refresh) => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(401, { message: 'jwt expired' }))
+      .mockImplementationOnce(refresh);
+
+    await expect(
+      proxyRequest('conferences', 'GET', new Headers(), null, {
+        ...baseDeps,
+        accessToken: 'stale-access',
+        refreshToken: 'good-refresh',
+        fetchImpl,
+      }),
+    ).rejects.toThrow();
   });
 
   it('never retries a second time even if the retried request is also a 401', async () => {
@@ -226,7 +247,7 @@ describe('proxyRequest', () => {
     const result = await proxyRequest('conferences', 'GET', new Headers(), null, {
       ...baseDeps,
       accessToken: 'stale-access',
-      refreshToken: 'refresh-1',
+      refreshToken: 'refresh-2',
       fetchImpl,
     });
 

@@ -18,7 +18,7 @@ import { Choices } from '@/components/choices';
 import { DateField } from '@/components/date-field';
 import { TextField } from '@/components/field';
 import { Notice } from '@/components/notice';
-import { QueryScreen } from '@/components/query-view';
+import { QueryScreen, queryFallback } from '@/components/query-view';
 import { ReviewSummary } from '@/components/review-summary';
 import { Row, Section } from '@/components/section';
 import { SelectField } from '@/components/select-field';
@@ -108,15 +108,16 @@ function AssignReviewer({
   abstractId,
   assignments,
 }: Ids & { assignments: AbstractAssignment[] }) {
-  const reviewers = useReviewers(true).data ?? [];
+  const reviewers = useReviewers(conferenceId);
   const assign = useAssignReviewer(conferenceId, abstractId);
   const [reviewerId, setReviewerId] = useState<string>();
   const [dueDate, setDueDate] = useState<string>();
   const conflict = useConflictCheck(conferenceId, abstractId, reviewerId).data;
 
   const assigned = new Set(assignments.map((assignment) => assignment.reviewerId));
-  const options = reviewers
-    .filter(({ id, status }) => status === 'ACTIVE' && !assigned.has(id))
+  const active = reviewers.data?.filter(({ status }) => status === 'ACTIVE') ?? [];
+  const options = active
+    .filter(({ id }) => !assigned.has(id))
     .map((reviewer) => ({
       value: reviewer.id,
       label: nameOf(reviewer),
@@ -148,10 +149,14 @@ function AssignReviewer({
             }
           />
         </>
-      ) : (
+      ) : reviewers.data ? (
         <Text variant="small" color="muted">
-          Every active reviewer already has this abstract. Add reviewers on the website.
+          {active.length > 0
+            ? 'Every reviewer of this event already has this abstract. Add more on the website.'
+            : 'This event has no reviewers yet. Add them on the website.'}
         </Text>
+      ) : (
+        queryFallback(reviewers)
       )}
     </View>
   );

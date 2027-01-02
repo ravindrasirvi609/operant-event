@@ -5,6 +5,7 @@ import { AsyncBoundary } from '@/components/query/async-boundary';
 import { Pager } from '@/components/ui/pager';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useAuditLog } from '@/hooks/use-audit-log';
+import { formatDateTime } from '@/lib/format/date';
 
 /** 'ConferenceSettings' -> 'conference settings' */
 const toWords = (name: string) => name.replace(/(?<=[a-z])(?=[A-Z])/g, ' ').toLowerCase();
@@ -36,7 +37,7 @@ export function AuditLogTable({ organizationId }: { organizationId: string }) {
             <TableBody>
               {page.items.map((entry) => (
                 <TableRow key={entry.id}>
-                  <TableCell>{new Date(entry.createdAt).toLocaleString()}</TableCell>
+                  <TableCell>{formatDateTime(entry.createdAt)}</TableCell>
                   <TableCell title={entry.actor?.email}>
                     {entry.actor ? `${entry.actor.firstName} ${entry.actor.lastName}` : 'Unknown'}
                   </TableCell>

@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { useUpdateRegistrationType } from "@/hooks/use-registration-categories";
 import { endOfDayIso, startOfDayIso, toDateInputValue } from "@/lib/dates/date-input";
 import type { RegistrationType } from "@/lib/registrations/types";
+import { formatDate } from '@/lib/format/date';
+import { formatMoney } from '@/lib/format/money';
 
 interface RegistrationTypeCardProps {
   conferenceId: string;
@@ -245,8 +247,7 @@ export function RegistrationTypeCard({
           <p className="text-xl font-semibold">{type.name}</p>
 
           <p className="mt-1 text-3xl font-bold">
-            {type.currency === "INR" ? "₹" : `${type.currency} `}
-            {Number(type.price).toLocaleString("en-IN")}
+            {formatMoney(type.price, type.currency)}
           </p>
 
           <p className="mt-2 text-sm text-muted-foreground">
@@ -261,9 +262,9 @@ export function RegistrationTypeCard({
             </p>
 
             <p className="mt-1 font-medium">
-              {new Date(type.startDate).toLocaleDateString("en-GB")}
+              {formatDate(type.startDate)}
               {" – "}
-              {new Date(type.endDate).toLocaleDateString("en-GB")}
+              {formatDate(type.endDate)}
             </p>
           </div>
 

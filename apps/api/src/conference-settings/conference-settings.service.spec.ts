@@ -1,8 +1,4 @@
-
-import {
-  BadRequestException,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { ConferenceSettingsService } from './conference-settings.service';
 import type { PrismaService } from '../common/prisma/prisma.service';
 
@@ -10,9 +6,7 @@ const fakeFilesService = {
   upload: jest.fn(),
 };
 
-function fakePrisma(
-  overrides: Record<string, Record<string, jest.Mock>> = {},
-) {
+function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
   const base = {
     conference: { findFirst: jest.fn() },
     conferenceSetting: {
@@ -113,20 +107,17 @@ describe('ConferenceSettingsService', () => {
     );
 
     await service.upsert('org-1', 'conf-1', {
-      manualPaymentInstructions:
-        'Bank transfer to Acme Bank, A/C 12345.',
+      manualPaymentInstructions: 'Bank transfer to Acme Bank, A/C 12345.',
     });
 
     expect(upsert).toHaveBeenCalledWith({
       where: { conferenceId: 'conf-1' },
       update: {
-        manualPaymentInstructions:
-          'Bank transfer to Acme Bank, A/C 12345.',
+        manualPaymentInstructions: 'Bank transfer to Acme Bank, A/C 12345.',
       },
       create: {
         conferenceId: 'conf-1',
-        manualPaymentInstructions:
-          'Bank transfer to Acme Bank, A/C 12345.',
+        manualPaymentInstructions: 'Bank transfer to Acme Bank, A/C 12345.',
       },
     });
   });
@@ -137,15 +128,14 @@ describe('ConferenceSettingsService', () => {
       mimeType: 'image/png',
     });
 
-    const upsert = jest.fn().mockImplementation(async (args) => ({
-      conferenceId: args.create.conferenceId,
-      certificateTemplateFileId:
-        args.create.certificateTemplateFileId,
-      certificateTemplateMimeType:
-        args.create.certificateTemplateMimeType,
-      certificateTemplateUpdatedAt:
-        args.create.certificateTemplateUpdatedAt,
-    }));
+    const upsert = jest.fn().mockImplementation((args) =>
+      Promise.resolve({
+        conferenceId: args.create.conferenceId,
+        certificateTemplateFileId: args.create.certificateTemplateFileId,
+        certificateTemplateMimeType: args.create.certificateTemplateMimeType,
+        certificateTemplateUpdatedAt: args.create.certificateTemplateUpdatedAt,
+      }),
+    );
 
     const prisma = fakePrisma({
       conference: {

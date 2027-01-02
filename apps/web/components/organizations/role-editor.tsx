@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { groupPermissionsByModule } from '@/lib/api/group-permissions';
+import { PERMISSION_LABELS, PERMISSION_MODULE_LABELS, type PermissionModule } from '@/lib/api/permission-labels';
 import type { PermissionKey } from '@/lib/api/permissions';
 
 const roleSchema = z.object({
@@ -71,7 +72,9 @@ export function RoleEditor({ onSubmit }: RoleEditorProps) {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {Object.entries(groups).map(([module, keys]) => (
             <fieldset key={module} className="space-y-1.5 rounded-lg border p-3">
-              <legend className="px-1 text-xs font-medium uppercase text-muted-foreground">{module}</legend>
+              <legend className="px-1 text-xs font-medium text-muted-foreground">
+                {PERMISSION_MODULE_LABELS[module as PermissionModule]}
+              </legend>
               {keys.map((key) => (
                 <label key={key} htmlFor={`permission-${key}`} className="flex items-center gap-2 text-sm">
                   <input
@@ -81,7 +84,7 @@ export function RoleEditor({ onSubmit }: RoleEditorProps) {
                     checked={selectedPermissions.includes(key)}
                     onChange={(event) => togglePermission(key, event.target.checked)}
                   />
-                  {key}
+                  {PERMISSION_LABELS[key]}
                 </label>
               ))}
             </fieldset>

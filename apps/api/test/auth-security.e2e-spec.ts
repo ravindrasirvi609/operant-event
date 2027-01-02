@@ -1,4 +1,8 @@
 import { randomInt, randomUUID } from 'node:crypto';
+import {
+  AUTH_MAILER,
+  type AuthMailer,
+} from '../src/auth/auth-mailer.interface';
 import { PASSWORD, TestPlatform } from './tenant-fixtures';
 
 describe('Account security', () => {
@@ -57,6 +61,116 @@ describe('Account security', () => {
         body: { refreshToken: user.refreshToken },
       })
       .expect(201);
+  });
+
+  describe('a session', () => {
+    const renew = (refreshToken: string) =>
+      platform.call('post', '/auth/refresh', { body: { refreshToken } });
+    const sessions = async (token: string) =>
+      (await platform.call('get', '/auth/sessions', { token }).expect(200))
+        .body as { id: string }[];
+
+    it('can be renewed again when the answer got lost, for a minute', async () => {
+      const user = await platform.createUser('commuter');
+      const both = await Promise.all([
+        renew(user.refreshToken),
+        renew(user.refreshToken),
+      ]);
+      expect(both.map(({ status }) => status)).toEqual([201, 201]);
+      await platform.prisma.session.updateMany({
+        where: { userId: user.userId, rotatedAt: { not: null } },
+        data: { rotatedAt: new Date(Date.now() - 61_000) },
+      });
+      await renew(user.refreshToken).expect(401);
+      await renew(both[0].body.refreshToken as string).expect(201);
+    });
+
+    it('stays ended after signing out, also for the token before', async () => {
+      const user = await platform.createUser('leaver');
+      const { body } = await renew(user.refreshToken).expect(201);
+      await platform
+        .call('post', '/auth/logout', {
+          body: { refreshToken: body.refreshToken },
+        })
+        .expect(204);
+      await renew(body.refreshToken as string).expect(401);
+      await renew(user.refreshToken).expect(401);
+      expect(await sessions(user.token)).toEqual([]);
+    });
+
+    it('is listed while it lasts, and can be ended from another device', async () => {
+      const user = await platform.createUser('traveller');
+      const other = await login(user.email, PASSWORD).expect(201);
+      await platform.prisma.session.create({
+        data: {
+          userId: user.userId,
+          refreshTokenHash: randomUUID(),
+          expiresAt: new Date(Date.now() - 1000),
+        },
+      });
+      const [newest, ...rest] = await sessions(user.token);
+      expect(rest).toHaveLength(1);
+      await platform
+        .call('delete', `/auth/sessions/${newest.id}`, { token: user.token })
+        .expect(204);
+      await renew(other.body.refreshToken as string).expect(401);
+      await renew(user.refreshToken).expect(201);
+    });
+  });
+
+  it('knows an address however its capitals are typed', async () => {
+    const user = await platform.createUser('Mixed');
+    const typed = user.email.toUpperCase();
+    await login(typed, PASSWORD).expect(201);
+    await platform
+      .call('post', '/auth/register', {
+        body: {
+          email: typed,
+          password: 'another-password',
+          firstName: 'A',
+          lastName: 'B',
+        },
+      })
+      .set('x-forwarded-for', ip)
+      .expect(409);
+  });
+
+  it('creates the account even when no email can be sent', async () => {
+    jest
+      .spyOn(
+        platform.app.get<AuthMailer>(AUTH_MAILER, { strict: false }),
+        'sendEmailVerification',
+      )
+      .mockRejectedValueOnce(new Error('No mail today.'));
+    const email = `Unlucky-${randomUUID()}@Example.com`;
+    const { body } = await platform
+      .call('post', '/auth/register', {
+        body: { email, password: PASSWORD, firstName: 'A', lastName: 'B' },
+      })
+      .set('x-forwarded-for', ip)
+      .expect(201);
+    expect(body.email).toBe(email.toLowerCase());
+    await login(email, PASSWORD).expect(201);
+  });
+
+  it('accepts only the first of several reset links', async () => {
+    const { email } = await platform.createUser('forgetful');
+    const ask = () =>
+      platform
+        .call('post', '/auth/password-reset/request', { body: { email } })
+        .set('x-forwarded-for', ip)
+        .expect(204);
+    await ask();
+    await ask();
+    const [first, second] = platform.sent
+      .filter(({ to }) => to === email)
+      .map((sent) => sent.arguments[0]);
+    const confirm = (token: unknown) =>
+      platform.call('post', '/auth/password-reset/confirm', {
+        body: { token, newPassword: 'another-password' },
+      });
+    await confirm(second).expect(204);
+    await confirm(first).expect(401);
   });
 
   it('blocks repeated wrong passwords for one account', async () => {

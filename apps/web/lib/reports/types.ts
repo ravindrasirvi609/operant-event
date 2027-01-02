@@ -1,3 +1,5 @@
+import type { Money } from '@/lib/format/money';
+
 /** Verbatim from apps/api/src/reports/dashboard.constants.ts — kebab-case, do not guess casing. */
 export const DASHBOARDS = {
   CONFERENCE_OVERVIEW: 'conference-overview',
@@ -14,7 +16,8 @@ export type DashboardKey = (typeof DASHBOARDS)[keyof typeof DASHBOARDS];
 export interface ConferenceOverviewQuery {
   totalAbstracts: number;
   totalRegistrations: number;
-  totalRevenue: number;
+  /** One amount per currency. */
+  revenue: Money[];
   totalCheckins: number;
   totalCertificatesIssued: number;
 }
@@ -36,11 +39,13 @@ export interface RegistrationQuery {
 }
 
 /** `byProvider` keys are raw stored strings ("razorpay"/"stripe"/"MANUAL") — not normalized casing. */
-export interface RevenueQuery {
-  totalCollected: number;
+export interface CurrencyRevenue {
+  currency: string;
+  collected: number;
+  refunded: number;
   byProvider: Record<string, number>;
-  totalRefunded: number;
 }
+export type RevenueQuery = CurrencyRevenue[];
 
 /** `uniqueAttendees` is derived from Checkin rows, not the Attendance model, despite the dashboard's name. */
 export interface AttendanceQuery {

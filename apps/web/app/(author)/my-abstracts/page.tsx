@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { AbstractStatusBadge } from '@/components/abstracts/abstract-status-badge';
 import { AsyncBoundary } from '@/components/query/async-boundary';
 import { useMyAbstracts } from '@/hooks/use-abstracts';
+import { SUBMISSION_TYPE_LABELS } from '@/lib/abstracts/labels';
 
 export default function MyAbstractsPage() {
   const abstractsQuery = useMyAbstracts();
@@ -26,7 +27,7 @@ export default function MyAbstractsPage() {
                   <div>
                     <p className="text-sm font-medium">{abstract.title}</p>
                     <p className="text-xs text-muted-foreground">
-                      {abstract.submissionNumber ?? 'No submission number yet'} · {abstract.submissionType}
+                      {abstract.submissionNumber ?? 'No submission number yet'} · {SUBMISSION_TYPE_LABELS[abstract.submissionType]}
                     </p>
                   </div>
                   <AbstractStatusBadge status={abstract.status} />

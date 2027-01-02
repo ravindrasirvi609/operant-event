@@ -29,8 +29,8 @@ describe('RegistrationQuery.run', () => {
         { registrationTypeId: 'type-2', _count: { _all: 15 } },
       ]);
     const findMany = jest.fn().mockResolvedValue([
-      { id: 'type-1', name: 'Early Bird' },
-      { id: 'type-2', name: 'Regular' },
+      { id: 'type-1', name: 'Early Bird', category: { name: 'Delegate' } },
+      { id: 'type-2', name: 'Early Bird', category: { name: 'Student' } },
     ]);
     const prisma = fakePrisma({
       registration: { groupBy },
@@ -40,12 +40,14 @@ describe('RegistrationQuery.run', () => {
 
     const result = await query.run('conf-1');
 
-    expect(findMany).toHaveBeenCalledWith({
-      where: { id: { in: ['type-1', 'type-2'] } },
-    });
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: { in: ['type-1', 'type-2'] } },
+      }),
+    );
     expect(result).toEqual({
       byStatus: { CONFIRMED: 50, PENDING: 5 },
-      byType: { 'Early Bird': 40, Regular: 15 },
+      byType: { 'Delegate: Early Bird': 40, 'Student: Early Bird': 15 },
     });
   });
 

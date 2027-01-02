@@ -3,6 +3,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { toast } from 'sonner';
 import { useConference } from '@/hooks/use-conferences';
 import {
   useAssignSpeakers,
@@ -10,7 +11,9 @@ import {
   useUpdateSession,
 } from '@/hooks/use-sessions';
 import { useSpeakers } from '@/hooks/use-speakers';
-import { formatEventTimes } from '@/lib/program/event-time';
+import { errorMessage } from '@/lib/api/error-message';
+import { formatEventDay, formatEventTimes } from '@/lib/program/event-time';
+import { SESSION_TYPE_LABELS } from '@/lib/program/types';
 
 import { Button } from '@/components/ui/button';
 import { AsyncBoundary } from '@/components/query/async-boundary';
@@ -20,6 +23,7 @@ import { PublishSessionButton } from '@/components/program/publish-session-butto
 import { SpeakerAssignmentEditor } from '@/components/program/speaker-assignment-editor';
 import { PresentationAssignmentForm } from '@/components/program/presentation-assignment-form';
 import { PresentationList } from '@/components/program/presentation-list';
+import { formatEventDates } from '@/lib/events/brand';
 
 export function SessionDetail({
   conferenceId,
@@ -66,8 +70,7 @@ export function SessionDetail({
                 <span className="font-medium text-foreground">
                   Conference dates:
                 </span>{' '}
-                {conference.startDate.slice(0, 10)} –{' '}
-                {conference.endDate.slice(0, 10)}
+                {formatEventDates(conference)}
               </p>
             </div>
           </section>
@@ -126,9 +129,7 @@ export function SessionDetail({
                 <div>
                   <p className="text-sm text-muted-foreground">Date</p>
                   <p className="mt-1 font-medium">
-                    {session.sessionDate
-                      ? session.sessionDate.slice(0, 10)
-                      : 'Not set'}
+                    {formatEventDay(session.startTime, session.conference.timezone)}
                   </p>
                 </div>
 
@@ -149,7 +150,7 @@ export function SessionDetail({
                 <div>
                   <p className="text-sm text-muted-foreground">Session type</p>
                   <p className="mt-1 font-medium">
-                    {session.sessionType || 'Standard session'}
+                    {SESSION_TYPE_LABELS[session.sessionType || 'STANDARD'] ?? session.sessionType}
                   </p>
                 </div>
 
@@ -176,12 +177,15 @@ export function SessionDetail({
                     updateSession.isPending ? 'Saving...' : 'Save changes'
                   }
                   onSubmit={async (values: SessionFormValues) => {
-                    await updateSession.mutateAsync({
-                      sessionId: session.id,
-                      input: values,
-                    });
-
-                    setEditing(false);
+                    try {
+                      await updateSession.mutateAsync({
+                        sessionId: session.id,
+                        input: values,
+                      });
+                      setEditing(false);
+                    } catch (error) {
+                      toast.error(errorMessage(error, 'The changes were not saved. Try again.'));
+                    }
                   }}
                 />
               </section>

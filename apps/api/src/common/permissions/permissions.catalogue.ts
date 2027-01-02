@@ -195,4 +195,10 @@ export const SYSTEM_ROLES: SystemRoleDefinition[] = [
       PERMISSIONS.CHECKIN_MANAGE,
     ],
   },
+  {
+    name: 'Volunteer',
+    description:
+      'Check-in at the door. Cannot open the list of registrants.',
+    permissions: [PERMISSIONS.CONFERENCE_READ, PERMISSIONS.CHECKIN_MANAGE],
+  },
 ];

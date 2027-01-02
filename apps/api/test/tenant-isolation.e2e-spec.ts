@@ -244,6 +244,10 @@ describe('Tenant isolation', () => {
       }
     });
 
+    // The authors of a submitted abstract can no longer be changed.
+    const draftOf = (tenant: Tenant, userId: string) =>
+      platform.createAbstract(tenant, userId, undefined, 'DRAFT');
+
     it("does not reveal another submitter's author details by email", async () => {
       const email = `author-${randomUUID()}@example.com`;
       const author = (details: object) => ({
@@ -261,8 +265,8 @@ describe('Tenant isolation', () => {
         platform.createUser('first'),
         platform.createUser('second'),
       ]);
-      const firstAbstract = await platform.createAbstract(a, first.userId);
-      const secondAbstract = await platform.createAbstract(b, second.userId);
+      const firstAbstract = await draftOf(a, first.userId);
+      const secondAbstract = await draftOf(b, second.userId);
       await platform
         .call('put', `/abstracts/${firstAbstract.id}/authors`, {
           token: first.token,
@@ -297,7 +301,7 @@ describe('Tenant isolation', () => {
 
     it('replaces an abstract’s authors without leaving old personal data behind', async () => {
       const submitter = await platform.createUser('submitter');
-      const abstract = await platform.createAbstract(a, submitter.userId);
+      const abstract = await draftOf(a, submitter.userId);
       const email = `replaced-${randomUUID()}@example.com`;
       const save = (firstName: string, authorEmail: string) =>
         platform

@@ -3,6 +3,7 @@
 import { AsyncBoundary } from '@/components/query/async-boundary';
 import { Button } from '@/components/ui/button';
 import { useAnswerInvitation, useInvitations } from '@/hooks/use-invitations';
+import { formatDate } from '@/lib/format/date';
 
 export function InvitationList() {
   const invitationsQuery = useInvitations();
@@ -30,7 +31,7 @@ export function InvitationList() {
                   <p className="font-medium">{invitation.organization.name}</p>
                   <p className="text-sm text-muted-foreground">
                     Invited you as {invitation.roles.join(', ') || 'a member'} on{' '}
-                    {new Date(invitation.invitedAt).toLocaleDateString()}
+                    {formatDate(invitation.invitedAt)}
                   </p>
                 </div>
                 <div className="flex gap-2">

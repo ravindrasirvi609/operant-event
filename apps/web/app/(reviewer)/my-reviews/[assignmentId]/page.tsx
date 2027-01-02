@@ -1,6 +1,7 @@
 'use client';
 
 import { use, useState } from 'react';
+import { toast } from 'sonner';
 import { AbstractContent } from '@/components/abstracts/abstract-content';
 import { ReviewerAssignmentCard } from '@/components/reviewers/reviewer-assignment-card';
 import { ReviewScoreForm } from '@/components/reviewers/review-score-form';
@@ -8,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { AsyncBoundary } from '@/components/query/async-boundary';
 import { useDeclareConflict, useDeclineAssignment, useMyReviewAbstract, useMyReviewAssignment, useSubmitReview } from '@/hooks/use-my-reviews';
+import { errorMessage } from '@/lib/api/error-message';
 
 const REVIEWABLE_STATUSES = new Set(['PENDING', 'IN_PROGRESS', 'OVERDUE']);
 const CLOSED_STATUSES = new Set(['DECLINED', 'CANCELLED']);
@@ -36,6 +38,7 @@ export default function MyReviewAssignmentPage({ params }: { params: Promise<{ a
 
         return (
           <div className="max-w-2xl space-y-6">
+            <h1 className="text-xl font-semibold">Review an abstract</h1>
             <ReviewerAssignmentCard assignment={a} />
             {CLOSED_STATUSES.has(a.status) ? null : <SubmittedAbstract assignmentId={assignmentId} />}
 
@@ -65,7 +68,7 @@ export default function MyReviewAssignmentPage({ params }: { params: Promise<{ a
                     try {
                       await submitReview.mutateAsync(values);
                     } catch (error) {
-                      setSubmitError(error instanceof Error ? error.message : 'Failed to submit review.');
+                      setSubmitError(errorMessage(error, 'The review was not submitted. Try again.'));
                     }
                   }}
                 />
@@ -79,10 +82,12 @@ export default function MyReviewAssignmentPage({ params }: { params: Promise<{ a
               description="This is one-way from your side — only a chair can reassign it afterward."
               confirmLabel="Decline"
               isConfirming={declineAssignment.isPending}
-              onConfirm={async () => {
-                await declineAssignment.mutateAsync(assignmentId);
-                setDeclineOpen(false);
-              }}
+              onConfirm={() =>
+                declineAssignment.mutate(assignmentId, {
+                  onSuccess: () => setDeclineOpen(false),
+                  onError: (error) => toast.error(errorMessage(error, 'The assignment was not declined. Try again.')),
+                })
+              }
             />
             <ConfirmDialog
               open={conflictOpen}
@@ -91,10 +96,12 @@ export default function MyReviewAssignmentPage({ params }: { params: Promise<{ a
               description="This is one-way from your side — only a chair can reassign it afterward."
               confirmLabel="Declare conflict"
               isConfirming={declareConflict.isPending}
-              onConfirm={async () => {
-                await declareConflict.mutateAsync(assignmentId);
-                setConflictOpen(false);
-              }}
+              onConfirm={() =>
+                declareConflict.mutate(assignmentId, {
+                  onSuccess: () => setConflictOpen(false),
+                  onError: (error) => toast.error(errorMessage(error, 'The conflict was not declared. Try again.')),
+                })
+              }
             />
           </div>
         );

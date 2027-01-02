@@ -37,7 +37,7 @@ describe('renderCertificatePdf', () => {
       holderName: 'Jane Doe',
       conferenceName: 'Operant Summit 2027',
       issuedAt: new Date('2027-06-01T00:00:00Z'),
-      verificationCode: 'ABC123',
+      verificationUrl: 'https://events.example.com/verify/ABC123',
     });
 
     expect(buffer.subarray(0, 4).toString('ascii')).toBe('%PDF');

@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiGet, apiPost, apiPut } from '@/lib/api/client';
-import type { Abstract, AuthorInput, SubmissionType } from '@/lib/abstracts/types';
+import type { Abstract, AuthorInput, MyAbstractDetail, SubmissionType } from '@/lib/abstracts/types';
 
 const MY_ABSTRACTS_QUERY_KEY = ['abstracts', 'mine'];
 
@@ -13,19 +13,25 @@ export function useMyAbstracts() {
   });
 }
 
-/**
- * No `GET abstracts/:id` endpoint exists for authors — the only source
- * of a single abstract's bare row is the `abstracts/mine` list. Note this
- * gives you the `Abstract` row only: there is no endpoint anywhere that
- * returns a saved `AbstractVersion.formData` or the abstract's current
- * author list back to the client once written — see
- * `docs/plans/frontend/02-abstract-submission.md`'s gap notes.
- */
+/** One row of the list, without the saved answers and authors. */
 export function useMyAbstract(abstractId: string) {
   return useQuery({
     queryKey: MY_ABSTRACTS_QUERY_KEY,
     queryFn: () => apiGet<Abstract[]>('abstracts/mine'),
     select: (abstracts) => abstracts.find((abstract) => abstract.id === abstractId),
+  });
+}
+
+/**
+ * The abstract with its saved answers and authors, to carry on editing. Asked for
+ * anew every time, and never again while the form is open.
+ */
+export function useMyAbstractDetail(abstractId: string) {
+  return useQuery({
+    queryKey: ['abstracts', abstractId, 'editing'],
+    queryFn: () => apiGet<MyAbstractDetail>(`abstracts/${abstractId}`),
+    staleTime: Infinity,
+    gcTime: 0,
   });
 }
 

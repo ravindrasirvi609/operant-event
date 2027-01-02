@@ -5,30 +5,43 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
-import type { ConferenceStatus } from '@operant-event/database';
+import type { Prisma, ConferenceStatus } from '@operant-event/database';
 
 import { PrismaService } from '../common/prisma/prisma.service';
 
-import { slugify } from '../common/utils/slugify';
+import { slugOr } from '../common/utils/slugify';
 
-import {
-  isValidConferenceStatusTransition,
-} from './conference-status.util';
+import { isValidConferenceStatusTransition } from './conference-status.util';
 
-import {
-  validateConferencePublishReadiness,
-} from './conference-publish-validator';
+import { validateConferencePublishReadiness } from './conference-publish-validator';
 
 import type { CreateConferenceDto } from './dto/create-conference.dto';
 import type { UpdateConferenceDto } from './dto/update-conference.dto';
 
+/** Without these an event would take abstracts that are only a title. Organizers change them in the form builder. */
+const STARTING_FORM: Prisma.ConferenceFormFieldCreateWithoutConferenceInput[] =
+  [
+    {
+      section: 'Abstract',
+      fieldKey: 'abstract',
+      label: 'Abstract',
+      fieldType: 'LONG_TEXT',
+      isRequired: true,
+      sortOrder: 0,
+    },
+    {
+      section: 'Authors',
+      fieldKey: 'authors',
+      label: 'Authors',
+      fieldType: 'AUTHOR_BLOCK',
+      isRequired: true,
+      sortOrder: 1,
+    },
+  ];
 
 @Injectable()
 export class ConferencesService {
-  constructor(
-    private readonly prisma: PrismaService,
-  ) {}
-
+  constructor(private readonly prisma: PrismaService) {}
 
   /**
    * Create a conference inside an organization.
@@ -38,19 +51,20 @@ export class ConferencesService {
     createdBy: string,
     dto: CreateConferenceDto,
   ) {
-    const slug = slugify(
-      dto.slug ?? dto.name,
-    );
+    const startDate = new Date(dto.startDate);
+    const endDate = new Date(dto.endDate);
+    assertDates(startDate, endDate);
 
-    const existing =
-      await this.prisma.conference.findUnique({
-        where: {
-          organizationId_slug: {
-            organizationId,
-            slug,
-          },
+    const slug = slugOr('event', dto.slug ?? dto.name);
+
+    const existing = await this.prisma.conference.findUnique({
+      where: {
+        organizationId_slug: {
+          organizationId,
+          slug,
         },
-      });
+      },
+    });
 
     if (existing) {
       throw new ConflictException(
@@ -66,57 +80,43 @@ export class ConferencesService {
 
         slug,
 
-        shortName:
-          dto.shortName,
+        shortName: dto.shortName,
 
-        description:
-          dto.description,
+        description: dto.description,
 
-        startDate:
-          new Date(dto.startDate),
+        startDate,
 
-        endDate:
-          new Date(dto.endDate),
+        endDate,
 
-        timezone:
-          dto.timezone,
+        timezone: dto.timezone,
 
-        venueName:
-          dto.venueName,
+        venueName: dto.venueName,
 
-        venueAddress:
-          dto.venueAddress,
+        venueAddress: dto.venueAddress,
 
-        city:
-          dto.city,
+        city: dto.city,
 
-        country:
-          dto.country,
+        country: dto.country,
 
-        website:
-          dto.website,
+        website: dto.website,
 
-        contactEmail:
-          dto.contactEmail,
+        contactEmail: dto.contactEmail,
 
-        status:
-          'DRAFT',
+        status: 'DRAFT',
 
         createdBy,
+
+        formFields: { create: STARTING_FORM },
       },
     });
   }
-
 
   /**
    * Organization-scoped conference list.
    *
    * Used by Organizer/Admin users.
    */
-  async findAll(
-    organizationId: string,
-    conferenceIds?: string[],
-  ) {
+  async findAll(organizationId: string, conferenceIds?: string[]) {
     return this.prisma.conference.findMany({
       where: {
         organizationId,
@@ -128,7 +128,6 @@ export class ConferencesService {
       },
     });
   }
-
 
   /**
    * Author-facing conference discovery.
@@ -156,7 +155,10 @@ export class ConferencesService {
               ],
             },
             {
-              OR: [{ abstractEndDate: null }, { abstractEndDate: { gte: now } }],
+              OR: [
+                { abstractEndDate: null },
+                { abstractEndDate: { gte: now } },
+              ],
             },
           ],
         },
@@ -173,33 +175,25 @@ export class ConferencesService {
     });
   }
 
-
   /**
    * Tenant-scoped conference lookup.
    *
    * Used by Organizer/Admin functionality.
    */
-  async findOne(
-    organizationId: string,
-    conferenceId: string,
-  ) {
-    const conference =
-      await this.prisma.conference.findFirst({
-        where: {
-          id: conferenceId,
-          organizationId,
-        },
-      });
+  async findOne(organizationId: string, conferenceId: string) {
+    const conference = await this.prisma.conference.findFirst({
+      where: {
+        id: conferenceId,
+        organizationId,
+      },
+    });
 
     if (!conference) {
-      throw new NotFoundException(
-        'Conference not found.',
-      );
+      throw new NotFoundException('Conference not found.');
     }
 
     return conference;
   }
-
 
   /**
    * Update conference.
@@ -209,9 +203,10 @@ export class ConferencesService {
     conferenceId: string,
     dto: UpdateConferenceDto,
   ) {
-    await this.findOne(
-      organizationId,
-      conferenceId,
+    const conference = await this.findOne(organizationId, conferenceId);
+    assertDates(
+      dto.startDate ? new Date(dto.startDate) : conference.startDate,
+      dto.endDate ? new Date(dto.endDate) : conference.endDate,
     );
 
     return this.prisma.conference.update({
@@ -229,58 +224,47 @@ export class ConferencesService {
         }),
 
         ...(dto.description !== undefined && {
-          description:
-            dto.description,
+          description: dto.description,
         }),
 
         ...(dto.startDate !== undefined && {
-          startDate:
-            new Date(dto.startDate),
+          startDate: new Date(dto.startDate),
         }),
 
         ...(dto.endDate !== undefined && {
-          endDate:
-            new Date(dto.endDate),
+          endDate: new Date(dto.endDate),
         }),
 
         ...(dto.timezone !== undefined && {
-          timezone:
-            dto.timezone,
+          timezone: dto.timezone,
         }),
 
         ...(dto.venueName !== undefined && {
-          venueName:
-            dto.venueName,
+          venueName: dto.venueName,
         }),
 
         ...(dto.venueAddress !== undefined && {
-          venueAddress:
-            dto.venueAddress,
+          venueAddress: dto.venueAddress,
         }),
 
         ...(dto.city !== undefined && {
-          city:
-            dto.city,
+          city: dto.city,
         }),
 
         ...(dto.country !== undefined && {
-          country:
-            dto.country,
+          country: dto.country,
         }),
 
         ...(dto.website !== undefined && {
-          website:
-            dto.website,
+          website: dto.website,
         }),
 
         ...(dto.contactEmail !== undefined && {
-          contactEmail:
-            dto.contactEmail,
+          contactEmail: dto.contactEmail,
         }),
       },
     });
   }
-
 
   /**
    * Change conference lifecycle status.
@@ -290,18 +274,14 @@ export class ConferencesService {
     conferenceId: string,
     status: ConferenceStatus,
   ) {
-    const conference =
-      await this.findOne(
-        organizationId,
-        conferenceId,
-      );
+    // Opening has its own checks, whichever way it is asked for.
+    if (status === 'OPEN') {
+      return this.publish(organizationId, conferenceId);
+    }
 
-    if (
-      !isValidConferenceStatusTransition(
-        conference.status,
-        status,
-      )
-    ) {
+    const conference = await this.findOne(organizationId, conferenceId);
+
+    if (!isValidConferenceStatusTransition(conference.status, status)) {
       throw new BadRequestException(
         `Cannot move a conference from ${conference.status} to ${status}.`,
       );
@@ -318,56 +298,40 @@ export class ConferencesService {
     });
   }
 
-
   /**
    * Publish conference.
    *
    * Validates conference readiness before
    * moving it to OPEN.
    */
-  async publish(
-    organizationId: string,
-    conferenceId: string,
-  ) {
-    const conference =
-      await this.prisma.conference.findFirst({
-        where: {
-          id: conferenceId,
-          organizationId,
-        },
+  async publish(organizationId: string, conferenceId: string) {
+    const conference = await this.prisma.conference.findFirst({
+      where: {
+        id: conferenceId,
+        organizationId,
+      },
 
-        include: {
-          settings: true,
-        },
-      });
+      include: {
+        settings: true,
+      },
+    });
 
     if (!conference) {
-      throw new NotFoundException(
-        'Conference not found.',
-      );
+      throw new NotFoundException('Conference not found.');
     }
 
-    if (
-      !isValidConferenceStatusTransition(
-        conference.status,
-        'OPEN',
-      )
-    ) {
+    if (!isValidConferenceStatusTransition(conference.status, 'OPEN')) {
       throw new BadRequestException(
         `Cannot publish a conference from status ${conference.status}.`,
       );
     }
 
-    const errors =
-      validateConferencePublishReadiness(
-        conference.settings,
-      );
+    const errors = validateConferencePublishReadiness(conference.settings);
 
     if (errors.length > 0) {
       throw new BadRequestException({
         message: errors,
-        error:
-          'ConferenceNotReadyToPublish',
+        error: 'ConferenceNotReadyToPublish',
       });
     }
 
@@ -380,5 +344,13 @@ export class ConferencesService {
         status: 'OPEN',
       },
     });
+  }
+}
+
+function assertDates(startDate: Date, endDate: Date): void {
+  if (endDate < startDate) {
+    throw new BadRequestException(
+      'The end date must not be before the start date.',
+    );
   }
 }

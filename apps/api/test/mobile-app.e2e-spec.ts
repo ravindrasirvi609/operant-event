@@ -139,12 +139,12 @@ describe('Mobile app routes (e2e)', () => {
         tax: '0',
         total: '100.00',
         currency: 'INR',
-        status: 'PAID',
+        status: 'PENDING',
       },
     });
     const download = (token: string) =>
       platform.call('get', `/orders/${order.id}/invoice/download`, { token });
-    await download(buyer.token).expect(404);
+    await download(buyer.token).expect(404); // Not paid, so no invoice yet.
 
     const pdf = Buffer.from('%PDF-1.4 invoice');
     const file = await platform.app

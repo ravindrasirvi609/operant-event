@@ -16,8 +16,28 @@ export const FORM_FIELD_TYPES = [
 
 export type FormFieldType = (typeof FORM_FIELD_TYPES)[number];
 
+export const FORM_FIELD_TYPE_LABELS: Record<FormFieldType, string> = {
+  TEXT: 'Short text',
+  LONG_TEXT: 'Long text',
+  RICH_TEXT: 'Long text with formatting',
+  NUMBER: 'Number',
+  DATE: 'Date',
+  SELECT: 'Choose one from a list',
+  MULTI_SELECT: 'Choose several',
+  RADIO: 'Choose one',
+  CHECKBOX: 'Tick box',
+  FILE: 'PDF file',
+  URL: 'Web address',
+  AUTHOR_BLOCK: 'Authors and co-authors',
+};
+
 export const FORM_FIELD_STATUSES = ['ACTIVE', 'DISABLED'] as const;
 export type FormFieldStatus = (typeof FORM_FIELD_STATUSES)[number];
+
+export const FORM_FIELD_STATUS_LABELS: Record<FormFieldStatus, string> = {
+  ACTIVE: 'In use',
+  DISABLED: 'Turned off',
+};
 
 /** Types whose optionsJson is a list of choices the field validates against. */
 export function fieldTypeHasOptions(type: FormFieldType): boolean {

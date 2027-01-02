@@ -1,4 +1,3 @@
-
 import {
   Body,
   Controller,
@@ -12,6 +11,7 @@ import {
 import type { Response } from 'express';
 
 import { CertificatesService } from './certificates.service';
+import { contentDisposition } from '../common/utils/content-disposition.util';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../common/guards/permissions.guard';
 import { RequirePermissions } from '../common/decorators/require-permissions.decorator';
@@ -22,12 +22,11 @@ import {
 import { CurrentOrganizationId } from '../common/decorators/current-organization.decorator';
 import { PERMISSIONS } from '../common/permissions/permissions.catalogue';
 import { ScopeTarget } from '../common/decorators/role-scope.decorator';
+import { SubmitFeedbackDto } from './dto/submit-feedback.dto';
 
 @Controller()
 export class CertificatesController {
-  constructor(
-    private readonly certificatesService: CertificatesService,
-  ) {}
+  constructor(private readonly certificatesService: CertificatesService) {}
 
   // Public certificate verification
   @Get('certificates/verify/:code')
@@ -52,7 +51,7 @@ export class CertificatesController {
 
     response.setHeader(
       'Content-Disposition',
-      `attachment; filename="${file.fileName}"`,
+      contentDisposition('attachment', file.fileName),
     );
 
     return new StreamableFile(buffer, {
@@ -87,12 +86,7 @@ export class CertificatesController {
   submitConferenceFeedback(
     @CurrentUser() user: AuthenticatedUser,
     @Param('conferenceId') conferenceId: string,
-    @Body()
-    body: {
-      rating: number;
-      contentRating: string;
-      comments?: string;
-    },
+    @Body() body: SubmitFeedbackDto,
   ) {
     return this.certificatesService.submitConferenceFeedback(
       user.id,
@@ -138,10 +132,7 @@ export class CertificatesController {
     @CurrentOrganizationId() organizationId: string,
     @Param('id') certificateId: string,
   ) {
-    return this.certificatesService.issue(
-      organizationId,
-      certificateId,
-    );
+    return this.certificatesService.issue(organizationId, certificateId);
   }
 
   // Regenerate an issued certificate using the latest uploaded template
@@ -168,10 +159,7 @@ export class CertificatesController {
     @CurrentOrganizationId() organizationId: string,
     @Param('id') certificateId: string,
   ) {
-    return this.certificatesService.revoke(
-      organizationId,
-      certificateId,
-    );
+    return this.certificatesService.revoke(organizationId, certificateId);
   }
 
   // Get one certificate owned by the logged-in participant
@@ -181,10 +169,7 @@ export class CertificatesController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') certificateId: string,
   ) {
-    return this.certificatesService.findOwned(
-      user.id,
-      certificateId,
-    );
+    return this.certificatesService.findOwned(user.id, certificateId);
   }
 
   // Get a certificate for an authorized organizer
