@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { Logo } from '@/components/branding/logo';
 import { Button } from '@/components/ui/button';
 
 /**
@@ -24,7 +25,7 @@ export default function ParticipantLayout({ children }: { children: React.ReactN
     <div className="flex min-h-screen flex-col">
       <header className="flex items-center justify-between border-b px-4 py-3">
         <div className="flex items-center gap-6 text-sm">
-          <span className="font-semibold">Operant Event</span>
+          <Logo />
           <Link href="/registrations" className="hover:underline">
             My registrations
           </Link>

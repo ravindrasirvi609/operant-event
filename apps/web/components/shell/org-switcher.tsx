@@ -1,7 +1,8 @@
 'use client';
 
-import { CalendarDays, ChevronsUpDown } from 'lucide-react';
+import { ChevronsUpDown } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { LogoMark } from '@/components/branding/logo';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,10 +22,12 @@ export function OrgSwitcher() {
   const { activeOrgId, setActiveOrganization } = useActiveOrganization();
   const active = organizations.find((organization) => organization.id === activeOrgId);
 
-  const mark = (
+  const mark = active ? (
     <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary font-semibold text-primary-foreground">
-      {active ? active.name.charAt(0).toUpperCase() : <CalendarDays aria-hidden="true" />}
+      {active.name.charAt(0).toUpperCase()}
     </span>
+  ) : (
+    <LogoMark className="size-8" />
   );
   const name = (
     <span className="grid flex-1 text-left leading-tight">
