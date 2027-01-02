@@ -17,7 +17,7 @@
     "android": {
       "package": "com.operantevent.mobile",
       "adaptiveIcon": {
-        "backgroundColor": "#1e54e4",
+        "backgroundColor": "#004a94",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       }
