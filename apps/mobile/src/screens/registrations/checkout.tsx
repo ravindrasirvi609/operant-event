@@ -102,12 +102,19 @@ export function CheckoutScreen({ registrationId }: { registrationId: string }) {
               <Notice>
                 {page.data
                   ? 'Already paid? Confirmation can take a few minutes. Check again before paying a second time.'
-                  : 'A payment was started for this order, and it can only be finished where it was started. If you have paid, confirmation can take a few minutes. Otherwise contact the organizer.'}
+                  : 'A payment was started for this order. If you have paid, confirmation can take a few minutes. Check again before paying a second time.'}
               </Notice>
               <Button title="Check again" variant="secondary" onPress={() => void refresh()} />
               {page.data ? (
                 <Button title="Continue to the payment page" onPress={() => void pay(page.data as string)} />
               ) : null}
+              {/* A payment page stops working after a while, and a payment can fail. */}
+              <Button
+                title={page.data ? 'Start the payment again' : 'Pay now'}
+                variant={page.data ? 'secondary' : undefined}
+                loading={start.isPending}
+                onPress={() => void begin()}
+              />
             </View>
           )}
         </>

@@ -73,8 +73,8 @@ export const CONFERENCE_STATUS: Record<ConferenceStatus, Tone> = {
 };
 
 export const CERTIFICATE_STATUS: Record<CertificateStatus, Tone> = {
-  ELIGIBLE: t('Not ready yet', 'neutral'),
-  GENERATED: t('Ready to issue', 'warning'),
+  ELIGIBLE: t('Not issued yet', 'neutral'),
+  GENERATED: t('Not issued yet', 'neutral'),
   ISSUED: t('Issued', 'success'),
   REVOKED: t('Revoked', 'danger'),
 };

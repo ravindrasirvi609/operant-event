@@ -6,7 +6,7 @@ import { Button } from '@/components/button';
 import { EmptyState } from '@/components/empty-state';
 import { QueryScreen } from '@/components/query-view';
 import { Row, Section } from '@/components/section';
-import { formatDate } from '@/lib/format';
+import { formatDateOnly } from '@/lib/format';
 import { ABSTRACT_STATUS, ASSIGNMENT_STATUS } from '@/lib/labels';
 
 /** Everything this person writes or judges, across organizers. */
@@ -28,7 +28,7 @@ export function WorkScreen() {
               <Row
                 key={id}
                 title={abstract.title}
-                detail={[conferenceName, !review && dueDate ? `Due ${formatDate(dueDate)}` : null]
+                detail={[conferenceName, !review && dueDate ? `Due ${formatDateOnly(dueDate)}` : null]
                   .filter(Boolean)
                   .join('\n')}
                 below={<Badge {...ASSIGNMENT_STATUS[review ? 'COMPLETED' : status]} />}

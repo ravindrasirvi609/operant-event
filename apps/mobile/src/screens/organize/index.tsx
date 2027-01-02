@@ -30,19 +30,23 @@ export function OrganizeScreen() {
   );
 
   return (
-    <QueryScreen query={query}>
+    <QueryScreen
+      query={query}
+      header={
+        organizations.length > 1 ? (
+          <SelectField
+            label="Organization"
+            options={organizations.map(({ id, name }) => ({ value: id, label: name }))}
+            value={active?.id}
+            onChange={select}
+          />
+        ) : null
+      }
+    >
       {(conferences) => {
         const sorted = [...conferences].sort((a, b) => b.startDate.localeCompare(a.startDate));
         return (
           <>
-            {organizations.length > 1 ? (
-              <SelectField
-                label="Organization"
-                options={organizations.map(({ id, name }) => ({ value: id, label: name }))}
-                value={active?.id}
-                onChange={select}
-              />
-            ) : null}
             {conferences.length === 0 ? (
               <EmptyState icon="organize" title="No events yet">
                 Create an event on the website. You can run it from here.

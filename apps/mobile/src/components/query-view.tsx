@@ -62,16 +62,20 @@ export function StaleNotice({ query }: { query: Query }) {
 export function QueryScreen<T>({
   query,
   refresh = query.refetch,
+  header,
   children,
 }: {
   query: Query & { data: T | undefined };
   /** When pulling down should refresh more than this one answer. */
   refresh?: () => Promise<unknown>;
+  /** What stays while the answer is loading or missing. */
+  header?: ReactNode;
   children: (data: T) => ReactNode;
 }) {
   useRefreshOnFocus();
   return (
     <Screen onRefresh={refresh}>
+      {header}
       {query.data === undefined ? (
         queryFallback(query)
       ) : (

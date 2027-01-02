@@ -45,4 +45,10 @@ Add packages with `npx expo install <name>`, which picks the version that fits t
 
 ## Release it
 
-Not set up yet. It needs an Expo account, an Apple developer account and a Google Play account. Check the app name and the id `com.operantevent.mobile` in `app.json` first: the id cannot change after the first release.
+The build profiles are in `eas.json`; nothing has been built yet. It needs an Expo account, an Apple developer account and a Google Play account. The owner then has to:
+
+1. Link the Expo project: `npx eas-cli@latest init`.
+2. Set `EXPO_PUBLIC_API_URL` to the public address of the API, with `/api/v1`, in the project's `preview` and `production` environments on expo.dev. Without it those builds stop with a message saying so (`app.config.ts`).
+3. Only for the `development` profile: `npx expo install expo-dev-client`. Expo Go needs no build.
+
+Check the app name and the id `com.operantevent.mobile` in `app.json` first: the id cannot change after the first release.

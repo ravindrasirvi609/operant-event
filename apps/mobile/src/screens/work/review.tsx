@@ -15,7 +15,7 @@ import { ReviewSummary, SCORES } from '@/components/review-summary';
 import { Text } from '@/components/text';
 import { confirm } from '@/lib/confirm';
 import { hasErrors, optional, type Errors } from '@/lib/form';
-import { formatDate } from '@/lib/format';
+import { formatDateOnly } from '@/lib/format';
 import { ASSIGNMENT_STATUS, optionsOf, RECOMMENDATION, SUBMISSION_TYPE } from '@/lib/labels';
 import { spacing } from '@/theme';
 
@@ -55,7 +55,7 @@ function Assignment({ assignment }: { assignment: MyAssignment }) {
           {[
             conferenceName,
             SUBMISSION_TYPE[abstract.submissionType],
-            !review && dueDate ? `Due ${formatDate(dueDate)}` : null,
+            !review && dueDate ? `Due ${formatDateOnly(dueDate)}` : null,
           ]
             .filter(Boolean)
             .join('\n')}

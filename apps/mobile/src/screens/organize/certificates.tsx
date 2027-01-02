@@ -7,10 +7,14 @@ import { EmptyState } from '@/components/empty-state';
 import { Notice } from '@/components/notice';
 import { QueryList } from '@/components/query-list';
 import { Row } from '@/components/section';
+import { countOf } from '@/lib/format';
 import { CERTIFICATE_STATUS, CERTIFICATE_TYPE } from '@/lib/labels';
 
 const nameOf = ({ registration: { user, registrationNumber } }: ConferenceCertificate) =>
   [user?.firstName, user?.lastName].filter(Boolean).join(' ') || registrationNumber;
+
+/** The same rule as in the API: whatever was not issued or revoked before. */
+const canIssue = ({ status }: ConferenceCertificate) => status === 'ELIGIBLE' || status === 'GENERATED';
 
 export function ConferenceCertificatesScreen({ conferenceId }: { conferenceId: string }) {
   const query = useConferenceCertificates(conferenceId);
@@ -32,7 +36,11 @@ export function ConferenceCertificatesScreen({ conferenceId }: { conferenceId: s
           />
           {problem ? <Notice tone="danger">{errorMessage(problem)}</Notice> : null}
           {generate.isSuccess ? (
-            <Notice tone="success">Certificates are being made. Pull down to see new ones.</Notice>
+            <Notice tone={generate.data.length ? 'success' : 'info'}>
+              {generate.data.length
+                ? `${countOf(generate.data.length, 'new certificate')} to issue.`
+                : 'Nobody else has earned a certificate yet.'}
+            </Notice>
           ) : null}
         </>
       }
@@ -47,7 +55,7 @@ export function ConferenceCertificatesScreen({ conferenceId }: { conferenceId: s
           detail={`${CERTIFICATE_TYPE[certificate.certificateType]}\n${certificate.certificateNumber}`}
           below={<Badge {...CERTIFICATE_STATUS[certificate.status]} />}
           end={
-            certificate.status === 'GENERATED' ? (
+            canIssue(certificate) ? (
               <Button
                 title="Issue"
                 variant="secondary"

@@ -14,7 +14,7 @@ import { QueryScreen } from '@/components/query-view';
 import { Row, Section } from '@/components/section';
 import { Text } from '@/components/text';
 import { Tiles } from '@/components/tiles';
-import { countOf, formatDate, formatEventDates } from '@/lib/format';
+import { countOf, formatDateOnly, formatEventDates } from '@/lib/format';
 import { REGISTRATION_STATUS } from '@/lib/labels';
 import { rolesAt, saysMoreThanTicket } from '@/lib/my-roles';
 import { arrangeRegistrations, isOver } from '@/lib/next-event';
@@ -161,7 +161,7 @@ export function HomeScreen() {
                   <Row
                     key={id}
                     icon="review"
-                    title={dueDate ? `Review by ${formatDate(dueDate)}` : 'Review an abstract'}
+                    title={dueDate ? `Review by ${formatDateOnly(dueDate)}` : 'Review an abstract'}
                     detail={abstract.title}
                     onPress={() =>
                       router.push({ pathname: '/my-reviews/[assignmentId]', params: { assignmentId: id } })

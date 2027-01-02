@@ -66,7 +66,7 @@ function Workspace({ conference }: { conference: Conference }) {
   const { id, status } = conference;
   const { query: permissions, can } = usePermissions(id);
   const overview = useOverview(id, can(PERMISSIONS.REPORT_VIEW)).data;
-  const orders = useOrders(id, can(PERMISSIONS.REGISTRATION_READ) && can(PERMISSIONS.PAYMENT_MANAGE)).data;
+  const orders = useOrders(id, can(PERMISSIONS.PAYMENT_MANAGE)).data;
   const abstracts = useConferenceAbstracts(
     id,
     can(PERMISSIONS.ABSTRACT_READ) && can(PERMISSIONS.DECISION_RECORD),
@@ -148,7 +148,7 @@ function Workspace({ conference }: { conference: Conference }) {
             onPress={() => router.push({ pathname: '/manage/[conferenceId]/registrants', params })}
           />
         ) : null}
-        {can(PERMISSIONS.REGISTRATION_READ) ? (
+        {can(PERMISSIONS.PAYMENT_MANAGE) ? (
           <Row
             icon="payment"
             title="Payments"
