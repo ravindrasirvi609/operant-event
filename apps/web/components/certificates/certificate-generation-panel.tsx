@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { TemplatePreview } from '@/components/certificates/template-preview';
 import { CertificateStatusBadge } from '@/components/certificates/certificate-status-badge';
 import {
   useConferenceCertificates,
@@ -70,6 +71,7 @@ export function CertificateGenerationPanel({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const previewContainerRef = useRef<HTMLDivElement>(null);
+  const [pageRatio, setPageRatio] = useState(Math.SQRT2);
   const dragRef = useRef<DragState | null>(null);
 
   const [generated, setGenerated] = useState<Certificate[] | null>(null);
@@ -465,27 +467,14 @@ export function CertificateGenerationPanel({
             </h4>
             <p className="text-xs text-muted-foreground">
               Drag the blue markers, or select one and move it with the arrow keys.
-              For best alignment, use a landscape certificate template.
             </p>
 
             <div
               ref={previewContainerRef}
               className="relative w-full overflow-hidden rounded-lg border bg-white"
-              style={{ aspectRatio: '1.414 / 1', touchAction: 'none' }}
+              style={{ aspectRatio: pageRatio, touchAction: 'none' }}
             >
-              {isPdf ? (
-                <iframe
-                  src={activePreviewUrl}
-                  title="Certificate PDF template preview"
-                  className="pointer-events-none absolute inset-0 h-full w-full bg-white"
-                />
-              ) : (
-                <img
-                  src={activePreviewUrl}
-                  alt="Certificate template preview"
-                  className="pointer-events-none absolute inset-0 h-full w-full object-fill"
-                />
-              )}
+              <TemplatePreview url={activePreviewUrl} isPdf={isPdf} onSize={setPageRatio} />
 
               {(
                 Object.keys(FIELD_LABELS) as CertificateTemplateField[]

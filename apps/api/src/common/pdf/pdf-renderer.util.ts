@@ -41,7 +41,8 @@ export interface CertificatePdfData {
   holderName: string;
   conferenceName: string;
   issuedAt: Date;
-  verificationCode: string;
+  /** The public page that confirms the certificate. Its QR code opens it. */
+  verificationUrl: string;
   templateBuffer?: Buffer;
   templateMimeType?: string;
   fieldPositions?: CertificateTemplateFieldPositions;
@@ -196,7 +197,7 @@ export async function renderCertificatePdf(
 
       write(9, `Certificate Number: ${data.certificateNumber}`);
       write(9, `Issued: ${data.issuedAt.toISOString().slice(0, 10)}`);
-      write(9, `Verification Code: ${data.verificationCode}`);
+      write(9, `Verify at ${data.verificationUrl}`);
     });
   }
 
@@ -307,7 +308,7 @@ export async function renderCertificatePdf(
 
   const qrPosition = getPosition('qrCode', positions);
 
-  const qrBuffer = await QRCode.toBuffer(data.verificationCode, {
+  const qrBuffer = await QRCode.toBuffer(data.verificationUrl, {
     type: 'png',
     width: 240,
     margin: 1,

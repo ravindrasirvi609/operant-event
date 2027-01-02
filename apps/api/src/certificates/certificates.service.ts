@@ -31,6 +31,9 @@ const CERTIFICATE_PER_REGISTRATION = 'WORKSHOP';
 
 const VALID_REGISTRATION: RegistrationStatus[] = ['CONFIRMED', 'CHECKED_IN'];
 
+const websiteUrl = (path: string) =>
+  `${(process.env.FRONTEND_URL ?? 'http://localhost:3000').replace(/\/+$/, '')}${path}`;
+
 @Injectable()
 export class CertificatesService {
   constructor(
@@ -261,7 +264,7 @@ export class CertificatesService {
       holderName,
       conferenceName: certificate.conference.name,
       issuedAt,
-      verificationCode: certificate.verificationCode,
+      verificationUrl: websiteUrl(`/verify/${certificate.verificationCode}`),
       templateBuffer: template?.buffer,
       templateMimeType,
       fieldPositions,
@@ -366,7 +369,7 @@ export class CertificatesService {
       holderName,
       conferenceName: certificate.conference.name,
       issuedAt,
-      verificationCode: certificate.verificationCode,
+      verificationUrl: websiteUrl(`/verify/${certificate.verificationCode}`),
       templateBuffer: template?.buffer,
       templateMimeType,
       fieldPositions,
@@ -531,7 +534,7 @@ export class CertificatesService {
           userId,
           templateData: {
             conferenceName: conference.name,
-            certificatesUrl: `${process.env.FRONTEND_URL ?? 'http://localhost:3000'}/certificates`,
+            certificatesUrl: websiteUrl('/certificates'),
           },
           entityType: 'conference_feedback',
           entityId: feedback.id,
