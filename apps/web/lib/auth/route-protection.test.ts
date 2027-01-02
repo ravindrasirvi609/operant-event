@@ -47,7 +47,7 @@ describe('decideRouteAccess', () => {
   });
 
   it('allows public event and sponsor pages without a session', () => {
-    for (const path of ['/events/apti', '/events/apti/apticon', '/conferences/conf-1/sponsors/view']) {
+    for (const path of ['/privacy', '/terms', '/events/apti', '/events/apti/apticon', '/conferences/conf-1/sponsors/view']) {
       expect(decideRouteAccess(path, false)).toEqual({ action: 'next' });
     }
     expect(decideRouteAccess('/conferences/conf-1/sponsors', false)).toEqual({ action: 'redirect', to: '/login' });

@@ -93,6 +93,7 @@ function Navigation() {
           <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
           <Stack.Screen name="invitations" options={{ title: 'Invitations' }} />
           <Stack.Screen name="devices" options={{ title: 'Signed-in devices' }} />
+          <Stack.Screen name="delete-account" options={{ title: 'Delete account' }} />
           <Stack.Screen name="conferences/[conferenceId]/register" options={{ title: 'Register' }} />
           <Stack.Screen name="conferences/[conferenceId]/feedback" options={{ title: 'Feedback' }} />
           <Stack.Screen name="registrations/[registrationId]/index" options={{ title: 'Your ticket' }} />

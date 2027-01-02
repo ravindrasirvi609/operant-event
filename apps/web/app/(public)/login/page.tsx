@@ -52,10 +52,13 @@ function LoginForm() {
   const searchParams = useSearchParams();
 
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // Set while the account they logged in to is waiting to be deleted.
+  const [deletionNotice, setDeletionNotice] = useState<string | null>(null);
 
   const {
     register,
     handleSubmit,
+    reset,
     formState: { errors, isSubmitting },
   } = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
@@ -105,7 +108,7 @@ function LoginForm() {
   }
 
   // Submit login
-  async function onSubmit(values: LoginValues) {
+  async function logIn(values: LoginValues, keepAccount?: boolean) {
     setSubmitError(null);
 
     try {
@@ -114,13 +117,18 @@ function LoginForm() {
         headers: {
           "content-type": "application/json",
         },
-        body: JSON.stringify(values),
+        body: JSON.stringify({ ...values, keepAccount }),
       });
 
       if (!response.ok) {
         const body = await response.json().catch(() => ({
           message: "Login failed.",
         }));
+
+        if (body.code === "ACCOUNT_DELETION_PENDING") {
+          setDeletionNotice(body.message);
+          return;
+        }
 
         setSubmitError(body.message ?? "Login failed.");
         return;
@@ -137,6 +145,40 @@ function LoginForm() {
     } catch {
       setSubmitError("Unable to connect to the server. Please try again.");
     }
+  }
+
+  if (deletionNotice) {
+    return (
+      <AuthShell
+        title="Keep your account?"
+        description={deletionNotice}
+        hue="blue"
+        seed="submit-review-show-up"
+        busy={isSubmitting}
+      >
+        <form
+          method="post"
+          onSubmit={handleSubmit((values) => logIn(values, true))}
+          className="space-y-6"
+        >
+          <FormError>{submitError}</FormError>
+          <SubmitButton busy={isSubmitting} busyLabel="One moment…">
+            Keep my account
+          </SubmitButton>
+        </form>
+        <button
+          type="button"
+          className={`${AUTH_LINK} w-fit`}
+          onClick={() => {
+            reset();
+            setSubmitError(null);
+            setDeletionNotice(null);
+          }}
+        >
+          Leave it closed
+        </button>
+      </AuthShell>
+    );
   }
 
   return (
@@ -156,7 +198,7 @@ function LoginForm() {
         </>
       }
     >
-      <form method="post" onSubmit={handleSubmit(onSubmit)} className="space-y-6" noValidate>
+      <form method="post" onSubmit={handleSubmit((values) => logIn(values))} className="space-y-6" noValidate>
         <FormError>{submitError}</FormError>
         <EmailField error={errors.email?.message} {...register("email")} />
         <PasswordField

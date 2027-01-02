@@ -26,7 +26,9 @@ export async function POST(request: Request) {
     tokens = await parseApiResponse<LoginResult>(loginResponse);
   } catch (error) {
     if (error instanceof ApiError) {
-      return NextResponse.json({ message: error.message }, { status: error.status });
+      // The form offers to keep an account that is waiting to be deleted.
+      const code = (error.details as { error?: { code?: string } } | undefined)?.error?.code;
+      return NextResponse.json({ message: error.message, code }, { status: error.status });
     }
     return NextResponse.json(unreachableBackendBody(), { status: UNREACHABLE_BACKEND_STATUS });
   }

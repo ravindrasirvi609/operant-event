@@ -126,6 +126,18 @@ aws ssm put-parameter --region "$REGION" --type SecureString \
   --name "${PREFIX}/STRIPE_WEBHOOK_SECRET" \
   --value "whsec_..."
 
+# Who runs the website, shown on the privacy page and in the terms. Until all
+# three are set, those pages say that they are a draft.
+aws ssm put-parameter --region "$REGION" --type SecureString \
+  --name "${PREFIX}/LEGAL_NAME" \
+  --value "<company name>"
+aws ssm put-parameter --region "$REGION" --type SecureString \
+  --name "${PREFIX}/LEGAL_ADDRESS" \
+  --value "<postal address>"
+aws ssm put-parameter --region "$REGION" --type SecureString \
+  --name "${PREFIX}/LEGAL_EMAIL" \
+  --value "<public contact address>"
+
 # Web process. Required, and the local address: the API limits sign-in
 # attempts per visitor, and only trusts the website on this machine to say
 # who is visiting.

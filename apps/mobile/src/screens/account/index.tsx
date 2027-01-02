@@ -88,6 +88,7 @@ export function AccountScreen() {
               <Row icon="device" title="Signed-in devices" onPress={() => router.push('/devices')} />
             </Section>
             <Button title="Sign out" variant="secondary" onPress={() => void leave(me.id)} />
+            <Button title="Delete account" variant="plain" onPress={() => router.push('/delete-account')} />
             <Text variant="caption" color="muted" style={{ textAlign: 'center' }}>
               Version {Constants.expoConfig?.version}
             </Text>

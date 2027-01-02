@@ -3,6 +3,15 @@ import { PrismaPg } from '@prisma/adapter-pg';
 
 export * from '@prisma/client';
 export { nextBusinessNumber } from './business-number';
+export {
+  ACTIVE_EVENT_STATUSES,
+  isPlanExpired,
+  limitsOf,
+  PLAN_FIELDS,
+  planHasRoomForRegistration,
+  type PlanFields,
+  type PlanLimits,
+} from './plan-limits';
 export { hasFreeSeat } from './registration-seat';
 export { generateQrCode, newRegistrationState } from './ticket-code';
 

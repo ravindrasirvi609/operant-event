@@ -4,7 +4,9 @@ import { PassportModule } from '@nestjs/passport';
 import { Resend } from 'resend';
 import type { Env } from '@operant-event/config';
 import { AuthController } from './auth.controller';
+import { AccountDeletionService } from './account-deletion.service';
 import { AuthService } from './auth.service';
+import { FilesModule } from '../files/files.module';
 import { PasswordService } from '../common/password/password.service';
 import { TokenService } from '../common/tokens/token.service';
 import { JwtStrategy } from './strategies/jwt.strategy';
@@ -15,10 +17,11 @@ import { RateLimiterService } from '../common/rate-limit/rate-limiter.service';
 import { ENV } from '../common/env/env.module';
 
 @Module({
-  imports: [PassportModule, JwtModule.register({})],
+  imports: [PassportModule, JwtModule.register({}), FilesModule],
   controllers: [AuthController],
   providers: [
     AuthService,
+    AccountDeletionService,
     PasswordService,
     TokenService,
     RateLimiterService,

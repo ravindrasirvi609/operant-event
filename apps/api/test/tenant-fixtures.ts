@@ -72,6 +72,7 @@ export class TestPlatform {
       sendPasswordReset: capture('sendPasswordReset'),
       sendOrganizationInvitation: capture('sendOrganizationInvitation'),
       sendMembershipInvitation: capture('sendMembershipInvitation'),
+      sendAccountDeletion: capture('sendAccountDeletion'),
     };
     const module = await Test.createTestingModule({
       imports: [AppModule],
@@ -154,7 +155,8 @@ export class TestPlatform {
 
   async createTenant(name: string): Promise<Tenant> {
     const organization = await this.prisma.organization.create({
-      data: { name, slug: `${name}-${randomUUID()}` },
+      // Without limits: only plans.e2e-spec.ts is about those.
+      data: { name, slug: `${name}-${randomUUID()}`, plan: 'PRO' },
     });
     const organizationId = organization.id;
     const [owner, admin, chair] = await Promise.all([

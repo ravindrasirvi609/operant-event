@@ -1,4 +1,4 @@
-const PUBLIC_PATHS = ['/verify-email', '/password-reset', '/verify', '/events'];
+const PUBLIC_PATHS = ['/verify-email', '/password-reset', '/verify', '/events', '/privacy', '/terms'];
 /**
  * Suffix-matched, not prefix-matched: `/conferences/:id/program/view` must
  * be public, but `/conferences/:id` and every other dashboard sub-path

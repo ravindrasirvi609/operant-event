@@ -4,7 +4,7 @@
 import { use, useState } from 'react';
 import { BrandingForm } from '@/components/organizations/branding-form';
 import { OrganizationForm, organizationToFormValues, type OrganizationFormValues } from '@/components/organizations/organization-form';
-import { AsyncBoundary } from '@/components/query/async-boundary';
+import { PlanOverview } from '@/components/organizations/plan-overview';
 import { useCurrentUser } from '@/hooks/use-current-user';
 import { errorMessage } from '@/lib/api/error-message';
 import {
@@ -98,6 +98,9 @@ export default function OrganizationSettingsPage({
 
       <h2 className="border-t pt-6 text-lg font-semibold">Branding</h2>
       <BrandingForm organization={organization} />
+
+      <h2 className="border-t pt-6 text-lg font-semibold">Plan</h2>
+      <PlanOverview organizationId={organization.id} />
     </div>
   );
 }

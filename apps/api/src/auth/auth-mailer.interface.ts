@@ -32,6 +32,12 @@ export interface AuthMailer {
     details: AuthInvitationDetails,
     invitationId: string,
   ): Promise<void>;
+
+  /** Until `deletesAt` they can log in and keep the account. */
+  sendAccountDeletion(
+    recipient: AuthMailerRecipient,
+    deletesAt: Date,
+  ): Promise<void>;
 }
 
 export const AUTH_MAILER = Symbol('AUTH_MAILER');

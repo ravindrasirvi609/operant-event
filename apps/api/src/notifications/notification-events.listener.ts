@@ -107,7 +107,7 @@ onConferenceFeedbackSubmitted(
     const user = await this.prisma.user.findUnique({
       where: { id: payload.userId },
     });
-    if (!user) {
+    if (!user || user.deletedAt) {
       return;
     }
 

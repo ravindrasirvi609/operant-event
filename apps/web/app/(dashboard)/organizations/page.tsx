@@ -4,12 +4,15 @@ import { Building2, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { ChangePlanDialog } from '@/components/organizations/change-plan-dialog';
 import { AsyncBoundary } from '@/components/query/async-boundary';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useCurrentUser } from '@/hooks/use-current-user';
 import { useAllOrganizations, useUpdateOrganizationStatus } from '@/hooks/use-organizations';
+import { formatDate } from '@/lib/format/date';
+import { hasEnded, PLAN_NAMES } from '@/lib/organizations/plan';
 import type { OrganizationWithMemberCount } from '@/lib/organizations/types';
 import { useActiveOrganization } from '@/hooks/use-active-organization';
 
@@ -19,9 +22,23 @@ function StatusBadge({ status }: { status: OrganizationWithMemberCount['status']
   return <Badge variant="secondary">Archived</Badge>;
 }
 
+function PlanCell({ organization: { plan, planExpiresAt } }: { organization: OrganizationWithMemberCount }) {
+  return (
+    <>
+      {PLAN_NAMES[plan]}
+      {planExpiresAt ? (
+        <span className={hasEnded(planExpiresAt) ? 'block text-xs text-destructive' : 'block text-xs text-muted-foreground'}>
+          {hasEnded(planExpiresAt) ? 'ended' : 'until'} {formatDate(planExpiresAt)}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
 function OrganizationsTable({ organizations }: { organizations: OrganizationWithMemberCount[] }) {
   const updateStatus = useUpdateOrganizationStatus();
   const { setActiveOrganization } = useActiveOrganization();
+  const [planTarget, setPlanTarget] = useState<OrganizationWithMemberCount | null>(null);
   const [suspendTarget, setSuspendTarget] = useState<OrganizationWithMemberCount | null>(null);
 
   function activate(organizationId: string) {
@@ -45,6 +62,7 @@ function OrganizationsTable({ organizations }: { organizations: OrganizationWith
               <th className="py-1 pr-4">Organization</th>
               <th className="py-1 pr-4">Slug</th>
               <th className="py-1 pr-4">Status</th>
+              <th className="py-1 pr-4">Plan</th>
               <th className="py-1 pr-4">Members</th>
               <th className="py-1 pr-4">Contact</th>
               <th className="py-1 text-right">Actions</th>
@@ -66,9 +84,15 @@ function OrganizationsTable({ organizations }: { organizations: OrganizationWith
                 <td className="py-2 pr-4">
                   <StatusBadge status={org.status} />
                 </td>
+                <td className="py-2 pr-4 whitespace-nowrap">
+                  <PlanCell organization={org} />
+                </td>
                 <td className="py-2 pr-4">{org._count.memberships}</td>
                 <td className="py-2 pr-4 text-muted-foreground">{org.contactEmail ?? '—'}</td>
-                <td className="py-2 text-right">
+                <td className="space-x-2 py-2 text-right whitespace-nowrap">
+                  <Button variant="outline" size="sm" onClick={() => setPlanTarget(org)}>
+                    Change plan
+                  </Button>
                   {org.status === 'ACTIVE' ? (
                     <Button
                       variant="outline"
@@ -94,6 +118,8 @@ function OrganizationsTable({ organizations }: { organizations: OrganizationWith
           </tbody>
         </table>
       </div>
+
+      <ChangePlanDialog organization={planTarget} onClose={() => setPlanTarget(null)} />
 
       <ConfirmDialog
         open={suspendTarget !== null}

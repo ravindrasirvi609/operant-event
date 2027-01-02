@@ -54,4 +54,14 @@ export class ConsoleAuthMailer implements AuthMailer {
     );
     return Promise.resolve();
   }
+
+  sendAccountDeletion(
+    recipient: AuthMailerRecipient,
+    deletesAt: Date,
+  ): Promise<void> {
+    this.logger.warn(
+      `[dev-only] Account deletion for ${recipient.email} on ${deletesAt.toISOString()}`,
+    );
+    return Promise.resolve();
+  }
 }

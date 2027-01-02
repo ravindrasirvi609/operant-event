@@ -1,6 +1,6 @@
 'use client';
 
-import { CalendarDays, ChevronsUpDown, ClipboardCheck, LogOut, Mic2, Monitor, Ticket } from 'lucide-react';
+import { CalendarDays, ChevronsUpDown, ClipboardCheck, LogOut, Mic2, Ticket, UserRound } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import Link from 'next/link';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -62,8 +62,8 @@ export function AccountMenu() {
                   <Mic2 /> My talks
                 </DropdownMenuItem>
               ) : null}
-              <DropdownMenuItem render={<Link href="/account/sessions" />}>
-                <Monitor /> Active sessions
+              <DropdownMenuItem render={<Link href="/account" />}>
+                <UserRound /> Account
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />

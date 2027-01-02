@@ -6,6 +6,8 @@ import {
 import { ConferencesService } from './conferences.service';
 import type { PrismaService } from '../common/prisma/prisma.service';
 
+const UNLIMITED = { plan: 'PRO', planExpiresAt: null };
+
 function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
   const base = {
     conference: {
@@ -15,6 +17,10 @@ function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
       create: jest.fn(),
       update: jest.fn(),
     },
+    // No limits; test/plans.e2e-spec.ts is about those.
+    organization: {
+      findUniqueOrThrow: jest.fn().mockResolvedValue(UNLIMITED),
+    },
   };
   const baseRecord = base as unknown as Record<
     string,
@@ -23,7 +29,13 @@ function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
   for (const [model, methods] of Object.entries(overrides)) {
     Object.assign(baseRecord[model], methods);
   }
-  return base as unknown as PrismaService;
+  return {
+    ...base,
+    $queryRaw: jest.fn(),
+    $transaction: jest.fn((callback: (tx: unknown) => unknown) =>
+      callback({ ...base, $queryRaw: jest.fn() }),
+    ),
+  } as unknown as PrismaService;
 }
 
 const validDto = {

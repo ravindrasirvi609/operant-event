@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { StorageProvider, UploadInput, UploadResult } from './storage-provider.interface';
 
@@ -28,5 +28,9 @@ export class LocalDiskStorageProvider implements StorageProvider {
 
   download(storageKey: string): Promise<Buffer> {
     return readFile(join(this.baseDir, storageKey));
+  }
+
+  delete(storageKey: string): Promise<void> {
+    return rm(join(this.baseDir, storageKey), { force: true });
   }
 }

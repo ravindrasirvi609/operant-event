@@ -1,4 +1,10 @@
-import { hasFreeSeat, newRegistrationState, nextBusinessNumber, type PrismaClient } from '@operant-event/database';
+import {
+  hasFreeSeat,
+  newRegistrationState,
+  nextBusinessNumber,
+  planHasRoomForRegistration,
+  type PrismaClient,
+} from '@operant-event/database';
 import type { StorageProvider } from '@operant-event/storage';
 import { fromCsv, toCsv } from '../csv';
 import { findUserByEmail } from '../find-user';
@@ -82,6 +88,7 @@ async function processRegistrationRow(prisma: PrismaClient, conferenceId: string
 
   await prisma.$transaction(
     async (tx) => {
+      const withinPlan = await planHasRoomForRegistration(tx, conferenceId);
       const free = await hasFreeSeat(tx, type.id);
       // Importing the same list again must not register anybody twice.
       const existing = await tx.registration.findFirst({
@@ -98,6 +105,9 @@ async function processRegistrationRow(prisma: PrismaClient, conferenceId: string
       }
       if (!free) {
         throw new Error(`Registration type "${typeName}" is at capacity.`);
+      }
+      if (!withinPlan) {
+        throw new Error("This event has as many registrations as your organization's plan allows.");
       }
       await tx.registration.create({
         data: {

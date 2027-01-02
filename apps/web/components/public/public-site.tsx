@@ -23,14 +23,24 @@ export function PublicHeader({ children }: { children?: React.ReactNode }) {
   );
 }
 
+const FOOTER_LINKS = [
+  { href: '/privacy', label: 'Privacy' },
+  { href: '/terms', label: 'Terms' },
+  { href: '/login', label: 'Log in' },
+];
+
 export function PublicFooter() {
   return (
     <footer className="mt-auto border-t">
       <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-8 sm:px-8">
         <Logo />
-        <Link href="/login" className="py-2 font-medium underline-offset-4 hover:underline">
-          Log in
-        </Link>
+        <nav aria-label="About this website" className="flex flex-wrap gap-x-6">
+          {FOOTER_LINKS.map(({ href, label }) => (
+            <Link key={href} href={href} className="py-2 font-medium underline-offset-4 hover:underline">
+              {label}
+            </Link>
+          ))}
+        </nav>
       </div>
     </footer>
   );

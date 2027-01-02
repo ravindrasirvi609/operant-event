@@ -11,7 +11,9 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
+import { AccountDeletionService } from './account-deletion.service';
 import { AuthService } from './auth.service';
+import { DeleteAccountDto } from './dto/delete-account.dto';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { RefreshDto } from './dto/refresh.dto';
@@ -34,6 +36,7 @@ import {
 export class AuthController {
   constructor(
     private readonly authService: AuthService,
+    private readonly accountDeletion: AccountDeletionService,
     private readonly rateLimiter: RateLimiterService,
   ) {}
 
@@ -98,6 +101,22 @@ export class AuthController {
   @Get('me')
   getProfile(@CurrentUser() user: AuthenticatedUser) {
     return this.authService.getProfile(user.id);
+  }
+
+  /** Closes the caller's account. The password is asked again: a phone left open must not be enough. */
+  @UseGuards(JwtAuthGuard)
+  @Post('account-deletion')
+  @HttpCode(HttpStatus.OK)
+  async deleteAccount(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: DeleteAccountDto,
+    @Req() request: Request,
+  ) {
+    const limits = loginLimits(user.email, this.clientIp(request));
+    await this.rateLimiter.consume(limits);
+    const result = await this.accountDeletion.request(user.id, dto.password);
+    await this.rateLimiter.refund(limits);
+    return result;
   }
 
   @UseGuards(JwtAuthGuard)
