@@ -1,14 +1,14 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
-import { Button } from '@/components/ui/button';
-import { FormField } from '@/components/ui/form-field';
-import { Input } from '@/components/ui/input';
+import { FormError, PasswordField, SubmitButton } from '@/components/public/auth-fields';
+import { AuthShell } from '@/components/public/auth-shell';
+import { MAIN_ACTION } from '@/components/public/main-action';
+import { ButtonLink } from '@/components/ui/button-link';
 import { apiPost } from '@/lib/api/client';
 import { errorMessage } from '@/lib/api/error-message';
 
@@ -19,6 +19,8 @@ const confirmSchema = z.object({
 
 type ConfirmValues = z.infer<typeof confirmSchema>;
 
+const LOOK = { hue: 'coral', seed: 'password-reset' } as const;
+
 export function PasswordResetConfirmForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -27,8 +29,10 @@ export function PasswordResetConfirmForm() {
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors, isSubmitting },
-  } = useForm<ConfirmValues>({ resolver: zodResolver(confirmSchema) });
+  } = useForm<ConfirmValues>({ resolver: zodResolver(confirmSchema), defaultValues: { newPassword: '' } });
+  const newPassword = useWatch({ control, name: 'newPassword' });
 
   async function onSubmit(values: ConfirmValues) {
     if (!token) {
@@ -47,34 +51,34 @@ export function PasswordResetConfirmForm() {
 
   if (!token) {
     return (
-      <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-4 px-4 py-12 text-center">
-        <h1 className="text-xl font-semibold">Invalid reset link</h1>
-        <p className="text-sm text-muted-foreground">This link is missing its token.</p>
-        <Link href="/password-reset" className="text-sm underline underline-offset-4">
-          Request a new one
-        </Link>
-      </div>
+      <AuthShell
+        {...LOOK}
+        title="This link is incomplete"
+        description="Part of the address is missing. Open the link from the email again, or ask for a new one."
+      >
+        <ButtonLink href="/password-reset" className={MAIN_ACTION}>
+          Request a new link
+        </ButtonLink>
+      </AuthShell>
     );
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 px-4 py-12">
-      <div className="space-y-1">
-        <h1 className="text-xl font-semibold">Choose a new password</h1>
-      </div>
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-        <FormField label="New password" htmlFor="newPassword" error={errors.newPassword?.message}>
-          <Input id="newPassword" type="password" autoComplete="new-password" {...register('newPassword')} />
-        </FormField>
-        {submitError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {submitError}
-          </p>
-        ) : null}
-        <Button type="submit" className="w-full" disabled={isSubmitting}>
-          {isSubmitting ? 'Saving…' : 'Save new password'}
-        </Button>
+    <AuthShell {...LOOK} title="Choose a new password" busy={isSubmitting}>
+      <form method="post" onSubmit={handleSubmit(onSubmit)} className="space-y-6" noValidate>
+        <FormError>{submitError}</FormError>
+        <PasswordField
+          id="newPassword"
+          label="New password"
+          autoComplete="new-password"
+          length={newPassword.length}
+          error={errors.newPassword?.message}
+          {...register('newPassword')}
+        />
+        <SubmitButton busy={isSubmitting} busyLabel="Saving…">
+          Save new password
+        </SubmitButton>
       </form>
-    </div>
+    </AuthShell>
   );
 }

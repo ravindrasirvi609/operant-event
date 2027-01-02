@@ -1,256 +1,199 @@
-
 'use client';
 
+import { Shape } from '@/components/events/event-art';
+import { BackButton } from '@/components/public/back-button';
+import { PageBanner } from '@/components/public/page-banner';
+import { PublicHeader } from '@/components/public/public-site';
 import { AsyncBoundary } from '@/components/query/async-boundary';
 import { usePublicProgram } from '@/hooks/use-sessions';
-import { formatEventDay, formatEventTimes } from '@/lib/program/event-time';
-import { SPEAKER_ROLE_LABELS } from '@/lib/program/types';
+import { HUES, type Hue } from '@/lib/events/brand';
+import type { Cell } from '@/lib/events/pattern';
+import { formatEventDay, formatEventTime, formatEventTimes } from '@/lib/program/event-time';
+import {
+  SESSION_TYPE_LABELS,
+  SPEAKER_ROLE_LABELS,
+  type PresentationAssignment,
+  type PublicProgramSession,
+} from '@/lib/program/types';
 
-function isSpecialSession(sessionType: string | null) {
-  const type = (sessionType ?? '').trim().toUpperCase();
+/** Sessions to rest or meet, without speakers or presentations. */
+const PAUSES = ['BREAK', 'LUNCH', 'NETWORKING', 'SPECIAL_EVENT'];
 
-  return ['BREAK', 'LUNCH', 'NETWORKING', 'SPECIAL_EVENT'].includes(type);
+const typeOf = (session: PublicProgramSession) => (session.sessionType ?? '').trim().toUpperCase();
+
+interface Look {
+  hue: Hue;
+  shape: Cell['shape'];
 }
 
-function getSessionTypeLabel(sessionType: string | null) {
-  const type = (sessionType ?? '').trim().toUpperCase();
+const PAUSE_LOOK: Look = { hue: 'sun', shape: 'circle' };
+const LOOKS: Look[] = [
+  { hue: 'blue', shape: 'leaf' },
+  { hue: 'coral', shape: 'quarter' },
+  { hue: 'violet', shape: 'ring' },
+  { hue: 'pink', shape: 'bars' },
+  { hue: 'mint', shape: 'leaf' },
+];
 
-  switch (type) {
-    case 'BREAK':
-      return 'Refreshment Break';
-    case 'LUNCH':
-      return 'Lunch Break';
-    case 'NETWORKING':
-      return 'Networking';
-    case 'SPECIAL_EVENT':
-      return 'Special Event';
-    default:
-      return sessionType || 'Event';
+/** Each type of session has its own colour and shape, in the order the types appear. */
+function looksByType(sessions: PublicProgramSession[]) {
+  const types = [...new Set(sessions.map(typeOf))].filter((type) => !PAUSES.includes(type));
+  return new Map(types.map((type, index) => [type, LOOKS[index % LOOKS.length]]));
+}
+
+function groupByDay(sessions: PublicProgramSession[]) {
+  const days = new Map<string, PublicProgramSession[]>();
+  for (const session of sessions) {
+    const day = formatEventDay(session.startTime, session.conference.timezone);
+    days.set(day, [...(days.get(day) ?? []), session]);
   }
+  return [...days].map(([day, items]) => ({ day, items }));
 }
 
-export function PublicProgramView({
-  conferenceId,
-}: {
-  conferenceId: string;
-}) {
+const weekday = ({ startTime, conference }: PublicProgramSession) =>
+  new Date(startTime).toLocaleDateString('en-GB', { weekday: 'long', timeZone: conference.timezone });
+
+export function PublicProgramView({ conferenceId }: { conferenceId: string }) {
   const programQuery = usePublicProgram(conferenceId);
 
   return (
-    <main className="min-h-screen w-full bg-slate-50 px-4 py-10 sm:px-6 lg:px-10 lg:py-14">
-      <div className="mx-auto w-full max-w-5xl">
-        <header className="mb-8 text-center">
-          <p className="mb-2 text-sm font-semibold uppercase tracking-[0.2em] text-blue-700">
-            Conference Schedule
-          </p>
+    <>
+      <PublicHeader>
+        <BackButton fallback="/" />
+      </PublicHeader>
+      <main className="pb-20">
+        <PageBanner title="Programme" hue="sun" seed={`${conferenceId}/programme`}>
+          <p className="text-lg">All times are local to the event.</p>
+        </PageBanner>
 
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-            Public Programme
-          </h1>
-
-          <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-slate-600 sm:text-base">
-            Explore the sessions, presentations, speakers and timings.
-          </p>
-        </header>
-
-        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-lg shadow-slate-200/60 sm:p-7">
+        <div className="mx-auto w-full max-w-6xl px-5 pt-12 sm:px-8">
           <AsyncBoundary
             query={programQuery}
             empty={
-              <div className="rounded-xl border border-dashed border-slate-300 px-4 py-12 text-center">
-                <h2 className="font-semibold text-slate-800">
-                  No published sessions yet
-                </h2>
-                <p className="mt-2 text-sm text-slate-500">
-                  Published conference sessions will appear here.
-                </p>
+              <div className="space-y-3 py-8">
+                <h2 className="display text-4xl">No published sessions yet</h2>
+                <p className="text-lg text-muted-foreground">Sessions appear here as soon as they are published.</p>
               </div>
             }
           >
-            {(sessions) => (
-              <div className="space-y-5">
-                {sessions.map((session) => {
-                  const special = isSpecialSession(session.sessionType);
+            {(sessions) => {
+              const days = groupByDay(sessions);
+              const looks = looksByType(sessions);
+              return (
+                <div className="space-y-16">
+                  {days.length > 1 ? (
+                    <nav aria-label="Days" className="flex flex-wrap gap-3">
+                      {days.map(({ day }, index) => (
+                        <a
+                          key={day}
+                          href={`#day-${index + 1}`}
+                          className="leaf bg-card px-5 py-3 font-semibold [--leaf:1rem] hover:bg-foreground hover:text-background"
+                        >
+                          {day}
+                        </a>
+                      ))}
+                    </nav>
+                  ) : null}
 
-                  return (
-                    <article
-                      key={session.id}
-                      className={`overflow-hidden rounded-xl border transition-shadow hover:shadow-md ${
-                        special
-                          ? 'border-amber-200 bg-amber-50'
-                          : 'border-slate-200 bg-white'
-                      }`}
-                    >
-                      <div
-                        className={`border-b px-4 py-4 sm:px-6 ${
-                          special
-                            ? 'border-amber-200 bg-amber-50'
-                            : 'border-slate-100 bg-slate-50'
-                        }`}
-                      >
-                        {special && (
-                          <p className="mb-1 text-xs font-bold uppercase tracking-wider text-amber-700">
-                            {getSessionTypeLabel(session.sessionType)}
-                          </p>
-                        )}
-
-                        <h2 className="text-xl font-bold text-slate-900">
-                          {session.title}
-                        </h2>
-
-                        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-600">
-                          <span>
-                            <span className="font-medium text-slate-800">
-                              Date:
-                            </span>{' '}
-                            {formatEventDay(session.startTime, session.conference.timezone)}
-                          </span>
-
-                          <span>
-                            <span className="font-medium text-slate-800">
-                              Time:
-                            </span>{' '}
-                            {formatEventTimes(session, session.conference.timezone)}
-                          </span>
-
-                          {session.room && (
-                            <span>
-                              <span className="font-medium text-slate-800">
-                                Room:
-                              </span>{' '}
-                              {session.room}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="space-y-5 p-4 sm:p-6">
-                        {session.description && (
-                          <p className="text-sm leading-6 text-slate-600">
-                            {session.description}
-                          </p>
-                        )}
-
-                        {!special && session.speakers.length > 0 && (
-                          <div>
-                            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                              Session Speakers
-                            </h3>
-
-                            <div className="flex flex-wrap gap-2">
-                              {session.speakers.map((item) => (
-                                <span
-                                  key={`${item.sessionId}-${item.speakerId}-${item.role}`}
-                                  className="inline-flex items-center rounded-full border border-blue-100 bg-blue-50 px-3 py-1.5 text-sm text-blue-900"
-                                >
-                                  {item.speaker.name}
-                                  <span className="ml-2 text-xs text-blue-700">
-                                    {SPEAKER_ROLE_LABELS[item.role]}
-                                  </span>
-                                </span>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-
-                        {!special && session.presentations?.length > 0 && (
-                          <div className="border-t border-slate-100 pt-5">
-                            <div className="mb-4 flex items-center justify-between gap-3">
-                              <h3 className="text-lg font-semibold text-slate-900">
-                                Presentations
-                              </h3>
-
-                              <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
-                                {session.presentations.length}{' '}
-                                {session.presentations.length === 1
-                                  ? 'presentation'
-                                  : 'presentations'}
+                  {days.map(({ day, items }, index) => (
+                    <section key={day} id={`day-${index + 1}`} className="scroll-mt-6 space-y-6">
+                      <h2 className="display text-4xl sm:text-5xl">
+                        {weekday(items[0])}, {day}
+                      </h2>
+                      <ol className="space-y-4">
+                        {items.map((session) => (
+                          <li key={session.id} className="grid gap-x-8 gap-y-2 md:grid-cols-[7rem_1fr]">
+                            <p className="pt-5 tabular-nums max-md:hidden">
+                              <span className="block text-2xl font-semibold">
+                                {formatEventTime(session.startTime, session.conference.timezone)}
                               </span>
-                            </div>
-
-                            <div className="space-y-3">
-                              {session.presentations.map((presentation) => {
-                                const title =
-                                  presentation.abstract?.title ??
-                                  presentation.title ??
-                                  'Presentation title unavailable';
-
-                                const presenterName =
-                                  presentation.speaker?.name ??
-                                  presentation.speakerName ??
-                                  'Presenter not assigned';
-
-                                const designation =
-                                  presentation.speaker?.designation;
-
-                                const affiliation =
-                                  presentation.speaker?.institution ??
-                                  presentation.speakerAffiliation;
-
-                                return (
-                                  <div
-                                    key={presentation.id}
-                                    className="rounded-xl border border-slate-200 p-4 sm:p-5"
-                                  >
-                                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                                      <div className="min-w-0">
-                                        <h4 className="break-words text-base font-semibold leading-6 text-slate-900">
-                                          {title}
-                                        </h4>
-
-                                        {presentation.abstract?.submissionNumber && (
-                                          <p className="mt-1 text-xs font-medium text-slate-500">
-                                            Abstract ID:{' '}
-                                            {presentation.abstract.submissionNumber}
-                                          </p>
-                                        )}
-                                      </div>
-
-                                      <span className="inline-flex w-fit shrink-0 items-center rounded-lg bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">
-                                        {formatEventTimes(presentation, session.conference.timezone)}
-                                      </span>
-                                    </div>
-
-                                    <div className="mt-4 border-t border-slate-100 pt-3">
-                                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                                        Presenter
-                                      </p>
-
-                                      <p className="mt-1 font-medium text-slate-800">
-                                        {presenterName}
-                                      </p>
-
-                                      {designation && (
-                                        <p className="mt-1 text-sm text-slate-600">
-                                          {designation}
-                                        </p>
-                                      )}
-
-                                      {affiliation && (
-                                        <p className="text-sm text-slate-600">
-                                          {affiliation}
-                                        </p>
-                                      )}
-                                    </div>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            )}
+                              <span className="text-muted-foreground">
+                                to {formatEventTime(session.endTime, session.conference.timezone)}
+                              </span>
+                            </p>
+                            <Session session={session} look={looks.get(typeOf(session)) ?? PAUSE_LOOK} />
+                          </li>
+                        ))}
+                      </ol>
+                    </section>
+                  ))}
+                </div>
+              );
+            }}
           </AsyncBoundary>
-        </section>
+        </div>
+      </main>
+    </>
+  );
+}
 
-        <footer className="mt-6 text-center text-xs text-slate-500">
-          Conference programme · Published sessions and presentations
-        </footer>
+function Session({ session, look }: { session: PublicProgramSession; look: Look }) {
+  const pause = PAUSES.includes(typeOf(session));
+  // Older sessions may carry words of the organizer's own.
+  const type = SESSION_TYPE_LABELS[typeOf(session)] ?? session.sessionType;
+  const { solid, soft, ink } = HUES[look.hue];
+
+  return (
+    <article className="rounded-2xl p-5 sm:p-6" style={{ backgroundColor: pause ? soft : 'var(--card)' }}>
+      <div className="flex gap-4 sm:gap-5">
+        <svg aria-hidden="true" viewBox="0 0 60 60" className="mt-1 size-8 shrink-0 sm:size-10">
+          <Shape shape={look.shape} fill={solid} />
+        </svg>
+        <div className="min-w-0 flex-1 space-y-2">
+          <h3 className="text-xl leading-snug font-semibold text-pretty wrap-anywhere sm:text-2xl">{session.title}</h3>
+          <p className="flex flex-wrap gap-x-5 gap-y-1">
+            <span className="font-semibold tabular-nums md:hidden">
+              {formatEventTimes(session, session.conference.timezone)}
+            </span>
+            {session.room ? <span>{session.room}</span> : null}
+            {type && type !== session.title ? <span style={{ color: ink }}>{type}</span> : null}
+          </p>
+          {session.description ? (
+            <p className="max-w-[65ch] text-pretty text-muted-foreground">{session.description}</p>
+          ) : null}
+          {!pause && session.speakers.length > 0 ? (
+            <ul aria-label="Speakers" className="flex flex-wrap gap-2 pt-2">
+              {session.speakers.map(({ speakerId, role, speaker }) => (
+                <li key={`${speakerId}-${role}`} className="rounded-lg bg-muted px-3 py-1.5">
+                  <span className="font-medium">{speaker.name}</span>{' '}
+                  <span className="text-sm text-muted-foreground">{SPEAKER_ROLE_LABELS[role]}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
       </div>
-    </main>
+
+      {!pause && session.presentations?.length > 0 ? (
+        <section className="mt-6 border-t pt-2 sm:ms-15">
+          <h4 className="sr-only">Presentations</h4>
+          <ol className="divide-y">
+            {session.presentations.map((presentation) => (
+              <Presentation key={presentation.id} presentation={presentation} timezone={session.conference.timezone} />
+            ))}
+          </ol>
+        </section>
+      ) : null}
+    </article>
+  );
+}
+
+function Presentation({ presentation, timezone }: { presentation: PresentationAssignment; timezone: string }) {
+  const { abstract, speaker } = presentation;
+  const from = [speaker?.designation, speaker?.institution ?? presentation.speakerAffiliation].filter(Boolean);
+  return (
+    <li className="grid gap-x-6 gap-y-1 py-4 sm:grid-cols-[8rem_1fr]">
+      <p className="text-muted-foreground tabular-nums">{formatEventTimes(presentation, timezone)}</p>
+      <div className="min-w-0 space-y-1">
+        <p className="font-semibold text-pretty wrap-anywhere">
+          {abstract?.title ?? presentation.title ?? 'Title to be announced'}
+        </p>
+        <p>{speaker?.name ?? presentation.speakerName ?? 'Presenter to be announced'}</p>
+        {from.length > 0 ? <p className="text-sm text-muted-foreground">{from.join(', ')}</p> : null}
+        {abstract?.submissionNumber ? (
+          <p className="text-sm text-muted-foreground">Abstract {abstract.submissionNumber}</p>
+        ) : null}
+      </div>
+    </li>
   );
 }

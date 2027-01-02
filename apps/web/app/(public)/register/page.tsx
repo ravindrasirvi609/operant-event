@@ -4,11 +4,11 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
-import { Button } from '@/components/ui/button';
-import { FormField } from '@/components/ui/form-field';
-import { Input } from '@/components/ui/input';
+import { EmailField, FormError, PasswordField, SubmitButton, TextField } from '@/components/public/auth-fields';
+import { AUTH_LINK, AuthShell } from '@/components/public/auth-shell';
+import { NameBadge } from '@/components/public/name-badge';
 import { apiPost } from '@/lib/api/client';
 import { errorMessage } from '@/lib/api/error-message';
 
@@ -28,8 +28,14 @@ export default function RegisterPage() {
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors, isSubmitting },
-  } = useForm<RegisterValues>({ resolver: zodResolver(registerSchema) });
+  } = useForm<RegisterValues>({
+    resolver: zodResolver(registerSchema),
+    defaultValues: { firstName: '', lastName: '', email: '', password: '' },
+  });
+  const [firstName, lastName, password] = useWatch({ control, name: ['firstName', 'lastName', 'password'] });
+  const name = `${firstName} ${lastName}`.trim() || 'Your name here';
 
   async function onSubmit(values: RegisterValues) {
     setSubmitError(null);
@@ -46,41 +52,51 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 px-4 py-12">
-      <div className="space-y-1">
-        <h1 className="text-xl font-semibold">Create your account</h1>
-        <p className="text-sm text-muted-foreground">Get started with Operant Event.</p>
-      </div>
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-        <div className="grid grid-cols-2 gap-3">
-          <FormField label="First name" htmlFor="firstName" error={errors.firstName?.message}>
-            <Input id="firstName" autoComplete="given-name" {...register('firstName')} />
-          </FormField>
-          <FormField label="Last name" htmlFor="lastName" error={errors.lastName?.message}>
-            <Input id="lastName" autoComplete="family-name" {...register('lastName')} />
-          </FormField>
+    <AuthShell
+      title="Get your badge"
+      description="One account for every event: submit, review, register and collect certificates."
+      hue="violet"
+      seed={name}
+      busy={isSubmitting}
+      panel={<NameBadge name={name} />}
+    >
+      <form method="post" onSubmit={handleSubmit(onSubmit)} className="space-y-6" noValidate>
+        <FormError>{submitError}</FormError>
+        <div className="grid gap-6 sm:grid-cols-2 sm:gap-4">
+          <TextField
+            id="firstName"
+            label="First name"
+            autoComplete="given-name"
+            error={errors.firstName?.message}
+            {...register('firstName')}
+          />
+          <TextField
+            id="lastName"
+            label="Last name"
+            autoComplete="family-name"
+            error={errors.lastName?.message}
+            {...register('lastName')}
+          />
         </div>
-        <FormField label="Email" htmlFor="email" error={errors.email?.message}>
-          <Input id="email" type="email" autoComplete="email" {...register('email')} />
-        </FormField>
-        <FormField label="Password" htmlFor="password" error={errors.password?.message}>
-          <Input id="password" type="password" autoComplete="new-password" {...register('password')} />
-        </FormField>
-        {submitError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {submitError}
-          </p>
-        ) : null}
-        <Button type="submit" className="w-full" disabled={isSubmitting}>
-          {isSubmitting ? 'Creating account…' : 'Create account'}
-        </Button>
+        <EmailField error={errors.email?.message} {...register('email')} />
+        <PasswordField
+          id="password"
+          label="Password"
+          autoComplete="new-password"
+          length={password.length}
+          error={errors.password?.message}
+          {...register('password')}
+        />
+        <SubmitButton busy={isSubmitting} busyLabel="Creating account…">
+          Create account
+        </SubmitButton>
       </form>
-      <p className="text-sm text-muted-foreground">
+      <p className="text-muted-foreground">
         Already have an account?{' '}
-        <Link href="/login" className="text-foreground underline underline-offset-4">
+        <Link href="/login" className={AUTH_LINK}>
           Log in
         </Link>
       </p>
-    </div>
+    </AuthShell>
   );
 }

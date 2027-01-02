@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 interface FormFieldProps {
   label: string;
   htmlFor: string;
+  /** Gets the id `<htmlFor>-error`, for the field's aria-describedby. */
   error?: string;
   children: ReactNode;
   /**
@@ -31,7 +32,7 @@ export function FormField({ label, htmlFor, error, children, action }: FormField
       )}
       {children}
       {error ? (
-        <p role="alert" className="text-sm text-destructive">
+        <p id={`${htmlFor}-error`} role="alert" className="text-sm text-destructive">
           {error}
         </p>
       ) : null}

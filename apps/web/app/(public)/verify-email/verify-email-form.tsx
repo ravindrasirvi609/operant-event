@@ -3,17 +3,22 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Button } from '@/components/ui/button';
+import { FormError } from '@/components/public/auth-fields';
+import { AUTH_LINK, AuthShell } from '@/components/public/auth-shell';
+import { MAIN_ACTION } from '@/components/public/main-action';
+import { ButtonLink } from '@/components/ui/button-link';
 import { apiPost } from '@/lib/api/client';
 import { errorMessage } from '@/lib/api/error-message';
 
 type Status = 'idle' | 'verifying' | 'success' | 'error';
 
+const LOOK = { hue: 'mint', seed: 'verify-email' } as const;
+
 export function VerifyEmailForm() {
   const searchParams = useSearchParams();
   const token = searchParams.get('token');
   const [status, setStatus] = useState<Status>(token ? 'verifying' : 'idle');
-  const [error, setError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
     if (!token) {
@@ -24,9 +29,9 @@ export function VerifyEmailForm() {
       .then(() => {
         if (!cancelled) setStatus('success');
       })
-      .catch((reason: unknown) => {
+      .catch((error: unknown) => {
         if (!cancelled) {
-          setError(errorMessage(reason, 'Something went wrong. Please try again.'));
+          setProblem(errorMessage(error, 'Something went wrong. Please try again.'));
           setStatus('error');
         }
       });
@@ -35,40 +40,44 @@ export function VerifyEmailForm() {
     };
   }, [token]);
 
-  return (
-    <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-4 px-4 py-12 text-center">
-      {status === 'idle' ? (
-        <>
-          <h1 className="text-xl font-semibold">Check your email</h1>
-          <p className="text-sm text-muted-foreground">
-            We&apos;ve sent a verification link to your email address. Click it to activate your account.
-          </p>
-        </>
-      ) : null}
-      {status === 'verifying' ? <p className="text-sm text-muted-foreground">Verifying your email…</p> : null}
-      {status === 'success' ? (
-        <>
-          <h1 className="text-xl font-semibold">Email verified</h1>
-          <p className="text-sm text-muted-foreground">Your email address has been verified.</p>
-          <Button render={<Link href="/login" />}>Continue to log in</Button>
-        </>
-      ) : null}
-      {status === 'error' ? (
-        <>
-          <h1 className="text-xl font-semibold">Your email was not verified</h1>
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-          <p className="text-sm text-muted-foreground">
+  switch (status) {
+    case 'idle':
+      return (
+        <AuthShell
+          {...LOOK}
+          title="Check your email"
+          description="We've sent a verification link to your email address. Open it to activate your account."
+        >
+          <Link href="/login" className={AUTH_LINK}>
+            Back to log in
+          </Link>
+        </AuthShell>
+      );
+    case 'verifying':
+      return <AuthShell {...LOOK} title="Verifying your email…" busy />;
+    case 'success':
+      return (
+        <AuthShell {...LOOK} title="You're in" description="Your email address has been verified.">
+          <ButtonLink href="/login" className={MAIN_ACTION}>
+            Continue to log in
+          </ButtonLink>
+        </AuthShell>
+      );
+    case 'error':
+      return (
+        <AuthShell {...LOOK} hue="coral" title="Your email was not verified">
+          <FormError>{problem}</FormError>
+          <p className="text-pretty text-muted-foreground">
             If you opened this link before, your address is already verified. Otherwise{' '}
-            <Link href="/password-reset" className="underline underline-offset-4">
+            <Link href="/password-reset" className="font-medium text-primary underline underline-offset-4">
               reset your password
             </Link>
             : the link in that email verifies your address too.
           </p>
-          <Button render={<Link href="/login" />}>Continue to log in</Button>
-        </>
-      ) : null}
-    </div>
-  );
+          <ButtonLink href="/login" className={MAIN_ACTION}>
+            Continue to log in
+          </ButtonLink>
+        </AuthShell>
+      );
+  }
 }

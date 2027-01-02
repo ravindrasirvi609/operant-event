@@ -15,6 +15,7 @@
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-sans);
+  --font-display: var(--font-bricolage);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -141,5 +142,120 @@
   }
   html {
     @apply font-sans;
+  }
+}
+
+/* Pages for visitors: log in, events, programme, sponsors, certificate check.
+   The colours match the mobile app (apps/mobile/src/theme). Light only. */
+.public-site {
+  --background: #f3f5fe;
+  --foreground: #14163a;
+  --card: #ffffff;
+  --card-foreground: #14163a;
+  --muted: #e9edfc;
+  --muted-foreground: #565a7c;
+  --border: #d5dbf1;
+  --input: #787ea6;
+  --brand: #1e54e4;
+  --destructive: #b3122a;
+  --radius: 1rem;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+/* The leaf of the event patterns as an outline: two round corners facing each other. */
+.leaf {
+  border-radius: var(--leaf, 1.5rem) 0.375rem;
+}
+a.leaf:hover,
+button.leaf:hover {
+  border-radius: 0.375rem var(--leaf, 1.5rem);
+}
+
+.display {
+  font-family: var(--font-bricolage), var(--font-sans);
+  font-weight: 750;
+  font-stretch: 88%;
+  letter-spacing: -0.035em;
+  line-height: 0.95;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+/* Half circles cut out of both sides, where a ticket is torn. */
+.ticket-stub {
+  mask: radial-gradient(circle 0.75rem at 0 0, transparent 98%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 0.75rem at 100% 0, transparent 98%, #000) right / 51% 100% no-repeat;
+}
+.ticket-body {
+  mask: radial-gradient(circle 0.75rem at 0 100%, transparent 98%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 0.75rem at 100% 100%, transparent 98%, #000) right / 51% 100% no-repeat;
+}
+
+.tile,
+.tile-shape {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .leaf {
+    transition:
+      border-radius 0.35s cubic-bezier(0.3, 1.6, 0.5, 1),
+      background-color 0.2s,
+      color 0.2s;
+  }
+  .tile {
+    animation: tile-in 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) var(--delay) backwards;
+  }
+  .tile[data-busy] {
+    animation:
+      tile-in 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) var(--delay) backwards,
+      tile-turn 2.4s ease-in-out var(--delay) infinite;
+  }
+  .tile-shape {
+    transition: rotate 0.5s cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+  .badge-swing {
+    transform-origin: top center;
+    animation: badge-swing 1.8s ease-out backwards;
+  }
+}
+@keyframes tile-in {
+  from {
+    scale: 0;
+  }
+}
+@keyframes tile-turn {
+  25% {
+    rotate: 90deg;
+  }
+  50% {
+    rotate: 180deg;
+  }
+  75% {
+    rotate: 270deg;
+  }
+  100% {
+    rotate: 360deg;
+  }
+}
+@keyframes badge-swing {
+  0% {
+    rotate: 9deg;
+    translate: 0 -40%;
+  }
+  30% {
+    rotate: -6deg;
+    translate: 0 0;
+  }
+  55% {
+    rotate: 3.5deg;
+  }
+  78% {
+    rotate: -1.5deg;
+  }
+  100% {
+    rotate: 0deg;
   }
 }

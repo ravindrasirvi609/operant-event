@@ -12,7 +12,7 @@ test('login redirects to the dashboard and renders the active organization', asy
   await page.goto('/login');
 
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill(password);
+  await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Log in' }).click();
 
   await expect(page).toHaveURL('/');
@@ -28,7 +28,7 @@ test('an unauthenticated visit to the dashboard redirects to /login', async ({ p
 test('a logged-in user visiting /login is redirected back to the dashboard', async ({ page }) => {
   await page.goto('/login');
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill(password);
+  await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Log in' }).click();
   await expect(page).toHaveURL('/');
 
