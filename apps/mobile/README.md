@@ -31,7 +31,7 @@ Add packages with `npx expo install <name>`, which picks the version that fits t
 |---|---|
 | `src/app` | Routes only. Each file renders a screen |
 | `src/screens` | The screens, by area |
-| `src/components` | Shared UI. Colours and spacing come from `src/theme` |
+| `src/components` | Shared UI. Colours, fonts and spacing come from `src/theme` |
 | `src/api` | HTTP client, types, and the queries for each subject |
 | `src/session` | Sign-in, the active organization, and sending saved check-ins |
 | `src/lib` | Plain functions, with tests beside them |
