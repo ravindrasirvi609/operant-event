@@ -168,11 +168,11 @@ export class OrganizationsController {
   }
 
   /**
-   * Lists members.
-   * Active organization membership is required for regular users.
+   * Lists members with their email addresses, for those who manage them.
    */
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @AllowSuperAdmin()
+  @RequirePermissions(PERMISSIONS.ORGANIZATION_MANAGE_MEMBERS)
   @Get(':id/members')
   listMembers(
     @Param('id') id: string,

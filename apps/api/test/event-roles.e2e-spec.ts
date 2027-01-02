@@ -332,6 +332,13 @@ describe('A different role at each event (e2e)', () => {
           as(volunteer),
         )
         .expect(403);
+      await platform
+        .call(
+          'get',
+          `/organizations/${tenant.organizationId}/members`,
+          as(volunteer),
+        )
+        .expect(403);
     });
   });
 
@@ -349,6 +356,21 @@ describe('A different role at each event (e2e)', () => {
     it('says what I do at each event, in every organization', async () => {
       const ticket = await platform.createRegistration(other, asha.userId);
       await platform.createAbstract(tenant, asha.userId);
+      const session = await platform.prisma.programSession.findUniqueOrThrow({
+        where: { id: second.sessionId },
+      });
+      // Nothing but the chair links her to this one.
+      await platform.prisma.programSession.create({
+        data: {
+          conferenceId: second.conferenceId,
+          title: 'Chaired only',
+          sessionDate: session.sessionDate,
+          startTime: session.startTime,
+          endTime: session.endTime,
+          status: 'PUBLISHED',
+          chairId: session.chairId,
+        },
+      });
       const events = new Map(
         (await mine(asha)).map((event) => [event.conference.id, event]),
       );
@@ -370,7 +392,7 @@ describe('A different role at each event (e2e)', () => {
       expect(events.get(second.conferenceId)).toMatchObject({
         abstracts: { total: 1 },
         reviews: { total: 0, open: 0 },
-        talks: { sessions: 1 },
+        talks: { sessions: 2 },
         team: null,
       });
     });

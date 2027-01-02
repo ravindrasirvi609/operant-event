@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { getDeviceId } from '@/lib/checkin/device-id';
 import { resolveSearchIdentifier } from '@/lib/checkin/resolve-search-identifier';
 import {
+  CHECKIN_TYPE_LABEL,
   CHECKIN_TYPES,
   type CheckinResult,
   type CheckinType,
@@ -135,7 +136,7 @@ export function CheckinScanner({
           >
             {CHECKIN_TYPES.map((type) => (
               <option key={type} value={type}>
-                {type}
+                {CHECKIN_TYPE_LABEL[type]}
               </option>
             ))}
           </select>

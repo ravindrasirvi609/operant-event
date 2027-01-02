@@ -1,6 +1,13 @@
 export const CHECKIN_TYPES = ['MAIN_EVENT', 'WORKSHOP', 'SESSION', 'BANQUET'] as const;
 export type CheckinType = (typeof CHECKIN_TYPES)[number];
 
+export const CHECKIN_TYPE_LABEL: Record<CheckinType, string> = {
+  MAIN_EVENT: 'Main event',
+  WORKSHOP: 'Workshop',
+  SESSION: 'Session',
+  BANQUET: 'Banquet',
+};
+
 export interface Checkin {
   id: string;
   conferenceId: string;

@@ -10,5 +10,11 @@ export function toCsv(rows: Record<string, unknown>[]): string {
 }
 
 export function fromCsv(csv: string): Record<string, string>[] {
-  return parse(csv, { columns: true, skip_empty_lines: true, trim: true });
+  // Excel starts a CSV file with an invisible mark that would end up in the first column's name.
+  return parse(csv, {
+    bom: true,
+    columns: true,
+    skip_empty_lines: true,
+    trim: true,
+  });
 }

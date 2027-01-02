@@ -13,6 +13,12 @@ describe('toCsv', () => {
 });
 
 describe('fromCsv', () => {
+  it('reads a file saved by Excel, which starts with an invisible mark', () => {
+    expect(fromCsv('\uFEFFemail,name\na@example.com,Ana\n')).toEqual([
+      { email: 'a@example.com', name: 'Ana' },
+    ]);
+  });
+
   it('round-trips what toCsv wrote, including the escaped comma', () => {
     const csv = toCsv([{ name: 'Doe, Jane', amount: '100' }]);
 
