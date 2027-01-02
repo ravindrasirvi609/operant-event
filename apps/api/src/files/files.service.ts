@@ -1,4 +1,3 @@
-
 import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
@@ -7,10 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
-import {
-  STORAGE_PROVIDER,
-  type StorageProvider,
-} from '@operant-event/storage';
+import { STORAGE_PROVIDER, type StorageProvider } from '@operant-event/storage';
 
 export interface UploadFileInput {
   fileName: string;
@@ -39,10 +35,7 @@ export class FilesService {
    * Verifies that a file belongs to the specified user
    * and is not an organization-owned file.
    */
-  async assertSelfOwnedFile(
-    fileId: string,
-    uploadedBy: string,
-  ): Promise<void> {
+  async assertSelfOwnedFile(fileId: string, uploadedBy: string): Promise<void> {
     const file = await this.prisma.file.findFirst({
       where: {
         id: fileId,
@@ -118,9 +111,7 @@ export class FilesService {
       throw new NotFoundException('Payment proof file not found.');
     }
 
-    if (
-      !PAYMENT_PROOF_MIME_TYPES.has(file.mimeType.toLowerCase())
-    ) {
+    if (!PAYMENT_PROOF_MIME_TYPES.has(file.mimeType.toLowerCase())) {
       throw new BadRequestException(
         'Payment proof must be a PDF, JPG, JPEG, or PNG file.',
       );
@@ -149,10 +140,7 @@ export class FilesService {
   /**
    * Downloads a payment proof only when it belongs to the specified user.
    */
-  async downloadPaymentProof(
-    fileId: string,
-    uploadedBy: string,
-  ) {
+  async downloadPaymentProof(fileId: string, uploadedBy: string) {
     const file = await this.prisma.file.findFirst({
       where: {
         id: fileId,
@@ -204,10 +192,7 @@ export class FilesService {
   /**
    * Uploads a file for a user without requiring organization membership.
    */
-  async uploadSelf(
-    uploadedBy: string,
-    input: UploadFileInput,
-  ) {
+  async uploadSelf(uploadedBy: string, input: UploadFileInput) {
     this.validateUpload(input);
 
     const key = `users/${uploadedBy}/${randomUUID()}-${input.fileName}`;
@@ -277,10 +262,7 @@ export class FilesService {
   /**
    * Downloads a file belonging to the specified organization.
    */
-  async downloadForOrganization(
-    organizationId: string,
-    fileId: string,
-  ) {
+  async downloadForOrganization(organizationId: string, fileId: string) {
     const file = await this.prisma.file.findFirst({
       where: {
         id: fileId,

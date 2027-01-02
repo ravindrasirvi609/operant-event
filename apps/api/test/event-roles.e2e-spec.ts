@@ -246,7 +246,7 @@ describe('A different role at each event (e2e)', () => {
     });
 
     it('waits for the address to be confirmed', async () => {
-      const email = `Late-${Date.now()}@example.com`;
+      const email = `late-${Date.now()}@example.com`;
       const register = await platform
         .call('post', '/auth/register', {
           body: {

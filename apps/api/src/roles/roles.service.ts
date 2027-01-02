@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+} from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { toPermissionKey } from '../common/permissions/permission-resolver';
 import type { CreateRoleDto } from './dto/create-role.dto';
@@ -27,10 +31,22 @@ export class RolesService {
       );
     }
 
+    const name = dto.name.trim();
+    const taken = await this.prisma.role.findFirst({
+      where: {
+        name: { equals: name, mode: 'insensitive' },
+        OR: [{ organizationId }, { organizationId: null }],
+      },
+      select: { id: true },
+    });
+    if (taken) {
+      throw new ConflictException(`There is already a role named "${name}".`);
+    }
+
     return this.prisma.role.create({
       data: {
         organizationId,
-        name: dto.name,
+        name,
         description: dto.description,
         isSystem: false,
         permissions: {

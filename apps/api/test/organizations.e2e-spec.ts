@@ -1,4 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import {
+  AUTH_MAILER,
+  type AuthMailer,
+} from '../src/auth/auth-mailer.interface';
 import { TestPlatform, type Tenant } from './tenant-fixtures';
 
 interface Invitation {
@@ -103,6 +107,87 @@ describe('Organizations', () => {
     });
   });
 
+  describe('a Super Admin', () => {
+    let token: string;
+    beforeAll(async () => {
+      const admin = await platform.createUser('super');
+      await platform.prisma.user.update({
+        where: { id: admin.userId },
+        data: { isSuperAdmin: true },
+      });
+      token = admin.token;
+    });
+    const create = async (ownerEmail: string, name = `Org ${randomUUID()}`) =>
+      (
+        await platform
+          .call('post', '/organizations', {
+            token,
+            body: { name, ownerEmail, ownerFirstName: 'O', ownerLastName: 'O' },
+          })
+          .expect(201)
+      ).body as { id: string; slug: string };
+    const ownerOf = (organizationId: string) =>
+      platform.prisma.organizationMembership.findFirstOrThrow({
+        where: { organizationId },
+        include: { user: true },
+      });
+
+    it('gives an organization to a confirmed account at once', async () => {
+      const user = await platform.createUser('owner');
+      const { id } = await create(user.email.toUpperCase());
+      expect(await ownerOf(id)).toMatchObject({
+        status: 'ACTIVE',
+        userId: user.userId,
+      });
+    });
+
+    it('only invites an account that has not confirmed its address', async () => {
+      const user = await platform.createUser('squatter');
+      await platform.prisma.user.update({
+        where: { id: user.userId },
+        data: { emailVerifiedAt: null },
+      });
+      const { id } = await create(user.email);
+      expect(await ownerOf(id)).toMatchObject({
+        status: 'INVITED',
+        joinedAt: null,
+      });
+      expect(platform.sent.at(-1)).toMatchObject({
+        method: 'sendMembershipInvitation',
+        to: user.email,
+      });
+    });
+
+    it('creates organizations whose name has no Latin letters', async () => {
+      const email = `owner-${randomUUID()}@example.com`;
+      const [first, second] = [
+        await create(email, 'भारत'),
+        await create(email, 'भारत'),
+      ];
+      expect(first.slug).toMatch(/^organization-[0-9a-f]{8}$/);
+      expect(second.slug).not.toBe(first.slug);
+    });
+
+    it('changes the details of an organization and adds a role to it', async () => {
+      const as = { token, organizationId: a.organizationId };
+      await platform
+        .call('patch', `/organizations/${a.organizationId}`, {
+          ...as,
+          body: { contactPhone: '123' },
+        })
+        .expect(200);
+      const add = (name: string) =>
+        platform.call('post', `/organizations/${a.organizationId}/roles`, {
+          ...as,
+          body: { name, permissions: ['conference.read'] },
+        });
+      const name = `Helper ${randomUUID()}`;
+      await add(name).expect(201);
+      const { body } = await add(name.toUpperCase()).expect(409);
+      expect(JSON.stringify(body)).toContain('already a role named');
+    });
+  });
+
   it('shows the roles to an admin, who hands them out', async () => {
     const { body } = await platform
       .call('get', `/organizations/${a.organizationId}/roles`, {
@@ -182,6 +267,52 @@ describe('Organizations', () => {
       expect(await invitations(user.token)).toEqual([]);
       expect(await organizations(user.token)).toEqual([]);
       await invite(a, user.email).expect(201);
+    });
+
+    const change = (membershipId: string, status: 'ACTIVE' | 'DEACTIVATED') =>
+      platform.call(
+        'patch',
+        `/organizations/${a.organizationId}/members/${membershipId}`,
+        asOwner(a, { status }),
+      );
+
+    it('sends the email again when they are invited again', async () => {
+      const user = await platform.createUser('invitee');
+      await invite(a, user.email).expect(201);
+      await invite(a, user.email.toUpperCase()).expect(201);
+      const [first, second] = emailsTo(user.email);
+      // The mail service drops a second email with the same id.
+      expect(first.arguments[1]).not.toBe(second.arguments[1]);
+      const [invitation, ...others] = await invitations(user.token);
+      expect(others).toEqual([]);
+      await answer(user.token, invitation.id, 'accept').expect(204);
+      await invite(a, user.email).expect(409);
+      await change(invitation.id, 'DEACTIVATED').expect(200);
+      await invite(a, user.email).expect(409);
+      await change(invitation.id, 'ACTIVE').expect(200);
+    });
+
+    it('cannot be accepted by the organization, which can cancel it', async () => {
+      const user = await platform.createUser('invitee');
+      await invite(a, user.email).expect(201);
+      const [{ id }] = await invitations(user.token);
+      await change(id, 'ACTIVE').expect(409);
+      await change(id, 'DEACTIVATED').expect(200);
+      expect(await invitations(user.token)).toEqual([]);
+      await invite(a, user.email).expect(201);
+    });
+
+    it('says when the email could not be sent, and can be tried again', async () => {
+      const user = await platform.createUser('invitee');
+      const mailer = platform.app.get<AuthMailer>(AUTH_MAILER, {
+        strict: false,
+      });
+      jest
+        .spyOn(mailer, 'sendMembershipInvitation')
+        .mockRejectedValueOnce(new Error('No mail today.'));
+      await invite(a, user.email).expect(503);
+      await invite(a, user.email).expect(201);
+      expect(await invitations(user.token)).toHaveLength(1);
     });
 
     it('does not let anyone else answer', async () => {

@@ -20,7 +20,7 @@ export class ReviewersService {
     dto: AddReviewerDto,
   ) {
     await this.assertConferenceInOrganization(organizationId, conferenceId);
-    const userId = dto.userId ?? (await this.resolveUserIdByEmail(dto.email));
+    const userId = await this.resolveUserId(organizationId, dto);
 
     const reviewer = await this.prisma.reviewer.upsert({
       where: { organizationId_userId: { organizationId, userId } },
@@ -66,10 +66,31 @@ export class ReviewersService {
     });
   }
 
-  private async resolveUserIdByEmail(email = ''): Promise<string> {
+  private async resolveUserId(
+    organizationId: string,
+    { userId, email = '' }: AddReviewerDto,
+  ): Promise<string> {
+    if (userId) {
+      // One of the organization's reviewers, picked from its list.
+      const reviewer = await this.prisma.reviewer.findUnique({
+        where: { organizationId_userId: { organizationId, userId } },
+        select: { id: true },
+      });
+      if (!reviewer) {
+        throw new NotFoundException('Reviewer not found.');
+      }
+      return userId;
+    }
     const user = await findUserByEmail(this.prisma, email);
     if (!user) {
       throw new NotFoundException(`No user found with email "${email}".`);
+    }
+    // Anyone can register with an address they don't own, and reviewers read
+    // abstracts that are not public.
+    if (!user.emailVerifiedAt) {
+      throw new ConflictException(
+        `The account "${email}" has not confirmed its email address yet.`,
+      );
     }
     return user.id;
   }

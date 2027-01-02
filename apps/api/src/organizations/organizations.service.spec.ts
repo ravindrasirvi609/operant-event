@@ -31,7 +31,11 @@ function fakePrisma(overrides: Record<string, Record<string, jest.Mock>> = {}) {
       findUnique: jest.fn(),
       findMany: jest.fn(),
     },
-    user: { findUnique: jest.fn(), create: jest.fn() },
+    user: {
+      findUnique: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
+      create: jest.fn(),
+    },
     role: {
       findUnique: jest.fn(),
       findFirst: jest.fn(),
@@ -97,7 +101,7 @@ describe('OrganizationsService.create', () => {
   const newOrg = { id: 'org-1', name: 'APTICON', slug: 'apticon' };
 
   it('creates the org and ACTIVE owner membership when the owner already has an account', async () => {
-    const existingUser = { id: 'user-1' };
+    const existingUser = { id: 'user-1', emailVerifiedAt: new Date() };
     const orgCreate = jest.fn().mockResolvedValue(newOrg);
     const membershipCreate = jest
       .fn()
@@ -137,9 +141,12 @@ describe('OrganizationsService.create', () => {
     const membershipCreate = jest
       .fn()
       .mockResolvedValue({ id: 'membership-1' });
-    const userCreate = jest
-      .fn()
-      .mockResolvedValue({ id: 'user-new', email: 'owner@example.com' });
+    const userCreate = jest.fn().mockResolvedValue({
+      id: 'user-new',
+      email: 'owner@example.com',
+      firstName: 'Alice',
+      status: 'INVITED',
+    });
     const tokenCreate = jest.fn().mockResolvedValue(undefined);
     const mailer = fakeMailer();
     const prisma = fakePrisma({

@@ -1,4 +1,3 @@
-
 import {
   Body,
   Controller,
@@ -37,9 +36,7 @@ import { assertMatchingOrganizationId } from '../common/utils/assert-matching-or
 
 @Controller('organizations')
 export class OrganizationsController {
-  constructor(
-    private readonly organizationsService: OrganizationsService,
-  ) {}
+  constructor(private readonly organizationsService: OrganizationsService) {}
 
   /**
    * Only a platform Super Admin may create an organization.
@@ -111,6 +108,7 @@ export class OrganizationsController {
    * Updates organization details.
    */
   @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @AllowSuperAdmin()
   @RequirePermissions(PERMISSIONS.ORGANIZATION_UPDATE)
   @Patch(':id')
   update(
