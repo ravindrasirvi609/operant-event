@@ -17,12 +17,12 @@
     "db:push": "prisma db push --comment 'LOCAL DEV ONLY — use migrate:dev for changes that need to be deployed; see MIGRATIONS.md'"
   },
   "dependencies": {
-    "@prisma/adapter-pg": "^7.9.1",
-    "@prisma/client": "^7.9.1"
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
-    "prisma": "^7.9.1",
+    "prisma": "^7.10.1",
     "ts-node": "^10.9.2",
     "typescript": "^5.7.3"
   }

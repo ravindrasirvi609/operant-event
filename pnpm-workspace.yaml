@@ -17,3 +17,14 @@ overrides:
   multer@2: ^2.5.0
   proxy-addr@2: ^2.0.8
   qs@6: ^6.17.2
+  # The same for packages that Expo, Prisma and the form resolvers pull in.
+  brace-expansion@2: ^2.1.7
+  cross-spawn@7: ^7.1.1
+  effect@3: ^3.22.1
+  fast-uri@3: ^3.1.9
+  js-yaml@3: ^3.15.3
+  js-yaml@4: ^4.3.3
+  mysql2@3: ^3.25.0
+  semver@6: ^6.3.2
+  source-map-js@1: ^1.2.2
+  terser@5: ^5.51.3
