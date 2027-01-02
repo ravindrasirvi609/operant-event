@@ -18,6 +18,7 @@ import type { Response } from 'express';
 import { ConferenceSettingsService } from './conference-settings.service';
 import { UpdateConferenceSettingsDto } from './dto/update-conference-settings.dto';
 
+import { contentDisposition } from '../common/utils/content-disposition.util';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../common/guards/permissions.guard';
 
@@ -95,13 +96,11 @@ export class ConferenceSettingsController {
         conferenceId,
       );
 
-    const safeFileName = template.fileName.replace(/["\\\r\n]/g, '_');
-
     response.setHeader('Content-Type', template.mimeType);
     response.setHeader('Cache-Control', 'private, no-store');
     response.setHeader(
       'Content-Disposition',
-      `inline; filename="${safeFileName}"`,
+      contentDisposition('inline', template.fileName),
     );
 
     response.send(template.buffer);
@@ -114,6 +113,7 @@ export class ConferenceSettingsController {
   @Post('certificate-template')
   @UseInterceptors(
     FileInterceptor('file', {
+      defParamCharset: 'utf8', // For file names such as रसीद.pdf.
       limits: { fileSize: MAX_TEMPLATE_SIZE },
     }),
   )

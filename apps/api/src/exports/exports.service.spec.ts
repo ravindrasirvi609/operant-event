@@ -1,4 +1,5 @@
-import { NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { PERMISSIONS } from '../common/permissions/permissions.catalogue';
 import { ExportsService } from './exports.service';
 import type { PrismaService } from '../common/prisma/prisma.service';
 import type { ExportQueueService } from './export-queue.service';
@@ -28,7 +29,23 @@ function fakeQueue(): ExportQueueService {
   } as unknown as ExportQueueService;
 }
 
+const ALL = new Set<string>(Object.values(PERMISSIONS));
+
 describe('ExportsService.create', () => {
+  it.each([
+    ['ABSTRACTS', 'abstract.read'],
+    ['REGISTRATIONS', 'registration.read'],
+    ['PAYMENTS', 'payment.manage'],
+    ['AUDIT_LOG', 'audit.view'],
+  ] as const)('exports %s only to those with %s', async (type, needed) => {
+    const service = new ExportsService(fakePrisma(), fakeQueue());
+    const others = new Set([...ALL].filter((key) => key !== needed));
+
+    await expect(
+      service.create('org-1', 'conf-1', 'user-1', type, others),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
   it('throws NotFoundException when the conference is outside the caller organization', async () => {
     const prisma = fakePrisma({
       conference: { findFirst: jest.fn().mockResolvedValue(null) },
@@ -36,7 +53,7 @@ describe('ExportsService.create', () => {
     const service = new ExportsService(prisma, fakeQueue());
 
     await expect(
-      service.create('org-1', 'conf-x', 'user-1', 'ABSTRACTS'),
+      service.create('org-1', 'conf-x', 'user-1', 'ABSTRACTS', ALL),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 
@@ -53,6 +70,7 @@ describe('ExportsService.create', () => {
       'conf-1',
       'user-1',
       'ABSTRACTS',
+      ALL,
     );
 
     expect(create).toHaveBeenCalledWith({
@@ -79,7 +97,7 @@ describe('ExportsService.findById', () => {
     });
     const service = new ExportsService(prisma, fakeQueue());
 
-    await expect(service.findById('org-1', 'export-x')).rejects.toBeInstanceOf(
+    await expect(service.findById('org-1', 'export-x', ALL)).rejects.toBeInstanceOf(
       NotFoundException,
     );
   });
@@ -94,7 +112,7 @@ describe('ExportsService.findById', () => {
     });
     const service = new ExportsService(prisma, fakeQueue());
 
-    await expect(service.findById('org-1', 'export-1')).resolves.toEqual(job);
+    await expect(service.findById('org-1', 'export-1', ALL)).resolves.toEqual(job);
   });
 });
 
@@ -106,7 +124,7 @@ describe('ExportsService.findAllForConference', () => {
     const service = new ExportsService(prisma, fakeQueue());
 
     await expect(
-      service.findAllForConference('org-1', 'conf-x'),
+      service.findAllForConference('org-1', 'conf-x', ALL),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 
@@ -117,10 +135,18 @@ describe('ExportsService.findAllForConference', () => {
     });
     const service = new ExportsService(prisma, fakeQueue());
 
-    const result = await service.findAllForConference('org-1', 'conf-1');
+    const result = await service.findAllForConference(
+      'org-1',
+      'conf-1',
+      new Set([PERMISSIONS.PAYMENT_MANAGE]),
+    );
 
     expect(findMany).toHaveBeenCalledWith({
-      where: { organizationId: 'org-1', conferenceId: 'conf-1' },
+      where: {
+        organizationId: 'org-1',
+        conferenceId: 'conf-1',
+        type: { in: ['PAYMENTS'] },
+      },
       orderBy: { createdAt: 'desc' },
     });
     expect(result).toEqual([{ id: 'export-1' }]);

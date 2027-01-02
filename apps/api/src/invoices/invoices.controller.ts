@@ -6,6 +6,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { InvoicesService } from './invoices.service';
+import { contentDisposition } from '../common/utils/content-disposition.util';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../common/guards/permissions.guard';
 import { RequirePermissions } from '../common/decorators/require-permissions.decorator';
@@ -45,7 +46,7 @@ export class InvoicesController {
     );
     return new StreamableFile(buffer, {
       type: file.mimeType,
-      disposition: `attachment; filename="${file.fileName}"`,
+      disposition: contentDisposition('attachment', file.fileName),
     });
   }
 

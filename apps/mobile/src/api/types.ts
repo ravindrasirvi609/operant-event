@@ -476,7 +476,8 @@ export interface Conference extends EventSummary {
 export interface ConferenceOverview {
   totalAbstracts: number;
   totalRegistrations: number;
-  totalRevenue: number;
+  /** One amount per currency. */
+  revenue: { currency: string; amount: number }[];
   totalCheckins: number;
 }
 

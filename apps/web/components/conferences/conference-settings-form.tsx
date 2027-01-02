@@ -50,11 +50,9 @@ const settingsSchema = z.object({
   registrationStartDate: z.string().optional(),
   registrationEndDate: z.string().optional(),
 
-  paymentEnabled: z.boolean(),
   manualPaymentInstructions: z.string().optional(),
 
   certificateEnabled: z.boolean(),
-  checkinEnabled: z.boolean(),
 });
 
 type SettingsValues = z.infer<typeof settingsSchema>;
@@ -87,14 +85,10 @@ function toFormValues(
     registrationEndDate:
       toDateInputValue(settings.registrationEndDate),
 
-    paymentEnabled: settings.paymentEnabled,
-
     manualPaymentInstructions:
       settings.manualPaymentInstructions ?? '',
 
     certificateEnabled: settings.certificateEnabled,
-
-    checkinEnabled: settings.checkinEnabled,
   };
 }
 
@@ -267,11 +261,9 @@ export function ConferenceSettingsForm({
         registrationStartDate: '',
         registrationEndDate: '',
 
-        paymentEnabled: false,
         manualPaymentInstructions: '',
 
         certificateEnabled: false,
-        checkinEnabled: false,
       });
 
       // Close edit mode after successful save.
@@ -474,11 +466,6 @@ export function ConferenceSettingsForm({
         <span className="text-sm text-muted-foreground">
           Certificates
         </span>
-
-        <StatusBadge enabled={savedValues.checkinEnabled} />
-        <span className="text-sm text-muted-foreground">
-          Event-day check-in
-        </span>
       </div>
     </div>
 
@@ -497,8 +484,6 @@ export function ConferenceSettingsForm({
             </p>
           </div>
         </div>
-
-        <StatusBadge enabled={savedValues.paymentEnabled} />
       </div>
 
       {savedValues.manualPaymentInstructions ? (
@@ -519,7 +504,6 @@ export function ConferenceSettingsForm({
     </div>
   </div>
 </section>
-
 
       </div>
     );
@@ -695,20 +679,6 @@ export function ConferenceSettingsForm({
           </FormField>
         </div>
 
-        <label
-          htmlFor="payment-enabled"
-          className="flex items-center gap-2 text-sm font-medium"
-        >
-          <input
-            id="payment-enabled"
-            type="checkbox"
-            className="size-4 rounded border-input"
-            {...register('paymentEnabled')}
-          />
-
-          Payment enabled
-        </label>
-
         <FormField
           label="Manual payment instructions (shown to people when they register)"
           htmlFor="manual-payment-instructions"
@@ -738,20 +708,6 @@ export function ConferenceSettingsForm({
           />
 
           Certificates enabled
-        </label>
-
-        <label
-          htmlFor="checkin-enabled"
-          className="flex items-center gap-2 text-sm font-medium"
-        >
-          <input
-            id="checkin-enabled"
-            type="checkbox"
-            className="size-4 rounded border-input"
-            {...register('checkinEnabled')}
-          />
-
-          Event-day check-in enabled
         </label>
       </section>
 

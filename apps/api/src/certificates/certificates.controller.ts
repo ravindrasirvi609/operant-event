@@ -11,6 +11,7 @@ import {
 import type { Response } from 'express';
 
 import { CertificatesService } from './certificates.service';
+import { contentDisposition } from '../common/utils/content-disposition.util';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../common/guards/permissions.guard';
 import { RequirePermissions } from '../common/decorators/require-permissions.decorator';
@@ -50,7 +51,7 @@ export class CertificatesController {
 
     response.setHeader(
       'Content-Disposition',
-      `attachment; filename="${file.fileName}"`,
+      contentDisposition('attachment', file.fileName),
     );
 
     return new StreamableFile(buffer, {

@@ -5,17 +5,22 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AsyncBoundary } from '@/components/query/async-boundary';
 import { JobStatusPoller } from '@/components/jobs/job-status-poller';
+import { useMyConferencePermissions } from '@/hooks/use-conferences';
 import { useCreateExport, useExportHistory, useExportJob } from '@/hooks/use-exports';
-import { EXPORT_TYPE_LABELS, EXPORT_TYPES, type ExportType } from '@/lib/jobs/types';
+import { EXPORT_NEEDS, EXPORT_TYPE_LABELS, EXPORT_TYPES, type ExportType } from '@/lib/jobs/types';
 
 /** Export history is the real `GET conferences/:conferenceId/exports` list — visible across tabs/devices/sessions, not a session-local cache. */
 export function ExportRequestForm({ conferenceId }: { conferenceId: string }) {
-  const [type, setType] = useState<ExportType>('ABSTRACTS');
+  const permissions = useMyConferencePermissions(conferenceId);
+  const types = EXPORT_TYPES.filter((key) => permissions.data?.includes(EXPORT_NEEDS[key]));
+  const [chosen, setType] = useState<ExportType>();
+  const type = chosen ?? types[0];
   const createExport = useCreateExport(conferenceId);
   const historyQuery = useExportHistory(conferenceId);
   const [error, setError] = useState<string | null>(null);
 
   async function handleCreate() {
+    if (!type) return;
     setError(null);
     try {
       await createExport.mutateAsync(type);
@@ -27,19 +32,19 @@ export function ExportRequestForm({ conferenceId }: { conferenceId: string }) {
   return (
     <div className="max-w-xl space-y-6">
       <div className="flex items-end gap-3">
-        <Select value={type} onValueChange={(value) => value && setType(value as ExportType)}>
+        <Select value={type ?? ''} onValueChange={(value) => value && setType(value as ExportType)}>
           <SelectTrigger aria-label="What to export" className="w-56">
-            <SelectValue>{EXPORT_TYPE_LABELS[type]}</SelectValue>
+            <SelectValue>{type ? EXPORT_TYPE_LABELS[type] : 'Nothing to export'}</SelectValue>
           </SelectTrigger>
           <SelectContent>
-            {EXPORT_TYPES.map((t) => (
+            {types.map((t) => (
               <SelectItem key={t} value={t}>
                 {EXPORT_TYPE_LABELS[t]}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
-        <Button disabled={createExport.isPending} onClick={handleCreate}>
+        <Button disabled={!type || createExport.isPending} onClick={handleCreate}>
           {createExport.isPending ? 'Requesting…' : 'Request export'}
         </Button>
       </div>

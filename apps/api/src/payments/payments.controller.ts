@@ -17,6 +17,7 @@ import { PaymentsService } from './payments.service';
 import { SubmitManualPaymentProofDto } from './dto/submit-manual-payment-proof.dto';
 import { RejectManualPaymentDto } from './dto/reject-manual-payment.dto';
 
+import { contentDisposition } from '../common/utils/content-disposition.util';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../common/guards/permissions.guard';
 import { RequirePermissions } from '../common/decorators/require-permissions.decorator';
@@ -94,11 +95,9 @@ export class PaymentsController {
         proof.uploadedBy,
       );
 
-    const safeFileName = file.fileName.replace(/["\r\n]/g, '_');
-
     response.setHeader(
       'Content-Disposition',
-      `attachment; filename="${safeFileName}"`,
+      contentDisposition('attachment', file.fileName),
     );
 
     return new StreamableFile(buffer, {

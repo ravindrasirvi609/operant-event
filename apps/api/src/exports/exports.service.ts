@@ -1,6 +1,23 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { PERMISSIONS } from '../common/permissions/permissions.catalogue';
 import { PrismaService } from '../common/prisma/prisma.service';
+import { EXPORT_TYPES, type ExportType } from './dto/create-export.dto';
 import { ExportQueueService } from './export-queue.service';
+
+/** An export holds what a page shows, so it takes the same permission. */
+const NEEDS: Record<ExportType, string> = {
+  ABSTRACTS: PERMISSIONS.ABSTRACT_READ,
+  REGISTRATIONS: PERMISSIONS.REGISTRATION_READ,
+  PAYMENTS: PERMISSIONS.PAYMENT_MANAGE,
+  AUDIT_LOG: PERMISSIONS.AUDIT_VIEW,
+};
+
+const readable = (permissions: Set<string>): string[] =>
+  EXPORT_TYPES.filter((type) => permissions.has(NEEDS[type]));
 
 @Injectable()
 export class ExportsService {
@@ -14,8 +31,12 @@ export class ExportsService {
     organizationId: string,
     conferenceId: string,
     requestedBy: string,
-    type: string,
+    type: ExportType,
+    permissions: Set<string>,
   ) {
+    if (!readable(permissions).includes(type)) {
+      throw new ForbiddenException('Your role does not include this data.');
+    }
     await this.assertConferenceInOrganization(organizationId, conferenceId);
 
     const job = await this.prisma.exportJob.create({
@@ -31,9 +52,17 @@ export class ExportsService {
     return job;
   }
 
-  async findById(organizationId: string, exportJobId: string) {
+  async findById(
+    organizationId: string,
+    exportJobId: string,
+    permissions: Set<string>,
+  ) {
     const job = await this.prisma.exportJob.findFirst({
-      where: { id: exportJobId, organizationId },
+      where: {
+        id: exportJobId,
+        organizationId,
+        type: { in: readable(permissions) },
+      },
     });
     if (!job) {
       throw new NotFoundException('Export job not found.');
@@ -41,10 +70,18 @@ export class ExportsService {
     return job;
   }
 
-  async findAllForConference(organizationId: string, conferenceId: string) {
+  async findAllForConference(
+    organizationId: string,
+    conferenceId: string,
+    permissions: Set<string>,
+  ) {
     await this.assertConferenceInOrganization(organizationId, conferenceId);
     return this.prisma.exportJob.findMany({
-      where: { organizationId, conferenceId },
+      where: {
+        organizationId,
+        conferenceId,
+        type: { in: readable(permissions) },
+      },
       orderBy: { createdAt: 'desc' },
     });
   }

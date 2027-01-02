@@ -11,6 +11,10 @@ export function formatMoney(amount: number | string, currency: string): string {
   }
 }
 
+/** "₹1,500.00 + $20.00": amounts in different currencies do not add up. */
+export const formatAmounts = (amounts: { amount: number; currency: string }[]): string =>
+  amounts.map(({ amount, currency }) => formatMoney(amount, currency)).join(' + ') || '0';
+
 const isoDay = (date: string, timeZone?: string) =>
   new Date(date).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric', timeZone });
 

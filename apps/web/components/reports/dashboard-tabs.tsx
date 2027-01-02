@@ -5,6 +5,7 @@ import { BreakdownBars } from '@/components/reports/breakdown-bars';
 import { StatTile } from '@/components/reports/stat-tile';
 import { REGISTRATION_STATUS_LABELS } from '@/components/registrations/registration-status-badge';
 import { AsyncBoundary } from '@/components/query/async-boundary';
+import { formatAmounts, formatMoney } from '@/lib/format/money';
 import { cn } from '@/lib/utils';
 import { useDashboard } from '@/hooks/use-reports';
 import { ABSTRACT_STATUS_LABELS } from '@/lib/abstracts/labels';
@@ -84,7 +85,7 @@ function ConferenceOverviewTab({ conferenceId }: { conferenceId: string }) {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
           <StatTile label="Abstracts" value={data.totalAbstracts} />
           <StatTile label="Registrations" value={data.totalRegistrations} />
-          <StatTile label="Revenue" value={data.totalRevenue} />
+          <StatTile label="Revenue" value={formatAmounts(data.revenue)} />
           <StatTile label="Check-ins" value={data.totalCheckins} />
           <StatTile label="Certificates issued" value={data.totalCertificatesIssued} />
         </div>
@@ -138,17 +139,21 @@ function RegistrationTab({ conferenceId }: { conferenceId: string }) {
 function RevenueTab({ conferenceId }: { conferenceId: string }) {
   const query = useDashboard<RevenueQuery>(conferenceId, DASHBOARDS.REVENUE);
   return (
-    <AsyncBoundary query={query}>
-      {(data) => (
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <StatTile label="Collected" value={data.totalCollected} />
-            <StatTile label="Refunded" value={data.totalRefunded} />
-          </div>
-          <div>
-            <h3 className="mb-2 text-xs font-medium text-muted-foreground">By provider</h3>
-            <BreakdownBars data={data.byProvider} labels={PROVIDER_LABELS} />
-          </div>
+    <AsyncBoundary query={query} empty={<p className="text-sm text-muted-foreground">No payments yet.</p>}>
+      {(currencies) => (
+        <div className="space-y-8">
+          {currencies.map(({ currency, collected, refunded, byProvider }) => (
+            <section key={currency} aria-label={currency} className="space-y-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <StatTile label="Collected" value={formatMoney(collected, currency)} />
+                <StatTile label="Refunded" value={formatMoney(refunded, currency)} />
+              </div>
+              <div>
+                <h3 className="mb-2 text-xs font-medium text-muted-foreground">By provider, in {currency}</h3>
+                <BreakdownBars data={byProvider} labels={PROVIDER_LABELS} />
+              </div>
+            </section>
+          ))}
         </div>
       )}
     </AsyncBoundary>

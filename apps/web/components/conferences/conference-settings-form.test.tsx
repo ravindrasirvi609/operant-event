@@ -10,8 +10,8 @@ it('clears a date that was emptied', async () => {
   const settings = {
     conferenceId: 'c-1', abstractEnabled: true, abstractStartDate: null, abstractEndDate: '2027-02-01T12:00:00.000Z',
     reviewEnabled: false, reviewMode: 'SINGLE_BLIND', registrationEnabled: false, registrationStartDate: null,
-    registrationEndDate: null, paymentEnabled: false, paymentMode: 'MANUAL', manualPaymentInstructions: null,
-    certificateEnabled: false, checkinEnabled: false,
+    registrationEndDate: null, paymentMode: 'MANUAL', manualPaymentInstructions: null,
+    certificateEnabled: false,
   } as ConferenceSetting;
   renderWithApi(<ConferenceSettingsForm conferenceId="c-1" settings={settings} />, {
     'PUT conferences/c-1/settings': save,

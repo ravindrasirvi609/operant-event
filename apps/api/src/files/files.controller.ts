@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { FilesService } from './files.service';
+import { contentDisposition } from '../common/utils/content-disposition.util';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../common/guards/permissions.guard';
 import {
@@ -40,6 +41,7 @@ export class FilesController {
   @Post()
   @UseInterceptors(
     FileInterceptor('file', {
+      defParamCharset: 'utf8', // For file names such as रसीद.pdf.
       limits: {
         fileSize: MAX_FILE_SIZE_BYTES,
       },
@@ -113,7 +115,7 @@ export class FilesController {
 
     response.setHeader(
       'Content-Disposition',
-      `attachment; filename="${file.fileName}"`,
+      contentDisposition('attachment', file.fileName),
     );
 
     return new StreamableFile(buffer, {
@@ -142,6 +144,7 @@ export class SelfServeFilesController {
   @Post()
   @UseInterceptors(
     FileInterceptor('file', {
+      defParamCharset: 'utf8', // For file names such as रसीद.pdf.
       limits: {
         fileSize: MAX_FILE_SIZE_BYTES,
       },

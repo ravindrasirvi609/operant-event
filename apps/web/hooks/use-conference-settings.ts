@@ -28,11 +28,9 @@ const DEFAULT_SETTINGS: Omit<ConferenceSetting, 'conferenceId'> = {
   registrationEnabled: false,
   registrationStartDate: null,
   registrationEndDate: null,
-  paymentEnabled: false,
   paymentMode: 'MANUAL',
   manualPaymentInstructions: null,
   certificateEnabled: false,
-  checkinEnabled: false,
 
   certificateTemplateFileId: null,
   certificateTemplateMimeType: null,
@@ -71,10 +69,8 @@ export interface UpdateConferenceSettingsInput {
   registrationEnabled?: boolean;
   registrationStartDate?: string | null;
   registrationEndDate?: string | null;
-  paymentEnabled?: boolean;
   manualPaymentInstructions?: string;
   certificateEnabled?: boolean;
-  checkinEnabled?: boolean;
 
   certificateTemplateFieldPositions?: CertificateTemplateFieldPositions;
 }

@@ -17,6 +17,7 @@ import {
   CurrentUser,
   type AuthenticatedUser,
 } from '../common/decorators/current-user.decorator';
+import { CurrentEffectivePermissions } from '../common/decorators/current-effective-permissions.decorator';
 import { CurrentOrganizationId } from '../common/decorators/current-organization.decorator';
 import { PERMISSIONS } from '../common/permissions/permissions.catalogue';
 import { ScopeTarget } from '../common/decorators/role-scope.decorator';
@@ -34,12 +35,14 @@ export class ExportsController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('conferenceId') conferenceId: string,
     @Body() dto: CreateExportDto,
+    @CurrentEffectivePermissions() permissions: Set<string>,
   ) {
     return this.exportsService.create(
       organizationId,
       conferenceId,
       user.id,
       dto.type,
+      permissions,
     );
   }
 
@@ -48,18 +51,21 @@ export class ExportsController {
   findById(
     @CurrentOrganizationId() organizationId: string,
     @Param('id') exportJobId: string,
+    @CurrentEffectivePermissions() permissions: Set<string>,
   ) {
-    return this.exportsService.findById(organizationId, exportJobId);
+    return this.exportsService.findById(organizationId, exportJobId, permissions);
   }
 
   @Get('conferences/:conferenceId/exports')
   findAllForConference(
     @CurrentOrganizationId() organizationId: string,
     @Param('conferenceId') conferenceId: string,
+    @CurrentEffectivePermissions() permissions: Set<string>,
   ) {
     return this.exportsService.findAllForConference(
       organizationId,
       conferenceId,
+      permissions,
     );
   }
 }

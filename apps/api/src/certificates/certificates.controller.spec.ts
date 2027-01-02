@@ -204,7 +204,7 @@ describe('CertificatesController', () => {
     );
     expect(response.setHeader).toHaveBeenCalledWith(
       'Content-Disposition',
-      'attachment; filename="certificate.pdf"',
+      `attachment; filename="certificate.pdf"; filename*=UTF-8''certificate.pdf`,
     );
     expect(result).toBeInstanceOf(StreamableFile);
   });

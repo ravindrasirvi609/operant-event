@@ -28,12 +28,20 @@ export class RegistrationQuery {
     if (typeRows.length > 0) {
       const types = await this.prisma.registrationType.findMany({
         where: { id: { in: typeRows.map((row) => row.registrationTypeId) } },
+        select: {
+          id: true,
+          name: true,
+          category: { select: { name: true } },
+        },
       });
-      const nameById = new Map(types.map((type) => [type.id, type.name]));
+      // Every category usually has an "Early bird" of its own.
+      const nameById = new Map(
+        types.map(({ id, name, category }) => [id, `${category.name}: ${name}`]),
+      );
       for (const row of typeRows) {
         const name =
           nameById.get(row.registrationTypeId) ?? row.registrationTypeId;
-        byType[name] = row._count._all;
+        byType[name] = (byType[name] ?? 0) + row._count._all;
       }
     }
 
