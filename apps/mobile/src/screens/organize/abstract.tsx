@@ -108,7 +108,7 @@ function AssignReviewer({
   abstractId,
   assignments,
 }: Ids & { assignments: AbstractAssignment[] }) {
-  const reviewers = useReviewers(true).data ?? [];
+  const reviewers = useReviewers(conferenceId).data ?? [];
   const assign = useAssignReviewer(conferenceId, abstractId);
   const [reviewerId, setReviewerId] = useState<string>();
   const [dueDate, setDueDate] = useState<string>();
@@ -150,7 +150,7 @@ function AssignReviewer({
         </>
       ) : (
         <Text variant="small" color="muted">
-          Every active reviewer already has this abstract. Add reviewers on the website.
+          Every reviewer of this event already has this abstract. Add more on the website.
         </Text>
       )}
     </View>

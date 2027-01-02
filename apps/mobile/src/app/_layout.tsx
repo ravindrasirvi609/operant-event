@@ -100,6 +100,9 @@ function Navigation() {
           <Stack.Screen name="orders/[orderId]" options={{ title: 'Payment and invoice' }} />
           <Stack.Screen name="certificates/index" options={{ title: 'Certificates' }} />
           <Stack.Screen name="certificates/[certificateId]" options={{ title: 'Certificate' }} />
+          <Stack.Screen name="my-events/[conferenceId]" options={{ title: 'Your event' }} />
+          <Stack.Screen name="my-talks/index" options={{ title: 'Your talks' }} />
+          <Stack.Screen name="my-talks/[speakerId]" options={{ title: 'Speaker profile' }} />
           <Stack.Screen name="my-abstracts/new" options={{ title: 'New abstract' }} />
           <Stack.Screen name="my-abstracts/[abstractId]/index" options={{ title: 'Your abstract' }} />
           <Stack.Screen name="my-abstracts/[abstractId]/edit" options={{ title: 'Edit abstract' }} />

@@ -74,6 +74,9 @@ export function AccountScreen() {
               </View>
             </View>
             <Section>
+              {me.isSpeaker ? (
+                <Row icon="speaker" title="Your talks" onPress={() => router.push('/my-talks')} />
+              ) : null}
               <Row icon="certificate" title="Certificates" onPress={() => router.push('/certificates')} />
               <Row icon="bell" title="Notifications" onPress={() => router.push('/notifications')} />
               <Row

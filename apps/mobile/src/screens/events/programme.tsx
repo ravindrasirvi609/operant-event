@@ -1,21 +1,15 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useProgram } from '@/api/events';
-import type { ProgramSessionDetail, SessionSpeaker } from '@/api/types';
+import type { ProgramSessionDetail } from '@/api/types';
 import { Chips } from '@/components/choices';
 import { EmptyState } from '@/components/empty-state';
 import { QueryScreen } from '@/components/query-view';
 import { Text } from '@/components/text';
 import { formatDay, formatTime } from '@/lib/format';
+import { SPEAKER_ROLE } from '@/lib/labels';
 import { groupByDay } from '@/lib/program-days';
 import { hues, radius, spacing, type Hue } from '@/theme';
-
-const ROLE: Record<SessionSpeaker['role'], string> = {
-  SPEAKER: 'Speaker',
-  CHAIR: 'Chair',
-  CO_CHAIR: 'Co-chair',
-  KEYNOTE: 'Keynote',
-};
 
 export function ProgrammeScreen({ conferenceId }: { conferenceId: string }) {
   const query = useProgram(conferenceId);
@@ -120,7 +114,7 @@ function SessionCard({ session, timezone }: { session: ProgramSessionDetail; tim
           <View style={{ gap: spacing.xs }}>
             {session.speakers.map(({ speakerId, role, speaker }) => (
               <Text key={`${speakerId}-${role}`} variant="small">
-                {`${ROLE[role]}: ${[speaker.name, speaker.institution].filter(Boolean).join(', ')}`}
+                {`${SPEAKER_ROLE[role]}: ${[speaker.name, speaker.institution].filter(Boolean).join(', ')}`}
               </Text>
             ))}
           </View>
