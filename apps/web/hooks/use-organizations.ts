@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiGet, apiPatch } from '@/lib/api/client';
 import { uploadFileToOrganization } from '@/lib/api/upload-file';
-import type { Organization, OrganizationStatus, OrganizationWithMemberCount } from '@/lib/organizations/types';
+import type { MyOrganization, Organization, OrganizationStatus, OrganizationWithMemberCount } from '@/lib/organizations/types';
 
 const ORGANIZATIONS_QUERY_KEY = ['organizations', 'me'];
 const ALL_ORGANIZATIONS_QUERY_KEY = ['organizations', 'all'];
@@ -11,7 +11,7 @@ const ALL_ORGANIZATIONS_QUERY_KEY = ['organizations', 'all'];
 export function useOrganizations() {
   return useQuery({
     queryKey: ORGANIZATIONS_QUERY_KEY,
-    queryFn: () => apiGet<Organization[]>('organizations/me'),
+    queryFn: () => apiGet<MyOrganization[]>('organizations/me'),
   });
 }
 
@@ -26,7 +26,7 @@ export function useOrganizations() {
 export function useOrganization(organizationId: string) {
   return useQuery({
     queryKey: ORGANIZATIONS_QUERY_KEY,
-    queryFn: () => apiGet<Organization[]>('organizations/me'),
+    queryFn: () => apiGet<MyOrganization[]>('organizations/me'),
     select: (organizations) => organizations.find((organization) => organization.id === organizationId),
   });
 }

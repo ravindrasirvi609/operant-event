@@ -33,9 +33,11 @@ import { AsyncBoundary } from '@/components/query/async-boundary';
 import { useActiveOrganization } from '@/hooks/use-active-organization';
 import { useConferences } from '@/hooks/use-conferences';
 import { useCurrentUser } from '@/hooks/use-current-user';
+import { useOrganizationCan } from '@/hooks/use-organization-can';
 import { useOrganizations } from '@/hooks/use-organizations';
 
 import { apiGet } from '@/lib/api/client';
+import { PERMISSIONS } from '@/lib/api/permissions';
 
 import {
   CONFERENCE_STATUSES,
@@ -412,6 +414,10 @@ export default function DashboardHomePage() {
     setActiveOrganization,
   } = useActiveOrganization();
 
+  const canCreate = useOrganizationCan(activeOrgId)(
+    PERMISSIONS.CONFERENCE_CREATE,
+  );
+
   const conferencesQuery =
     useConferences();
 
@@ -591,10 +597,12 @@ export default function DashboardHomePage() {
               </div>
 
 
-              <ButtonLink href="/conferences/new">
-                <CalendarPlus />
-                New conference
-              </ButtonLink>
+              {canCreate ? (
+                <ButtonLink href="/conferences/new">
+                  <CalendarPlus />
+                  New conference
+                </ButtonLink>
+              ) : null}
 
             </div>
 
@@ -610,11 +618,17 @@ export default function DashboardHomePage() {
                 <EmptyState
                   icon={CalendarPlus}
                   title="No conferences yet"
-                  description="Create your first conference to start accepting abstracts and registrations."
+                  description={
+                    canCreate
+                      ? 'Create your first conference to start accepting abstracts and registrations.'
+                      : 'Conferences you help run appear here.'
+                  }
                   action={
-                    <ButtonLink href="/conferences/new">
-                      Create your first conference
-                    </ButtonLink>
+                    canCreate ? (
+                      <ButtonLink href="/conferences/new">
+                        Create your first conference
+                      </ButtonLink>
+                    ) : undefined
                   }
                 />
               }

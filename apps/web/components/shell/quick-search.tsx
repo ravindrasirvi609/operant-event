@@ -16,6 +16,7 @@ import {
 import { useActiveOrganization } from '@/hooks/use-active-organization';
 import { useConferenceNav } from '@/hooks/use-conference-nav';
 import { useConferences } from '@/hooks/use-conferences';
+import { useOrganizationCan } from '@/hooks/use-organization-can';
 import { conferenceIdFromPath, organizationNav, type NavItem } from '@/lib/navigation/organizer-nav';
 
 /** Jump to any page or conference; opens with Cmd+K or Ctrl+K. */
@@ -60,6 +61,8 @@ function SearchResults({ close }: { close: () => void }) {
   const conferenceId = conferenceIdFromPath(usePathname());
   const { activeOrgId } = useActiveOrganization();
   const { data: conferences = [] } = useConferences();
+  const can = useOrganizationCan(activeOrgId);
+  const organizationPages = activeOrgId ? organizationNav(activeOrgId, can) : [];
 
   function go(href: string) {
     close();
@@ -79,7 +82,7 @@ function SearchResults({ close }: { close: () => void }) {
           ))}
         </CommandGroup>
       ) : null}
-      {activeOrgId ? <Pages heading="Organization" items={organizationNav(activeOrgId)} go={go} /> : null}
+      {organizationPages.length > 0 ? <Pages heading="Organization" items={organizationPages} go={go} /> : null}
     </CommandList>
   );
 }

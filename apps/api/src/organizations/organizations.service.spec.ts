@@ -298,18 +298,41 @@ describe('OrganizationsService.updateStatus', () => {
 });
 
 describe('OrganizationsService.findMine', () => {
-  it('lists only organizations where the caller has an ACTIVE membership', async () => {
-    const findMany = jest
-      .fn()
-      .mockResolvedValue([{ id: 'org-1', name: 'APTICON', slug: 'apticon' }]);
+  it('lists organizations with an ACTIVE membership, and what counts in the whole of each', async () => {
+    const role = (action: string, scopes: object[]) => ({
+      scopes,
+      role: {
+        permissions: [{ permission: { module: 'conference', action } }],
+      },
+    });
+    const findMany = jest.fn().mockResolvedValue([
+      {
+        id: 'org-1',
+        name: 'APTICON',
+        memberships: [
+          {
+            roles: [
+              role('read', []),
+              role('update', [{ conferenceId: 'conf-1', trackId: null }]),
+            ],
+          },
+        ],
+      },
+    ]);
     const prisma = fakePrisma({ organization: { findMany } });
 
     const result = await buildService(prisma).findMine('user-1');
 
-    expect(findMany).toHaveBeenCalledWith({
-      where: { memberships: { some: { userId: 'user-1', status: 'ACTIVE' } } },
-    });
-    expect(result).toEqual([{ id: 'org-1', name: 'APTICON', slug: 'apticon' }]);
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          memberships: { some: { userId: 'user-1', status: 'ACTIVE' } },
+        },
+      }),
+    );
+    expect(result).toEqual([
+      { id: 'org-1', name: 'APTICON', permissions: ['conference.read'] },
+    ]);
   });
 });
 

@@ -11,6 +11,7 @@ import { PrismaService } from '../common/prisma/prisma.service';
 import { TokenService } from '../common/tokens/token.service';
 import { AUTH_MAILER, type AuthMailer } from '../auth/auth-mailer.interface';
 import { toPermissionKey } from '../common/permissions/permission-resolver';
+import { permissionsAt } from '../common/permissions/scoped-access';
 import { TRACK_PERMISSIONS } from '../common/permissions/permissions.catalogue';
 import { slugify } from '../common/utils/slugify';
 import type { CreateOrganizationDto } from './dto/create-organization.dto';
@@ -161,10 +162,41 @@ export class OrganizationsService {
     return organization;
   }
 
+  /** With what the caller may do in each one as a whole. Roles limited to an event do not count. */
   async findMine(userId: string) {
-    return this.prisma.organization.findMany({
+    const organizations = await this.prisma.organization.findMany({
       where: { memberships: { some: { userId, status: 'ACTIVE' } } },
+      include: {
+        memberships: {
+          where: { userId },
+          select: {
+            roles: {
+              select: {
+                scopes: { select: { conferenceId: true, trackId: true } },
+                role: {
+                  select: {
+                    permissions: { select: { permission: true } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
     });
+    return organizations.map(({ memberships, ...organization }) => ({
+      ...organization,
+      permissions: [
+        ...permissionsAt(
+          memberships
+            .flatMap(({ roles }) => roles)
+            .map(({ role, scopes }) => ({
+              scopes,
+              permissions: role.permissions.map(({ permission }) => permission),
+            })),
+        ),
+      ],
+    }));
   }
 
   /** Platform Super Admin only — every organization on the platform, regardless
