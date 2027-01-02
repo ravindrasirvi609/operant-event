@@ -7,6 +7,6 @@ import { MyTalksService } from './my-talks.service';
 @Module({
   controllers: [SpeakersController, MyTalksController],
   providers: [SpeakersService, MyTalksService],
-  exports: [SpeakersService],
+  exports: [SpeakersService, MyTalksService],
 })
 export class SpeakersModule {}

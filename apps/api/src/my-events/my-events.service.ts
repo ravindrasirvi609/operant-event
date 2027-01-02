@@ -4,6 +4,7 @@ import { CONFERENCE_SUMMARY } from '../common/prisma/conference-summary';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { PERMISSIONS } from '../common/permissions/permissions.catalogue';
 import { permissionsAt } from '../common/permissions/scoped-access';
+import { MyTalksService } from '../speakers/my-talks.service';
 
 const DAY = 86_400_000;
 
@@ -28,10 +29,13 @@ interface MyRoles {
  */
 @Injectable()
 export class MyEventsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly myTalks: MyTalksService,
+  ) {}
 
   async findMine(userId: string) {
-    const [registrations, abstracts, reviewer, assignments, speakers, members] =
+    const [registrations, abstracts, reviewer, assignments, talks, members] =
       await Promise.all([
         this.prisma.registration.findMany({
           where: { userId, status: { notIn: ['CANCELLED', 'REFUNDED'] } },
@@ -61,21 +65,7 @@ export class MyEventsService {
           },
           select: { conferenceId: true, status: true },
         }),
-        this.prisma.speaker.findMany({
-          where: { userId },
-          select: {
-            id: true,
-            conferenceId: true,
-            sessions: {
-              where: { session: { status: 'PUBLISHED' } },
-              select: { sessionId: true },
-            },
-            presentations: {
-              where: { session: { status: 'PUBLISHED' } },
-              select: { sessionId: true },
-            },
-          },
-        }),
+        this.myTalks.findMine(userId),
         this.findMemberships(userId),
       ]);
 
@@ -114,10 +104,9 @@ export class MyEventsService {
       mine.total += 1;
       mine.open += status === 'COMPLETED' ? 0 : 1;
     }
-    for (const { conferenceId, sessions, presentations } of speakers) {
-      const ids = [...sessions, ...presentations].map((row) => row.sessionId);
-      const mine = (at(conferenceId).talks ??= { sessions: 0 });
-      mine.sessions += new Set(ids).size;
+    for (const { conference, sessions } of talks) {
+      const mine = (at(conference.id).talks ??= { sessions: 0 });
+      mine.sessions += sessions.length;
     }
 
     const places: Prisma.ConferenceWhereInput[] = [

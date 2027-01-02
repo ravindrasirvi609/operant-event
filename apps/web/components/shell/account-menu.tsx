@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronsUpDown, ClipboardCheck, LogOut, Monitor, Ticket } from 'lucide-react';
+import { CalendarDays, ChevronsUpDown, ClipboardCheck, LogOut, Mic2, Monitor, Ticket } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -53,12 +53,20 @@ export function AccountMenu() {
           </DropdownMenuTrigger>
           <DropdownMenuContent side="top" align="start" className="min-w-60">
             <DropdownMenuGroup>
+              <DropdownMenuItem render={<Link href="/my-events" />}>
+                <CalendarDays /> My events
+              </DropdownMenuItem>
               <DropdownMenuItem render={<Link href="/registrations" />}>
                 <Ticket /> My registrations
               </DropdownMenuItem>
               {user?.isReviewer ? (
                 <DropdownMenuItem render={<Link href="/my-reviews" />}>
                   <ClipboardCheck /> My reviews
+                </DropdownMenuItem>
+              ) : null}
+              {user?.isSpeaker ? (
+                <DropdownMenuItem render={<Link href="/my-talks" />}>
+                  <Mic2 /> My talks
                 </DropdownMenuItem>
               ) : null}
               <DropdownMenuItem render={<Link href="/account/sessions" />}>

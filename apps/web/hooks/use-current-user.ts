@@ -20,6 +20,9 @@ export interface CurrentUser {
    * True when the authenticated user has an active Reviewer record.
    */
   isReviewer: boolean;
+
+  /** True when an organizer linked this account to a speaker of an event. */
+  isSpeaker: boolean;
 }
 
 export const CURRENT_USER_QUERY_KEY = ['currentUser'];
@@ -28,7 +31,7 @@ export const CURRENT_USER_QUERY_KEY = ['currentUser'];
  * Fetches the authenticated user's profile from the backend.
  *
  * The `isSuperAdmin` field is used to conditionally show platform-admin UI.
- * The `isReviewer` field is used to route reviewers to the Reviewer Portal.
+ * `isReviewer` and `isSpeaker` decide which personal pages are offered.
  */
 export function useCurrentUser() {
   return useQuery({

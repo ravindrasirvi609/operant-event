@@ -7,7 +7,10 @@ export type SpeakerRole = (typeof SPEAKER_ROLES)[number];
 export interface Speaker {
   id: string;
   conferenceId: string;
+  /** The speaker's account, once one exists with this address and it is confirmed. */
   userId: string | null;
+  /** Only the organizer's own list has it. */
+  email?: string | null;
   name: string;
   designation: string | null;
   institution: string | null;

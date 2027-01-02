@@ -128,15 +128,8 @@ function LoginForm() {
       return;
     }
 
-    // 5. Reviewer-only user
-    if (currentUser.isReviewer) {
-      router.replace("/my-reviews");
-      router.refresh();
-      return;
-    }
-
-    // 6. Author / normal participant
-    router.replace("/");
+    // 5. Everybody else: attendee, author, reviewer or speaker, often several at once
+    router.replace("/my-events");
     router.refresh();
   }
 

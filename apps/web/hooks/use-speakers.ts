@@ -18,8 +18,8 @@ export function useSpeakers(conferenceId: string) {
 }
 
 export interface CreateSpeakerInput {
-  userId?: string;
   name: string;
+  email?: string;
   designation?: string;
   institution?: string;
   bio?: string;
